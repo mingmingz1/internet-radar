@@ -1,0 +1,238 @@
+{
+  "github": {
+    "perQuery": 30,
+    "minStars": 120,
+    "queries": [
+      {
+        "module": "ai",
+        "q": "created:>=2026-11-04 stars:>800",
+        "sort": "stars",
+        "perPage": 30
+      },
+      {
+        "module": "ai",
+        "q": "created:>=2026-09-05 stars:>3000",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "ai",
+        "q": "topic:ai-agents created:>=2026-09-05 stars:>400",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "dsh",
+        "q": "created:>=2026-09-05 stars:>300",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "dsh",
+        "q": "topic:mcp created:>=2026-06-07 stars:>300",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "dsh",
+        "q": "deepseek harness",
+        "sort": "stars",
+        "perPage": 15
+      },
+      {
+        "module": "devtools",
+        "q": "created:>=2026-09-05 stars:>800",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "devtools",
+        "q": "topic:developer-tools created:>=2026-06-07 stars:>500",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "ppt",
+        "q": "topic:presentation stars:>150",
+        "sort": "updated",
+        "perPage": 25
+      },
+      {
+        "module": "ppt",
+        "q": "markdown slides created:>=2025-12-04 stars:>200",
+        "sort": "stars",
+        "perPage": 20
+      },
+      {
+        "module": "office",
+        "q": "created:>=2026-06-07 stars:>500",
+        "sort": "stars",
+        "perPage": 25
+      },
+      {
+        "module": "office",
+        "q": "topic:productivity stars:>1500",
+        "sort": "updated",
+        "perPage": 25
+      },
+      {
+        "module": "javaweb",
+        "q": "topic:spring-boot stars:>400",
+        "sort": "updated",
+        "perPage": 25
+      },
+      {
+        "module": "javaweb",
+        "q": "created:>=2025-12-04 stars:>300",
+        "sort": "stars",
+        "perPage": 20
+      },
+      {
+        "module": "tech",
+        "q": "created:>=2026-11-04 stars:>500",
+        "sort": "stars",
+        "perPage": 30
+      },
+      {
+        "module": "tech",
+        "q": "topic:database created:>=2025-12-04 stars:>800",
+        "sort": "stars",
+        "perPage": 20
+      },
+      {
+        "module": "tech",
+        "q": "topic:wasm stars:>1500",
+        "sort": "updated",
+        "perPage": 15
+      },
+      {
+        "module": "tech",
+        "q": "topic:rust created:>=2026-09-05 stars:>500",
+        "sort": "stars",
+        "perPage": 20
+      }
+    ],
+    "fresh": {
+      "enabled": true,
+      "module": "tech",
+      "q": "created:>={since} stars:>={minStars}",
+      "minStars": 200,
+      "perPage": 40,
+      "windows": [
+        7,
+        30,
+        90
+      ]
+    }
+  },
+  "rss": [
+    {
+      "name": "InfoQ 中文",
+      "url": "https://www.infoq.cn/feed",
+      "module": "tech",
+      "weight": 1
+    },
+    {
+      "name": "少数派",
+      "url": "https://sspai.com/feed",
+      "module": "office",
+      "weight": 1
+    },
+    {
+      "name": "量子位",
+      "url": "https://www.qbitai.com/feed",
+      "module": "ai",
+      "weight": 1
+    },
+    {
+      "name": "IT之家",
+      "url": "https://www.ithome.com/rss/",
+      "module": "hot",
+      "weight": 0.8
+    },
+    {
+      "name": "OSCHINA",
+      "url": "https://www.oschina.net/news/rss",
+      "module": "tech",
+      "weight": 0.9
+    },
+    {
+      "name": "掘金",
+      "url": "https://juejin.cn/rss",
+      "module": "tech",
+      "weight": 0.7
+    },
+    {
+      "name": "阮一峰的网络日志",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "module": "devtools",
+      "weight": 1.1
+    },
+    {
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "module": "devtools",
+      "weight": 0.9
+    },
+    {
+      "name": "TechCrunch",
+      "url": "https://techcrunch.com/feed/",
+      "module": "hot",
+      "weight": 0.9
+    },
+    {
+      "name": "Product Hunt",
+      "url": "https://www.producthunt.com/feed",
+      "module": "office",
+      "weight": 0.9
+    },
+    {
+      "name": "Google AI Blog",
+      "url": "https://blog.google/technology/ai/rss/",
+      "module": "ai",
+      "weight": 1
+    },
+    {
+      "name": "DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "module": "ai",
+      "weight": 1
+    },
+    {
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/",
+      "module": "ai",
+      "weight": 1
+    },
+    {
+      "name": "OpenAI",
+      "url": "https://openai.com/blog/rss.xml",
+      "module": "ai",
+      "weight": 1,
+      "limit": 15
+    }
+  ],
+  "hn": {
+    "enabled": true,
+    "limit": 25,
+    "minPoints": 40
+  },
+  "watchKeywords": [
+    "huncrow",
+    "deepseek",
+    "mcp",
+    "ppt",
+    "excel"
+  ],
+  "limits": {
+    "perModule": 14,
+    "total": 110,
+    "translatePerRun": 130,
+    "keepDays": 60
+  },
+  "aihot": {
+    "enabled": true,
+    "limit": 20,
+    "window": "24h"
+  }
+}

@@ -1,0 +1,3220 @@
+{
+  "jobs": [
+    {
+      "id": "job-1-mxbp19z7",
+      "type": "install",
+      "meta": {
+        "fullName": "KnifeLemon/Filee"
+      },
+      "status": "done",
+      "startedAt": 1796552605123,
+      "finishedAt": 1796553102761,
+      "error": null,
+      "result": {
+        "fullName": "KnifeLemon/Filee",
+        "name": "Filee",
+        "dir": "D:\\Programs\\RadarApps\\Filee",
+        "strategy": "release",
+        "assetName": "Filee-2.5.0-win-Portable.zip",
+        "tag": "v2.5.0",
+        "installedAt": 1796553102709,
+        "depsNote": "无依赖清单"
+      },
+      "events": [
+        {
+          "at": 1796553074189,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 170222689,
+          "totalBytes": 179857432,
+          "speed": 313886,
+          "etaSec": 31,
+          "message": "下载中 162.3 MB / 171.5 MB · 307 KB/s · 剩余 31 秒"
+        },
+        {
+          "at": 1796553074672,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 170484833,
+          "totalBytes": 179857432,
+          "speed": 382542,
+          "etaSec": 25,
+          "message": "下载中 162.6 MB / 171.5 MB · 374 KB/s · 剩余 25 秒"
+        },
+        {
+          "at": 1796553075072,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 170648673,
+          "totalBytes": 179857432,
+          "speed": 390660,
+          "etaSec": 24,
+          "message": "下载中 162.7 MB / 171.5 MB · 382 KB/s · 剩余 24 秒"
+        },
+        {
+          "at": 1796553075472,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 170796129,
+          "totalBytes": 179857432,
+          "speed": 384054,
+          "etaSec": 24,
+          "message": "下载中 162.9 MB / 171.5 MB · 375 KB/s · 剩余 24 秒"
+        },
+        {
+          "at": 1796553076000,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 170976353,
+          "totalBytes": 179857432,
+          "speed": 371238,
+          "etaSec": 24,
+          "message": "下载中 163.1 MB / 171.5 MB · 363 KB/s · 剩余 24 秒"
+        },
+        {
+          "at": 1796553076401,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 171156577,
+          "totalBytes": 179857432,
+          "speed": 394697,
+          "etaSec": 22,
+          "message": "下载中 163.2 MB / 171.5 MB · 385 KB/s · 剩余 22 秒"
+        },
+        {
+          "at": 1796553076928,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 171304033,
+          "totalBytes": 179857432,
+          "speed": 360229,
+          "etaSec": 24,
+          "message": "下载中 163.4 MB / 171.5 MB · 352 KB/s · 剩余 24 秒"
+        },
+        {
+          "at": 1796553077728,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 171435105,
+          "totalBytes": 179857432,
+          "speed": 301312,
+          "etaSec": 28,
+          "message": "下载中 163.5 MB / 171.5 MB · 294 KB/s · 剩余 28 秒"
+        },
+        {
+          "at": 1796553078257,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 171795553,
+          "totalBytes": 179857432,
+          "speed": 415331,
+          "etaSec": 19,
+          "message": "下载中 163.8 MB / 171.5 MB · 406 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553078658,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 171975777,
+          "totalBytes": 179857432,
+          "speed": 425563,
+          "etaSec": 19,
+          "message": "下载中 164.0 MB / 171.5 MB · 416 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553079058,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172123233,
+          "totalBytes": 179857432,
+          "speed": 408486,
+          "etaSec": 19,
+          "message": "下载中 164.1 MB / 171.5 MB · 399 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553079583,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172287073,
+          "totalBytes": 179857432,
+          "speed": 379563,
+          "etaSec": 20,
+          "message": "下载中 164.3 MB / 171.5 MB · 371 KB/s · 剩余 20 秒"
+        },
+        {
+          "at": 1796553079983,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172450913,
+          "totalBytes": 179857432,
+          "speed": 388574,
+          "etaSec": 19,
+          "message": "下载中 164.5 MB / 171.5 MB · 379 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553080383,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172614753,
+          "totalBytes": 179857432,
+          "speed": 394882,
+          "etaSec": 18,
+          "message": "下载中 164.6 MB / 171.5 MB · 386 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796553080912,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172778593,
+          "totalBytes": 179857432,
+          "speed": 369332,
+          "etaSec": 19,
+          "message": "下载中 164.8 MB / 171.5 MB · 361 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553081312,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 172958817,
+          "totalBytes": 179857432,
+          "speed": 393701,
+          "etaSec": 18,
+          "message": "下载中 164.9 MB / 171.5 MB · 384 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796553081840,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 173106273,
+          "totalBytes": 179857432,
+          "speed": 359372,
+          "etaSec": 19,
+          "message": "下载中 165.1 MB / 171.5 MB · 351 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796553082240,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 173286497,
+          "totalBytes": 179857432,
+          "speed": 386729,
+          "etaSec": 17,
+          "message": "下载中 165.3 MB / 171.5 MB · 378 KB/s · 剩余 17 秒"
+        },
+        {
+          "at": 1796553082692,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 173425253,
+          "totalBytes": 179857432,
+          "speed": 362805,
+          "etaSec": 18,
+          "message": "下载中 165.4 MB / 171.5 MB · 354 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796553083093,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 173605477,
+          "totalBytes": 179857432,
+          "speed": 388794,
+          "etaSec": 16,
+          "message": "下载中 165.6 MB / 171.5 MB · 380 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796553083619,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 173769317,
+          "totalBytes": 179857432,
+          "speed": 365601,
+          "etaSec": 17,
+          "message": "下载中 165.7 MB / 171.5 MB · 357 KB/s · 剩余 17 秒"
+        },
+        {
+          "at": 1796553084019,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 173933157,
+          "totalBytes": 179857432,
+          "speed": 378801,
+          "etaSec": 16,
+          "message": "下载中 165.9 MB / 171.5 MB · 370 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796553084545,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174096997,
+          "totalBytes": 179857432,
+          "speed": 358605,
+          "etaSec": 16,
+          "message": "下载中 166.0 MB / 171.5 MB · 350 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796553084945,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174277221,
+          "totalBytes": 179857432,
+          "speed": 386192,
+          "etaSec": 14,
+          "message": "下载中 166.2 MB / 171.5 MB · 377 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796553085475,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174441061,
+          "totalBytes": 179857432,
+          "speed": 363074,
+          "etaSec": 15,
+          "message": "下载中 166.4 MB / 171.5 MB · 355 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796553086005,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174637669,
+          "totalBytes": 179857432,
+          "speed": 365439,
+          "etaSec": 14,
+          "message": "下载中 166.5 MB / 171.5 MB · 357 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796553086533,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174817893,
+          "totalBytes": 179857432,
+          "speed": 358207,
+          "etaSec": 14,
+          "message": "下载中 166.7 MB / 171.5 MB · 350 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796553086934,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 174981733,
+          "totalBytes": 179857432,
+          "speed": 373319,
+          "etaSec": 13,
+          "message": "下载中 166.9 MB / 171.5 MB · 365 KB/s · 剩余 13 秒"
+        },
+        {
+          "at": 1796553087463,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 175161957,
+          "totalBytes": 179857432,
+          "speed": 363530,
+          "etaSec": 13,
+          "message": "下载中 167.0 MB / 171.5 MB · 355 KB/s · 剩余 13 秒"
+        },
+        {
+          "at": 1796553087864,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 175342181,
+          "totalBytes": 179857432,
+          "speed": 389302,
+          "etaSec": 12,
+          "message": "下载中 167.2 MB / 171.5 MB · 380 KB/s · 剩余 12 秒"
+        },
+        {
+          "at": 1796553088264,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 175489637,
+          "totalBytes": 179857432,
+          "speed": 383103,
+          "etaSec": 11,
+          "message": "下载中 167.4 MB / 171.5 MB · 374 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796553088664,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 175637093,
+          "totalBytes": 179857432,
+          "speed": 378764,
+          "etaSec": 11,
+          "message": "下载中 167.5 MB / 171.5 MB · 370 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796553089191,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 175800933,
+          "totalBytes": 179857432,
+          "speed": 358402,
+          "etaSec": 11,
+          "message": "下载中 167.7 MB / 171.5 MB · 350 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796553089592,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 175964773,
+          "totalBytes": 179857432,
+          "speed": 373455,
+          "etaSec": 10,
+          "message": "下载中 167.8 MB / 171.5 MB · 365 KB/s · 剩余 10 秒"
+        },
+        {
+          "at": 1796553090120,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176144997,
+          "totalBytes": 179857432,
+          "speed": 363819,
+          "etaSec": 10,
+          "message": "下载中 168.0 MB / 171.5 MB · 355 KB/s · 剩余 10 秒"
+        },
+        {
+          "at": 1796553090520,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176308837,
+          "totalBytes": 179857432,
+          "speed": 377553,
+          "etaSec": 9,
+          "message": "下载中 168.1 MB / 171.5 MB · 369 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796553090920,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176472677,
+          "totalBytes": 179857432,
+          "speed": 387167,
+          "etaSec": 9,
+          "message": "下载中 168.3 MB / 171.5 MB · 378 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796553091448,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176636517,
+          "totalBytes": 179857432,
+          "speed": 364108,
+          "etaSec": 9,
+          "message": "下载中 168.5 MB / 171.5 MB · 356 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796553091849,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176816741,
+          "totalBytes": 179857432,
+          "speed": 389706,
+          "etaSec": 8,
+          "message": "下载中 168.6 MB / 171.5 MB · 381 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796553092287,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 176882277,
+          "totalBytes": 179857432,
+          "speed": 317682,
+          "etaSec": 9,
+          "message": "下载中 168.7 MB / 171.5 MB · 310 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796553092692,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 177062501,
+          "totalBytes": 179857432,
+          "speed": 355877,
+          "etaSec": 8,
+          "message": "下载中 168.9 MB / 171.5 MB · 348 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796553093169,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177259109,
+          "totalBytes": 179857432,
+          "speed": 372767,
+          "etaSec": 7,
+          "message": "下载中 169.0 MB / 171.5 MB · 364 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796553093570,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177422949,
+          "totalBytes": 179857432,
+          "speed": 383510,
+          "etaSec": 6,
+          "message": "下载中 169.2 MB / 171.5 MB · 375 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796553094101,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177603173,
+          "totalBytes": 179857432,
+          "speed": 370279,
+          "etaSec": 6,
+          "message": "下载中 169.4 MB / 171.5 MB · 362 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796553094629,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177783397,
+          "totalBytes": 179857432,
+          "speed": 361595,
+          "etaSec": 6,
+          "message": "下载中 169.5 MB / 171.5 MB · 353 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796553095030,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177947237,
+          "totalBytes": 179857432,
+          "speed": 375690,
+          "etaSec": 5,
+          "message": "下载中 169.7 MB / 171.5 MB · 367 KB/s · 剩余 5 秒"
+        },
+        {
+          "at": 1796553095430,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 177980005,
+          "totalBytes": 179857432,
+          "speed": 287559,
+          "etaSec": 7,
+          "message": "下载中 169.7 MB / 171.5 MB · 281 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796553095960,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 178160229,
+          "totalBytes": 179857432,
+          "speed": 303305,
+          "etaSec": 6,
+          "message": "下载中 169.9 MB / 171.5 MB · 296 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796553096488,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 178485529,
+          "totalBytes": 179857432,
+          "speed": 397143,
+          "etaSec": 3,
+          "message": "下载中 170.2 MB / 171.5 MB · 388 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796553096888,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 178630085,
+          "totalBytes": 179857432,
+          "speed": 386417,
+          "etaSec": 3,
+          "message": "下载中 170.4 MB / 171.5 MB · 377 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796553097418,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 178829593,
+          "totalBytes": 179857432,
+          "speed": 383421,
+          "etaSec": 3,
+          "message": "下载中 170.5 MB / 171.5 MB · 374 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796553097948,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179026201,
+          "totalBytes": 179857432,
+          "speed": 379682,
+          "etaSec": 2,
+          "message": "下载中 170.7 MB / 171.5 MB · 371 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796553098349,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179190041,
+          "totalBytes": 179857432,
+          "speed": 388351,
+          "etaSec": 2,
+          "message": "下载中 170.9 MB / 171.5 MB · 379 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796553098876,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179353881,
+          "totalBytes": 179857432,
+          "speed": 365113,
+          "etaSec": 1,
+          "message": "下载中 171.0 MB / 171.5 MB · 357 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796553099276,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179517721,
+          "totalBytes": 179857432,
+          "speed": 378459,
+          "etaSec": 1,
+          "message": "下载中 171.2 MB / 171.5 MB · 370 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796553099676,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179550489,
+          "totalBytes": 179857432,
+          "speed": 289498,
+          "etaSec": 1,
+          "message": "下载中 171.2 MB / 171.5 MB · 283 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796553100203,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179845401,
+          "totalBytes": 179857432,
+          "speed": 370530,
+          "etaSec": 0,
+          "message": "下载中 171.5 MB / 171.5 MB · 362 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796553100206,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 179857432,
+          "totalBytes": 179857432,
+          "speed": 370530,
+          "etaSec": 0,
+          "message": "下载完成 171.5 MB · 平均 356 KB/s"
+        },
+        {
+          "at": 1796553100210,
+          "phase": "extract",
+          "message": "解压归档…"
+        },
+        {
+          "at": 1796553102716,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\Filee"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxbmsspx",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796548850283,
+      "finishedAt": 1796549168002,
+      "error": null,
+      "meta": {},
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796548850324,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796548851223,
+          "phase": "log",
+          "message": "开始更新 2026-12-06 的雷达数据",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548851780,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548851802,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548851870,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548851931,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548851990,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548852202,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548852562,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548852580,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548853149,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548853233,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548853303,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548853326,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548853346,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548855004,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548856706,
+          "phase": "log",
+          "message": "Hacker News → 60 条",
+          "time": "17:20"
+        },
+        {
+          "at": 1796548861536,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "17:21"
+        },
+        {
+          "at": 1796548871111,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "17:21"
+        },
+        {
+          "at": 1796548874342,
+          "phase": "log",
+          "message": "RSS DeepMind 失败：fetch failed",
+          "time": "17:21"
+        },
+        {
+          "at": 1796548937496,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "17:22"
+        },
+        {
+          "at": 1796548945999,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "17:22"
+        },
+        {
+          "at": 1796548954758,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "17:22"
+        },
+        {
+          "at": 1796548964389,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "17:22"
+        },
+        {
+          "at": 1796549030623,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "17:23"
+        },
+        {
+          "at": 1796549038765,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "17:23"
+        },
+        {
+          "at": 1796549047019,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549055270,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549063128,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549071690,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 10 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549080062,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 25 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549088559,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549097204,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "17:24"
+        },
+        {
+          "at": 1796549105715,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549113761,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549121881,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549130132,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549138712,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-29 stars:>=200» → 38 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549147470,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-06 stars:>=200» → 7 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549156191,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-07 stars:>=200» → 12 个",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549156191,
+          "phase": "log",
+          "message": "采集完成：GitHub 319 / RSS 210 / HN 60",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549156192,
+          "phase": "log",
+          "message": "! rss:DeepMind: fetch failed",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549157148,
+          "phase": "log",
+          "message": "入选 109 条，准备中文速览（预算 130 条，需补 109 条）",
+          "time": "17:25"
+        },
+        {
+          "at": 1796549167935,
+          "phase": "log",
+          "message": "完成：109 条（仓库 54 / 文章 55），用时 316.9s",
+          "time": "17:26"
+        },
+        {
+          "at": 1796549167936,
+          "phase": "log",
+          "message": "有 1 个源失败（不影响其它源）",
+          "time": "17:26"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxb480bm",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796517647268,
+      "finishedAt": 1796517866222,
+      "error": null,
+      "meta": {},
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796517647288,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796517648157,
+          "phase": "log",
+          "message": "开始更新 2026-12-06 的雷达数据",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648592,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648621,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648646,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648694,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648875,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517648972,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649003,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649113,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649502,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649517,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649531,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517649752,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517650047,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517650282,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517651148,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517652328,
+          "phase": "log",
+          "message": "Hacker News → 48 条",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517659528,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "08:40"
+        },
+        {
+          "at": 1796517669314,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517678855,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517688320,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517697775,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517707510,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517717016,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "08:41"
+        },
+        {
+          "at": 1796517728268,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517736972,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517746632,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 10 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517755563,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 25 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517764471,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517773302,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "08:42"
+        },
+        {
+          "at": 1796517782684,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517791668,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517800529,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517809642,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517819125,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-29 stars:>=200» → 39 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517829179,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-06 stars:>=200» → 8 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517838778,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-07 stars:>=200» → 12 个",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517838779,
+          "phase": "log",
+          "message": "采集完成：GitHub 321 / RSS 214 / HN 48",
+          "time": "08:43"
+        },
+        {
+          "at": 1796517845603,
+          "phase": "log",
+          "message": "入选 109 条，准备中文速览（预算 130 条，需补 109 条）",
+          "time": "08:44"
+        },
+        {
+          "at": 1796517866094,
+          "phase": "log",
+          "message": "完成：109 条（仓库 52 / 文章 57），用时 218.1s",
+          "time": "08:44"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxajfuro",
+      "type": "install",
+      "status": "cancelled",
+      "startedAt": 1796482741381,
+      "finishedAt": 1796482743913,
+      "error": "用户手动取消",
+      "meta": {
+        "fullName": "sarvarbekabdupattoyev/dictator-win"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796482741403,
+          "phase": "start",
+          "message": "准备安装 sarvarbekabdupattoyev/dictator-win"
+        },
+        {
+          "at": 1796482741594,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 Dictator-Setup-0.6.0.exe"
+        },
+        {
+          "at": 1796482741608,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 Dictator-Setup-0.6.0.exe"
+        },
+        {
+          "at": 1796482741614,
+          "phase": "download",
+          "percent": 0,
+          "message": "通过代理 http://127.0.0.1:7890 下载"
+        },
+        {
+          "at": 1796482743697,
+          "phase": "download",
+          "percent": 3,
+          "bytes": 111075,
+          "totalBytes": 4384312,
+          "speed": 237340,
+          "etaSec": 18,
+          "message": "下载中 108 KB / 4.2 MB · 232 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796482743913,
+          "phase": "error",
+          "message": "用户手动取消"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxai7r7d",
+      "type": "install",
+      "status": "cancelled",
+      "startedAt": 1796480683897,
+      "finishedAt": 1796480687608,
+      "error": "用户手动取消",
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796480683900,
+          "phase": "start",
+          "message": "准备安装 l0ng-ai/openidea"
+        },
+        {
+          "at": 1796480684765,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 OpenIDEA_0.1.57_windows_x64_portable.zip"
+        },
+        {
+          "at": 1796480684768,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 OpenIDEA_0.1.57_windows_x64_portable.zip"
+        },
+        {
+          "at": 1796480684769,
+          "phase": "download",
+          "percent": 0,
+          "message": "通过代理 http://127.0.0.1:7890 下载"
+        },
+        {
+          "at": 1796480686453,
+          "phase": "download",
+          "percent": 0,
+          "bytes": 245760,
+          "totalBytes": 107560265,
+          "speed": 480000,
+          "etaSec": 224,
+          "message": "下载中 240 KB / 102.6 MB · 469 KB/s · 剩余 3 分 44 秒"
+        },
+        {
+          "at": 1796480687251,
+          "phase": "download",
+          "percent": 0,
+          "bytes": 376832,
+          "totalBytes": 107560265,
+          "speed": 385275,
+          "etaSec": 278,
+          "message": "下载中 368 KB / 102.6 MB · 376 KB/s · 剩余 4 分 38 秒"
+        },
+        {
+          "at": 1796480687608,
+          "phase": "error",
+          "message": "用户手动取消"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxahm5w8",
+      "type": "install",
+      "status": "done",
+      "startedAt": 1796479676504,
+      "finishedAt": 1796480150408,
+      "error": null,
+      "meta": {
+        "fullName": "storytold/pdfcraft"
+      },
+      "result": {
+        "fullName": "storytold/pdfcraft",
+        "name": "pdfcraft",
+        "dir": "D:\\Programs\\RadarApps\\pdfcraft",
+        "strategy": "release",
+        "assetName": "pdfcraft-0.23.2-windows-x64-portable.zip",
+        "tag": "v0.23.2",
+        "installedAt": 1796480150274,
+        "depsNote": "跳过依赖安装"
+      },
+      "events": [
+        {
+          "at": 1796480121061,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157031940,
+          "totalBytes": 165738879,
+          "speed": 350307,
+          "etaSec": 25,
+          "message": "下载中 149.8 MB / 158.1 MB · 342 KB/s · 剩余 25 秒"
+        },
+        {
+          "at": 1796480121471,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157212164,
+          "totalBytes": 165738879,
+          "speed": 377086,
+          "etaSec": 23,
+          "message": "下载中 149.9 MB / 158.1 MB · 368 KB/s · 剩余 23 秒"
+        },
+        {
+          "at": 1796480121975,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157368320,
+          "totalBytes": 165738879,
+          "speed": 356910,
+          "etaSec": 23,
+          "message": "下载中 150.1 MB / 158.1 MB · 349 KB/s · 剩余 23 秒"
+        },
+        {
+          "at": 1796480122415,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157548544,
+          "totalBytes": 165738879,
+          "speed": 372717,
+          "etaSec": 22,
+          "message": "下载中 150.3 MB / 158.1 MB · 364 KB/s · 剩余 22 秒"
+        },
+        {
+          "at": 1796480122901,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157696000,
+          "totalBytes": 165738879,
+          "speed": 351924,
+          "etaSec": 23,
+          "message": "下载中 150.4 MB / 158.1 MB · 344 KB/s · 剩余 23 秒"
+        },
+        {
+          "at": 1796480123301,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 157859840,
+          "totalBytes": 165738879,
+          "speed": 369227,
+          "etaSec": 21,
+          "message": "下载中 150.5 MB / 158.1 MB · 361 KB/s · 剩余 21 秒"
+        },
+        {
+          "at": 1796480123729,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 158023680,
+          "totalBytes": 165738879,
+          "speed": 373300,
+          "etaSec": 21,
+          "message": "下载中 150.7 MB / 158.1 MB · 365 KB/s · 剩余 21 秒"
+        },
+        {
+          "at": 1796480124130,
+          "phase": "download",
+          "percent": 95,
+          "bytes": 158138368,
+          "totalBytes": 165738879,
+          "speed": 347111,
+          "etaSec": 22,
+          "message": "下载中 150.8 MB / 158.1 MB · 339 KB/s · 剩余 22 秒"
+        },
+        {
+          "at": 1796480124530,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 158285824,
+          "totalBytes": 165738879,
+          "speed": 353570,
+          "etaSec": 21,
+          "message": "下载中 151.0 MB / 158.1 MB · 345 KB/s · 剩余 21 秒"
+        },
+        {
+          "at": 1796480125045,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 158466048,
+          "totalBytes": 165738879,
+          "speed": 352484,
+          "etaSec": 21,
+          "message": "下载中 151.1 MB / 158.1 MB · 344 KB/s · 剩余 21 秒"
+        },
+        {
+          "at": 1796480125561,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 158662656,
+          "totalBytes": 165738879,
+          "speed": 361046,
+          "etaSec": 20,
+          "message": "下载中 151.3 MB / 158.1 MB · 353 KB/s · 剩余 20 秒"
+        },
+        {
+          "at": 1796480125962,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 158826496,
+          "totalBytes": 165738879,
+          "speed": 375306,
+          "etaSec": 18,
+          "message": "下载中 151.5 MB / 158.1 MB · 367 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796480126458,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 158990336,
+          "totalBytes": 165738879,
+          "speed": 361811,
+          "etaSec": 19,
+          "message": "下载中 151.6 MB / 158.1 MB · 353 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796480126864,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 159121408,
+          "totalBytes": 165738879,
+          "speed": 350119,
+          "etaSec": 19,
+          "message": "下载中 151.8 MB / 158.1 MB · 342 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796480127380,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 159285248,
+          "totalBytes": 165738879,
+          "speed": 340339,
+          "etaSec": 19,
+          "message": "下载中 151.9 MB / 158.1 MB · 332 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796480127781,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 159449088,
+          "totalBytes": 165738879,
+          "speed": 360811,
+          "etaSec": 17,
+          "message": "下载中 152.1 MB / 158.1 MB · 352 KB/s · 剩余 17 秒"
+        },
+        {
+          "at": 1796480128194,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 159629312,
+          "totalBytes": 165738879,
+          "speed": 383481,
+          "etaSec": 16,
+          "message": "下载中 152.2 MB / 158.1 MB · 374 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796480128684,
+          "phase": "download",
+          "percent": 96,
+          "bytes": 159793152,
+          "totalBytes": 165738879,
+          "speed": 368747,
+          "etaSec": 16,
+          "message": "下载中 152.4 MB / 158.1 MB · 360 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796480129089,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 159940608,
+          "totalBytes": 165738879,
+          "speed": 367349,
+          "etaSec": 16,
+          "message": "下载中 152.5 MB / 158.1 MB · 359 KB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796480129497,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160088064,
+          "totalBytes": 165738879,
+          "speed": 365568,
+          "etaSec": 15,
+          "message": "下载中 152.7 MB / 158.1 MB · 357 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796480129907,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160235520,
+          "totalBytes": 165738879,
+          "speed": 363792,
+          "etaSec": 15,
+          "message": "下载中 152.8 MB / 158.1 MB · 355 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796480130430,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160333824,
+          "totalBytes": 165738879,
+          "speed": 311043,
+          "etaSec": 17,
+          "message": "下载中 152.9 MB / 158.1 MB · 304 KB/s · 剩余 17 秒"
+        },
+        {
+          "at": 1796480130929,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160464896,
+          "totalBytes": 165738879,
+          "speed": 296531,
+          "etaSec": 18,
+          "message": "下载中 153.0 MB / 158.1 MB · 290 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796480131345,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160546816,
+          "totalBytes": 165738879,
+          "speed": 266649,
+          "etaSec": 19,
+          "message": "下载中 153.1 MB / 158.1 MB · 260 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796480131771,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160743424,
+          "totalBytes": 165738879,
+          "speed": 325110,
+          "etaSec": 15,
+          "message": "下载中 153.3 MB / 158.1 MB · 317 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796480132171,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 160874496,
+          "totalBytes": 165738879,
+          "speed": 325881,
+          "etaSec": 15,
+          "message": "下载中 153.4 MB / 158.1 MB · 318 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796480132687,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 161054720,
+          "totalBytes": 165738879,
+          "speed": 332898,
+          "etaSec": 14,
+          "message": "下载中 153.6 MB / 158.1 MB · 325 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796480133215,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 161218560,
+          "totalBytes": 165738879,
+          "speed": 326120,
+          "etaSec": 14,
+          "message": "下载中 153.8 MB / 158.1 MB · 318 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796480133749,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 161415168,
+          "totalBytes": 165738879,
+          "speed": 338738,
+          "etaSec": 13,
+          "message": "下载中 153.9 MB / 158.1 MB · 331 KB/s · 剩余 13 秒"
+        },
+        {
+          "at": 1796480134278,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 161595392,
+          "totalBytes": 165738879,
+          "speed": 339323,
+          "etaSec": 12,
+          "message": "下载中 154.1 MB / 158.1 MB · 331 KB/s · 剩余 12 秒"
+        },
+        {
+          "at": 1796480134803,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 161792000,
+          "totalBytes": 165738879,
+          "speed": 349873,
+          "etaSec": 11,
+          "message": "下载中 154.3 MB / 158.1 MB · 342 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796480135214,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 161939456,
+          "totalBytes": 165738879,
+          "speed": 352544,
+          "etaSec": 11,
+          "message": "下载中 154.4 MB / 158.1 MB · 344 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796480135621,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162119680,
+          "totalBytes": 165738879,
+          "speed": 379624,
+          "etaSec": 10,
+          "message": "下载中 154.6 MB / 158.1 MB · 371 KB/s · 剩余 10 秒"
+        },
+        {
+          "at": 1796480136143,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162283520,
+          "totalBytes": 165738879,
+          "speed": 359898,
+          "etaSec": 10,
+          "message": "下载中 154.8 MB / 158.1 MB · 351 KB/s · 剩余 10 秒"
+        },
+        {
+          "at": 1796480136546,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162463744,
+          "totalBytes": 165738879,
+          "speed": 386090,
+          "etaSec": 8,
+          "message": "下载中 154.9 MB / 158.1 MB · 377 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796480137012,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162594816,
+          "totalBytes": 165738879,
+          "speed": 354644,
+          "etaSec": 9,
+          "message": "下载中 155.1 MB / 158.1 MB · 346 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796480137414,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162742272,
+          "totalBytes": 165738879,
+          "speed": 358293,
+          "etaSec": 8,
+          "message": "下载中 155.2 MB / 158.1 MB · 350 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796480137815,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 162889728,
+          "totalBytes": 165738879,
+          "speed": 361121,
+          "etaSec": 8,
+          "message": "下载中 155.3 MB / 158.1 MB · 353 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796480138221,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 163037184,
+          "totalBytes": 165738879,
+          "speed": 361742,
+          "etaSec": 7,
+          "message": "下载中 155.5 MB / 158.1 MB · 353 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796480138753,
+          "phase": "download",
+          "percent": 98,
+          "bytes": 163233792,
+          "totalBytes": 165738879,
+          "speed": 364089,
+          "etaSec": 7,
+          "message": "下载中 155.7 MB / 158.1 MB · 356 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796480139153,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 163414016,
+          "totalBytes": 165738879,
+          "speed": 390030,
+          "etaSec": 6,
+          "message": "下载中 155.8 MB / 158.1 MB · 381 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796480139554,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 163528704,
+          "totalBytes": 165738879,
+          "speed": 358823,
+          "etaSec": 6,
+          "message": "下载中 156.0 MB / 158.1 MB · 350 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796480139960,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 163643392,
+          "totalBytes": 165738879,
+          "speed": 335921,
+          "etaSec": 6,
+          "message": "下载中 156.1 MB / 158.1 MB · 328 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796480140389,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 163807232,
+          "totalBytes": 165738879,
+          "speed": 349718,
+          "etaSec": 6,
+          "message": "下载中 156.2 MB / 158.1 MB · 342 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796480140857,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 163987456,
+          "totalBytes": 165738879,
+          "speed": 360578,
+          "etaSec": 5,
+          "message": "下载中 156.4 MB / 158.1 MB · 352 KB/s · 剩余 5 秒"
+        },
+        {
+          "at": 1796480141282,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 164167680,
+          "totalBytes": 165738879,
+          "speed": 379323,
+          "etaSec": 4,
+          "message": "下载中 156.6 MB / 158.1 MB · 370 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796480141696,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 164298752,
+          "totalBytes": 165738879,
+          "speed": 360506,
+          "etaSec": 4,
+          "message": "下载中 156.7 MB / 158.1 MB · 352 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796480142104,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 164429824,
+          "totalBytes": 165738879,
+          "speed": 348731,
+          "etaSec": 4,
+          "message": "下载中 156.8 MB / 158.1 MB · 341 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796480142506,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 164610048,
+          "totalBytes": 165738879,
+          "speed": 378607,
+          "etaSec": 3,
+          "message": "下载中 157.0 MB / 158.1 MB · 370 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796480143046,
+          "phase": "download",
+          "percent": 99,
+          "bytes": 164724736,
+          "totalBytes": 165738879,
+          "speed": 328740,
+          "etaSec": 3,
+          "message": "下载中 157.1 MB / 158.1 MB · 321 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796480143577,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 164986880,
+          "totalBytes": 165738879,
+          "speed": 378222,
+          "etaSec": 2,
+          "message": "下载中 157.3 MB / 158.1 MB · 369 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796480143982,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 165134336,
+          "totalBytes": 165738879,
+          "speed": 373982,
+          "etaSec": 2,
+          "message": "下载中 157.5 MB / 158.1 MB · 365 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796480144501,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 165330944,
+          "totalBytes": 165738879,
+          "speed": 375434,
+          "etaSec": 1,
+          "message": "下载中 157.7 MB / 158.1 MB · 367 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796480144918,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 165511168,
+          "totalBytes": 165738879,
+          "speed": 392461,
+          "etaSec": 1,
+          "message": "下载中 157.8 MB / 158.1 MB · 383 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796480145394,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 165642240,
+          "totalBytes": 165738879,
+          "speed": 357331,
+          "etaSec": 0,
+          "message": "下载中 158.0 MB / 158.1 MB · 349 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796480145533,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 165738879,
+          "totalBytes": 165738879,
+          "speed": 357331,
+          "etaSec": 0,
+          "message": "下载完成 158.1 MB · 平均 348 KB/s"
+        },
+        {
+          "at": 1796480145535,
+          "phase": "extract",
+          "message": "解压归档…"
+        },
+        {
+          "at": 1796480150274,
+          "phase": "extract",
+          "message": "已展开子目录 pdfcraft-0.23.2-windows-x64-portable"
+        },
+        {
+          "at": 1796480150301,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\pdfcraft"
+        },
+        {
+          "at": 1796480150408,
+          "phase": "done",
+          "message": "任务完成"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxahczo6",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796479248534,
+      "finishedAt": null,
+      "error": "服务重启，任务已中断",
+      "meta": {
+        "fullName": "storytold/pdfcraft"
+      },
+      "result": null,
+      "events": []
+    },
+    {
+      "id": "job-1-mxah4k4e",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796478855135,
+      "finishedAt": null,
+      "error": "服务重启，任务已中断",
+      "meta": {
+        "fullName": "storytold/pdfcraft"
+      },
+      "result": null,
+      "events": []
+    },
+    {
+      "id": "job-1-mxag4hdg",
+      "type": "install",
+      "status": "done",
+      "startedAt": 1796477171956,
+      "finishedAt": 1796477177330,
+      "error": null,
+      "meta": {
+        "fullName": "jqlang/jq"
+      },
+      "result": {
+        "fullName": "jqlang/jq",
+        "name": "jq",
+        "dir": "D:\\Programs\\RadarApps\\jq",
+        "strategy": "release",
+        "assetName": "jq-windows-amd64.exe",
+        "tag": "jq-1.8.2",
+        "installedAt": 1796477177323,
+        "depsNote": "跳过依赖安装"
+      },
+      "events": [
+        {
+          "at": 1796477171960,
+          "phase": "start",
+          "message": "准备安装 jqlang/jq"
+        },
+        {
+          "at": 1796477172644,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 jq-windows-amd64.exe"
+        },
+        {
+          "at": 1796477172646,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 jq-windows-amd64.exe"
+        },
+        {
+          "at": 1796477172647,
+          "phase": "download",
+          "percent": 0,
+          "message": "通过代理 http://127.0.0.1:7890 下载"
+        },
+        {
+          "at": 1796477174002,
+          "phase": "download",
+          "percent": 21,
+          "bytes": 212992,
+          "totalBytes": 1035264,
+          "speed": 531152,
+          "etaSec": 2,
+          "message": "下载中 208 KB / 1011 KB · 519 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796477174799,
+          "phase": "download",
+          "percent": 35,
+          "bytes": 360448,
+          "totalBytes": 1035264,
+          "speed": 427311,
+          "etaSec": 2,
+          "message": "下载中 352 KB / 1011 KB · 417 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796477175462,
+          "phase": "download",
+          "percent": 44,
+          "bytes": 458752,
+          "totalBytes": 1035264,
+          "speed": 343599,
+          "etaSec": 2,
+          "message": "下载中 448 KB / 1011 KB · 336 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796477175991,
+          "phase": "download",
+          "percent": 62,
+          "bytes": 638976,
+          "totalBytes": 1035264,
+          "speed": 342726,
+          "etaSec": 1,
+          "message": "下载中 624 KB / 1011 KB · 335 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796477176392,
+          "phase": "download",
+          "percent": 70,
+          "bytes": 720896,
+          "totalBytes": 1035264,
+          "speed": 301195,
+          "etaSec": 1,
+          "message": "下载中 704 KB / 1011 KB · 294 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796477176920,
+          "phase": "download",
+          "percent": 85,
+          "bytes": 884736,
+          "totalBytes": 1035264,
+          "speed": 303927,
+          "etaSec": 0,
+          "message": "下载中 864 KB / 1011 KB · 297 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796477177318,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 1035264,
+          "totalBytes": 1035264,
+          "speed": 303927,
+          "etaSec": 0,
+          "message": "下载完成 1011 KB · 平均 272 KB/s"
+        },
+        {
+          "at": 1796477177323,
+          "phase": "extract",
+          "message": "已放置安装包 jq-windows-amd64.exe"
+        },
+        {
+          "at": 1796477177326,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\jq"
+        },
+        {
+          "at": 1796477177330,
+          "phase": "done",
+          "message": "任务完成"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxafk6zo",
+      "type": "install",
+      "status": "done",
+      "startedAt": 1796476225380,
+      "finishedAt": 1796476538962,
+      "error": null,
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": {
+        "fullName": "l0ng-ai/openidea",
+        "name": "openidea",
+        "dir": "D:\\Programs\\RadarApps\\openidea",
+        "strategy": "release",
+        "assetName": "OpenIDEA_0.1.57_windows_x64_portable.zip",
+        "tag": "v0.1.57",
+        "installedAt": 1796476538850,
+        "depsNote": "跳过依赖安装"
+      },
+      "events": [
+        {
+          "at": 1796476357967,
+          "phase": "download",
+          "percent": 44,
+          "message": "下载中 44.6 / 102.6 MB"
+        },
+        {
+          "at": 1796476361489,
+          "phase": "download",
+          "percent": 45,
+          "message": "下载中 45.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476364875,
+          "phase": "download",
+          "percent": 46,
+          "message": "下载中 46.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476375645,
+          "phase": "download",
+          "percent": 47,
+          "message": "下载中 47.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476378569,
+          "phase": "download",
+          "percent": 48,
+          "message": "下载中 48.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476382138,
+          "phase": "download",
+          "percent": 49,
+          "message": "下载中 49.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476385052,
+          "phase": "download",
+          "percent": 50,
+          "message": "下载中 50.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476387970,
+          "phase": "download",
+          "percent": 51,
+          "message": "下载中 51.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476390891,
+          "phase": "download",
+          "percent": 52,
+          "message": "下载中 52.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476393810,
+          "phase": "download",
+          "percent": 53,
+          "message": "下载中 53.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476397003,
+          "phase": "download",
+          "percent": 54,
+          "message": "下载中 54.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476399923,
+          "phase": "download",
+          "percent": 55,
+          "message": "下载中 55.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476404289,
+          "phase": "download",
+          "percent": 56,
+          "message": "下载中 56.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476407104,
+          "phase": "download",
+          "percent": 57,
+          "message": "下载中 58.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476410023,
+          "phase": "download",
+          "percent": 58,
+          "message": "下载中 59.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476412942,
+          "phase": "download",
+          "percent": 59,
+          "message": "下载中 60.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476416000,
+          "phase": "download",
+          "percent": 60,
+          "message": "下载中 61.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476418920,
+          "phase": "download",
+          "percent": 61,
+          "message": "下载中 62.1 / 102.6 MB"
+        },
+        {
+          "at": 1796476421709,
+          "phase": "download",
+          "percent": 62,
+          "message": "下载中 63.1 / 102.6 MB"
+        },
+        {
+          "at": 1796476424688,
+          "phase": "download",
+          "percent": 63,
+          "message": "下载中 64.1 / 102.6 MB"
+        },
+        {
+          "at": 1796476427610,
+          "phase": "download",
+          "percent": 64,
+          "message": "下载中 65.1 / 102.6 MB"
+        },
+        {
+          "at": 1796476430532,
+          "phase": "download",
+          "percent": 65,
+          "message": "下载中 66.2 / 102.6 MB"
+        },
+        {
+          "at": 1796476433448,
+          "phase": "download",
+          "percent": 66,
+          "message": "下载中 67.2 / 102.6 MB"
+        },
+        {
+          "at": 1796476436623,
+          "phase": "download",
+          "percent": 67,
+          "message": "下载中 68.2 / 102.6 MB"
+        },
+        {
+          "at": 1796476439328,
+          "phase": "download",
+          "percent": 68,
+          "message": "下载中 69.2 / 102.6 MB"
+        },
+        {
+          "at": 1796476442357,
+          "phase": "download",
+          "percent": 69,
+          "message": "下载中 70.3 / 102.6 MB"
+        },
+        {
+          "at": 1796476445284,
+          "phase": "download",
+          "percent": 70,
+          "message": "下载中 71.3 / 102.6 MB"
+        },
+        {
+          "at": 1796476448159,
+          "phase": "download",
+          "percent": 71,
+          "message": "下载中 72.3 / 102.6 MB"
+        },
+        {
+          "at": 1796476451078,
+          "phase": "download",
+          "percent": 72,
+          "message": "下载中 73.4 / 102.6 MB"
+        },
+        {
+          "at": 1796476453996,
+          "phase": "download",
+          "percent": 73,
+          "message": "下载中 74.4 / 102.6 MB"
+        },
+        {
+          "at": 1796476456920,
+          "phase": "download",
+          "percent": 74,
+          "message": "下载中 75.4 / 102.6 MB"
+        },
+        {
+          "at": 1796476459865,
+          "phase": "download",
+          "percent": 75,
+          "message": "下载中 76.4 / 102.6 MB"
+        },
+        {
+          "at": 1796476462782,
+          "phase": "download",
+          "percent": 76,
+          "message": "下载中 77.4 / 102.6 MB"
+        },
+        {
+          "at": 1796476465704,
+          "phase": "download",
+          "percent": 77,
+          "message": "下载中 78.5 / 102.6 MB"
+        },
+        {
+          "at": 1796476468814,
+          "phase": "download",
+          "percent": 78,
+          "message": "下载中 79.5 / 102.6 MB"
+        },
+        {
+          "at": 1796476471511,
+          "phase": "download",
+          "percent": 79,
+          "message": "下载中 80.5 / 102.6 MB"
+        },
+        {
+          "at": 1796476474431,
+          "phase": "download",
+          "percent": 80,
+          "message": "下载中 81.6 / 102.6 MB"
+        },
+        {
+          "at": 1796476477349,
+          "phase": "download",
+          "percent": 81,
+          "message": "下载中 82.6 / 102.6 MB"
+        },
+        {
+          "at": 1796476480268,
+          "phase": "download",
+          "percent": 82,
+          "message": "下载中 83.6 / 102.6 MB"
+        },
+        {
+          "at": 1796476483199,
+          "phase": "download",
+          "percent": 83,
+          "message": "下载中 84.6 / 102.6 MB"
+        },
+        {
+          "at": 1796476486119,
+          "phase": "download",
+          "percent": 84,
+          "message": "下载中 85.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476489297,
+          "phase": "download",
+          "percent": 85,
+          "message": "下载中 86.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476493315,
+          "phase": "download",
+          "percent": 86,
+          "message": "下载中 87.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476496234,
+          "phase": "download",
+          "percent": 87,
+          "message": "下载中 88.7 / 102.6 MB"
+        },
+        {
+          "at": 1796476499284,
+          "phase": "download",
+          "percent": 88,
+          "message": "下载中 89.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476502173,
+          "phase": "download",
+          "percent": 89,
+          "message": "下载中 90.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476505458,
+          "phase": "download",
+          "percent": 90,
+          "message": "下载中 91.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476508377,
+          "phase": "download",
+          "percent": 91,
+          "message": "下载中 92.8 / 102.6 MB"
+        },
+        {
+          "at": 1796476511369,
+          "phase": "download",
+          "percent": 92,
+          "message": "下载中 93.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476514523,
+          "phase": "download",
+          "percent": 93,
+          "message": "下载中 94.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476517991,
+          "phase": "download",
+          "percent": 94,
+          "message": "下载中 95.9 / 102.6 MB"
+        },
+        {
+          "at": 1796476520869,
+          "phase": "download",
+          "percent": 95,
+          "message": "下载中 97.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476523787,
+          "phase": "download",
+          "percent": 96,
+          "message": "下载中 98.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476526729,
+          "phase": "download",
+          "percent": 97,
+          "message": "下载中 99.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476529755,
+          "phase": "download",
+          "percent": 98,
+          "message": "下载中 100.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476532792,
+          "phase": "download",
+          "percent": 99,
+          "message": "下载中 101.0 / 102.6 MB"
+        },
+        {
+          "at": 1796476535729,
+          "phase": "download",
+          "percent": 100,
+          "message": "下载中 102.1 / 102.6 MB"
+        },
+        {
+          "at": 1796476537328,
+          "phase": "extract",
+          "message": "解压归档…"
+        },
+        {
+          "at": 1796476538857,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\openidea"
+        },
+        {
+          "at": 1796476538962,
+          "phase": "done",
+          "message": "任务完成"
+        }
+      ]
+    },
+    {
+      "id": "job-5-mxa649ga",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796460365530,
+      "finishedAt": 1796460385458,
+      "error": "fetch failed",
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796460365542,
+          "phase": "start",
+          "message": "准备安装 l0ng-ai/openidea"
+        },
+        {
+          "at": 1796460365991,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796460365996,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796460385459,
+          "phase": "error",
+          "message": "fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-4-mxa5zlfs",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796460147784,
+      "finishedAt": 1796460201707,
+      "error": "fetch failed",
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796460147798,
+          "phase": "start",
+          "message": "准备安装 l0ng-ai/openidea"
+        },
+        {
+          "at": 1796460149465,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796460149472,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796460201707,
+          "phase": "error",
+          "message": "fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-3-mxa5mhqy",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796459536474,
+      "finishedAt": 1796459573499,
+      "error": "fetch failed",
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796459536491,
+          "phase": "start",
+          "message": "准备安装 l0ng-ai/openidea"
+        },
+        {
+          "at": 1796459537466,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796459537471,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796459573499,
+          "phase": "error",
+          "message": "fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-2-mxa5je5y",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796459391862,
+      "finishedAt": 1796459463235,
+      "error": "fetch failed",
+      "meta": {
+        "fullName": "l0ng-ai/openidea"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796459391880,
+          "phase": "start",
+          "message": "准备安装 l0ng-ai/openidea"
+        },
+        {
+          "at": 1796459392269,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796459392280,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 OpenIDEA_0.1.57_x64-setup.exe"
+        },
+        {
+          "at": 1796459463235,
+          "phase": "error",
+          "message": "fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxa5fsbn",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796459223589,
+      "finishedAt": 1796459916366,
+      "error": null,
+      "meta": {},
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796459223618,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796459224495,
+          "phase": "log",
+          "message": "开始更新 2026-12-05 的雷达数据",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459224831,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459224895,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459224914,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459224977,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225143,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225172,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225312,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225391,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225510,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225870,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459225882,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459226046,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459226568,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459227080,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459228297,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459229354,
+          "phase": "log",
+          "message": "Hacker News → 59 条",
+          "time": "16:27"
+        },
+        {
+          "at": 1796459296609,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» 失败：HTTP 403",
+          "time": "16:28"
+        },
+        {
+          "at": 1796459305670,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "16:28"
+        },
+        {
+          "at": 1796459314396,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 20 个",
+          "time": "16:28"
+        },
+        {
+          "at": 1796459323357,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "16:28"
+        },
+        {
+          "at": 1796459332677,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 18 个",
+          "time": "16:28"
+        },
+        {
+          "at": 1796459343935,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:29"
+        },
+        {
+          "at": 1796459413158,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» 失败：HTTP 403",
+          "time": "16:30"
+        },
+        {
+          "at": 1796459425157,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:30"
+        },
+        {
+          "at": 1796459493852,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» 失败：HTTP 403",
+          "time": "16:31"
+        },
+        {
+          "at": 1796459502680,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 20 个",
+          "time": "16:31"
+        },
+        {
+          "at": 1796459511883,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "16:31"
+        },
+        {
+          "at": 1796459520574,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "16:32"
+        },
+        {
+          "at": 1796459531067,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:32"
+        },
+        {
+          "at": 1796459600083,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» 失败：HTTP 403",
+          "time": "16:33"
+        },
+        {
+          "at": 1796459611622,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:33"
+        },
+        {
+          "at": 1796459680633,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» 失败：HTTP 403",
+          "time": "16:34"
+        },
+        {
+          "at": 1796459691747,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:34"
+        },
+        {
+          "at": 1796459762357,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "16:36"
+        },
+        {
+          "at": 1796459771721,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 19 个",
+          "time": "16:36"
+        },
+        {
+          "at": 1796459781637,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 23 个",
+          "time": "16:36"
+        },
+        {
+          "at": 1796459793075,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:36"
+        },
+        {
+          "at": 1796459860457,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "16:37"
+        },
+        {
+          "at": 1796459869530,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "16:37"
+        },
+        {
+          "at": 1796459879080,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "16:37"
+        },
+        {
+          "at": 1796459889534,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-28 stars:>=200» → 39 个",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459899639,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-05 stars:>=200» → 8 个",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909504,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-06 stars:>=200» → 13 个",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909505,
+          "phase": "log",
+          "message": "采集完成：GitHub 275 / RSS 214 / HN 59",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909506,
+          "phase": "log",
+          "message": "! github:created:>=2026-11-04 stars:>800: HTTP 403",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909506,
+          "phase": "log",
+          "message": "! github:deepseek harness: HTTP 403",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909506,
+          "phase": "log",
+          "message": "! github:created:>=2026-09-05 stars:>800: HTTP 403",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909506,
+          "phase": "log",
+          "message": "! github:created:>=2026-06-07 stars:>500: HTTP 403",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459909506,
+          "phase": "log",
+          "message": "! github:topic:productivity stars:>1500: HTTP 403",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459910456,
+          "phase": "log",
+          "message": "入选 108 条，准备中文速览（预算 130 条，需补 108 条）",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459916286,
+          "phase": "log",
+          "message": "完成：108 条（仓库 49 / 文章 59），用时 691.9s",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459916287,
+          "phase": "log",
+          "message": "有 5 个源失败（不影响其它源）",
+          "time": "16:38"
+        },
+        {
+          "at": 1796459916366,
+          "phase": "done",
+          "message": "任务完成"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxa4n5jj",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796457887695,
+      "finishedAt": 1796458505527,
+      "error": null,
+      "meta": {},
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796457887702,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796457888161,
+          "phase": "log",
+          "message": "开始更新 2026-12-05 的雷达数据",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888410,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888415,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888504,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888599,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888671,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888686,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888853,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888904,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457888967,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457889493,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457889500,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457889661,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457889915,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457889959,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457890513,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457892508,
+          "phase": "log",
+          "message": "Hacker News → 60 条",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457898937,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "16:04"
+        },
+        {
+          "at": 1796457907953,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "16:05"
+        },
+        {
+          "at": 1796457916969,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "16:05"
+        },
+        {
+          "at": 1796457926912,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "16:05"
+        },
+        {
+          "at": 1796457936168,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "16:05"
+        },
+        {
+          "at": 1796457947379,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:05"
+        },
+        {
+          "at": 1796458016249,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» 失败：HTTP 403",
+          "time": "16:06"
+        },
+        {
+          "at": 1796458026366,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:07"
+        },
+        {
+          "at": 1796458095607,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» 失败：HTTP 403",
+          "time": "16:08"
+        },
+        {
+          "at": 1796458106084,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:08"
+        },
+        {
+          "at": 1796458173160,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "16:09"
+        },
+        {
+          "at": 1796458181963,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "16:09"
+        },
+        {
+          "at": 1796458193038,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:09"
+        },
+        {
+          "at": 1796458260721,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 11 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458270355,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 24 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458280313,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458288969,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458297911,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458307125,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458315538,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "16:11"
+        },
+        {
+          "at": 1796458324320,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 9 个",
+          "time": "16:12"
+        },
+        {
+          "at": 1796458334455,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:12"
+        },
+        {
+          "at": 1796458403281,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-28 stars:>=200» → 39 个",
+          "time": "16:13"
+        },
+        {
+          "at": 1796458413606,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-05 stars:>=200» → 8 个",
+          "time": "16:13"
+        },
+        {
+          "at": 1796458425081,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "16:13"
+        },
+        {
+          "at": 1796458494071,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-06 stars:>=200» 失败：HTTP 403",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458494072,
+          "phase": "log",
+          "message": "采集完成：GitHub 293 / RSS 214 / HN 60",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458494073,
+          "phase": "log",
+          "message": "! github:created:>=2026-09-05 stars:>800: HTTP 403",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458494073,
+          "phase": "log",
+          "message": "! github:topic:developer-tools created:>=2026-06-07 stars:>500: HTTP 403",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458494074,
+          "phase": "log",
+          "message": "! github:created:>=2026-09-06 stars:>=200: HTTP 403",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458496807,
+          "phase": "log",
+          "message": "入选 108 条，准备中文速览（预算 130 条，需补 108 条）",
+          "time": "16:14"
+        },
+        {
+          "at": 1796458505438,
+          "phase": "log",
+          "message": "完成：108 条（仓库 51 / 文章 57），用时 617.3s",
+          "time": "16:15"
+        },
+        {
+          "at": 1796458505438,
+          "phase": "log",
+          "message": "有 3 个源失败（不影响其它源）",
+          "time": "16:15"
+        },
+        {
+          "at": 1796458505527,
+          "phase": "done",
+          "message": "任务完成"
+        }
+      ]
+    }
+  ]
+}

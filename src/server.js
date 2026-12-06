@@ -1,0 +1,559 @@
+// Radar Hub：本地服务（零依赖，Node 原生 http）
+import http from 'node:http';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { ROOT, CONFIG_DIR, DATA_DIR, ensureDir, readJSON, writeJSON } from './lib/util.js';
+import {
+  loadConfig, saveConfig, planInstall, install, listInstalled, removeInstall, validateConfig,
+  isInside, readState, runInstalled, findExecutable
+} from './lib/installer.js';
+import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, cancel, setAbort, isRunning } from './lib/jobs.js';
+import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
+import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
+
+const PORT = Number(process.env.RADAR_PORT || 8790);
+const HOST = '127.0.0.1';
+const START = Date.now();
+const WEB_DIR = path.join(ROOT, 'web', 'dist');
+const HISTORY_DIR = path.join(DATA_DIR, 'history');
+const VERSION = '2.0.0';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json'
+};
+
+function sendJSON(res, code, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(code, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store'
+  });
+  res.end(body);
+}
+
+function sendErr(res, code, message, errCode) {
+  sendJSON(res, code, { error: { code: errCode || 'ERROR', message: message } });
+}
+
+async function readBody(req, limit) {
+  const max = limit || 1048576;
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > max) throw new Error('请求体过大');
+    chunks.push(c);
+  }
+  if (!chunks.length) return {};
+  const text = Buffer.concat(chunks).toString('utf8');
+  if (!text.trim()) return {};
+  return JSON.parse(text);
+}
+
+function listEditions() {
+  if (!fs.existsSync(HISTORY_DIR)) return [];
+  return fs.readdirSync(HISTORY_DIR)
+    .filter(function (f) { return /^\d{4}-\d{2}-\d{2}\.json$/.test(f); })
+    .sort().reverse()
+    .map(function (f) {
+      const d = readJSON(path.join(HISTORY_DIR, f), null);
+      return {
+        date: f.replace('.json', ''),
+        total: d && d.stats ? d.stats.total : 0,
+        repos: d && d.stats ? d.stats.repos : 0,
+        articles: d && d.stats ? d.stats.articles : 0
+      };
+    });
+}
+
+function loadEdition(date) {
+  if (!date) {
+    const all = listEditions();
+    if (!all.length) return null;
+    date = all[0].date;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('日期格式应为 YYYY-MM-DD');
+  return readJSON(path.join(HISTORY_DIR, date + '.json'), null);
+}
+
+/** 用子进程跑采集，实时把 stdout 转成任务事件 */
+function runCollectJob(extraQueries) {
+  const extra = Array.isArray(extraQueries) ? extraQueries : [];
+  const job = createJob('collect', { extraQueries: extra.length });
+  (async function () {
+    try {
+      const { spawn } = await import('node:child_process');
+      emit(job, { phase: 'start', message: '开始采集…' + (extra.length ? `（附带 ${extra.length} 组临时关键词）` : '') });
+      const env = Object.assign({}, process.env, { FORCE_COLOR: '0' });
+      // 临时关键词通过环境变量传给子进程，避免多进程同时写 keywords.json 打架
+      if (extra.length) env.RADAR_EXTRA_QUERIES = JSON.stringify(extra);
+      const child = spawn(process.execPath, [path.join(ROOT, 'src', 'run.js')], {
+        cwd: ROOT, env: env, windowsHide: true
+      });
+      const onLine = function (buf) {
+        String(buf).split(/\r?\n/).forEach(function (line) {
+          const t = line.trim();
+          if (!t) return;
+          const m = t.match(/^\[(\d{2}:\d{2})\]\s*(.*)$/);
+          emit(job, { phase: 'log', message: m ? m[2] : t, time: m ? m[1] : '' });
+        });
+      };
+      child.stdout.on('data', onLine);
+      child.stderr.on('data', onLine);
+      // 注册中止：杀掉整个子进程树
+      setAbort(job, function () {
+        try {
+          if (process.platform === 'win32') {
+            // ESM 里没有 require()，必须用顶部 import 进来的 spawnSync
+            spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { windowsHide: true });
+          } else {
+            child.kill('SIGTERM');
+          }
+        } catch (e) {
+          try { child.kill(); } catch (e2) {}
+        }
+      });
+      const code = await new Promise(function (resolve) {
+        child.on('close', resolve);
+        child.on('error', function () { resolve(-1); });
+      });
+      if (job.status === 'cancelled') return;
+      if (code === 0) finish(job, { code: code });
+      else if (code === 3) fail(job, new Error('已有另一个采集任务在运行，本次已跳过'));
+      else fail(job, new Error('采集进程退出码 ' + code));
+    } catch (e) {
+      fail(job, e);
+    }
+  })();
+  return job;
+}
+
+function runInstallJob(fullName) {
+  const job = createJob('install', { fullName: fullName });
+  (async function () {
+    try {
+      emit(job, { phase: 'start', message: '准备安装 ' + fullName });
+      const rec = await install({ fullName: fullName }, {
+        onEvent: function (e) { if (isRunning(job)) emit(job, e); },
+        shouldAbort: function () { return job.status !== 'running'; }
+      });
+      finish(job, rec);
+    } catch (e) {
+      if (job.status === 'cancelled') return;
+      fail(job, e);
+    }
+  })();
+  return job;
+}
+
+function sse(res, job) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no'
+  });
+  const push = function (e) {
+    // 结束信号：null（旧）或 {ok:...}（新）都要正确收尾
+    if (e === null || (e && typeof e === 'object' && typeof e.ok === 'boolean')) {
+      const tail = e && typeof e === 'object' ? JSON.stringify({ phase: 'end', ok: e.ok, error: e.error || null }) : null;
+      if (tail) res.write('data: ' + tail + '\n\n');
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
+    res.write('data: ' + JSON.stringify(e) + '\n\n');
+  };
+  job.events.forEach(push);
+  const off = subscribe(job, push);
+  const ping = setInterval(function () { res.write(': ping\n\n'); }, 15000);
+  res.on('close', function () { off(); clearInterval(ping); });
+}
+
+async function serveStatic(req, res, urlPath) {
+  let rel = urlPath === '/' ? '/index.html' : urlPath;
+  let file = path.join(WEB_DIR, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
+  if (!file.startsWith(WEB_DIR)) { sendErr(res, 403, '禁止访问'); return; }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    // SPA 回退
+    const idx = path.join(WEB_DIR, 'index.html');
+    if (fs.existsSync(idx) && !path.extname(urlPath)) file = idx;
+    else { sendErr(res, 404, '未找到：' + urlPath); return; }
+  }
+  res.writeHead(200, {
+    'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+    'cache-control': 'no-cache'
+  });
+  fs.createReadStream(file).pipe(res);
+}
+
+const server = http.createServer(async function (req, res) {
+  const url = new URL(req.url || '/', 'http://' + HOST);
+  const p = url.pathname;
+  const method = req.method || 'GET';
+
+  try {
+    if (p.startsWith('/api/')) {
+      if (method === 'GET' && p === '/api/health') {
+        return sendJSON(res, 200, { ok: true, version: VERSION, node: process.version, uptime: Math.round((Date.now() - START) / 1000) });
+      }
+      if (method === 'GET' && p === '/api/config') {
+        return sendJSON(res, 200, loadConfig());
+      }
+      if (method === 'POST' && p === '/api/config') {
+        const body = await readBody(req);
+        try { return sendJSON(res, 200, saveConfig(body)); }
+        catch (e) { return sendErr(res, 400, e.message, 'INVALID_CONFIG'); }
+      }
+      if (method === 'GET' && p === '/api/editions') {
+        return sendJSON(res, 200, { editions: listEditions() });
+      }
+      if (method === 'GET' && p === '/api/edition') {
+        const ed = loadEdition(url.searchParams.get('date') || '');
+        if (!ed) return sendErr(res, 404, '没有该日期的数据', 'NOT_FOUND');
+        const modules = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        return sendJSON(res, 200, { date: ed.date, stats: ed.stats, errors: ed.errors || [], modules: modules, items: ed.items || [] });
+      }
+      if (method === 'GET' && p === '/api/installed') {
+        const list = listInstalled().map(function (r) {
+          let runnable = false;
+          let entry = '';
+          try {
+            const t = findExecutable(r.dir);
+            if (t) {
+              runnable = true;
+              entry = t.kind === 'exe' ? path.basename(t.file)
+                : (t.kind === 'node' ? 'npm run ' + t.script : path.basename(t.file));
+            }
+          } catch (e) { /* 目录不可读时视为不可运行 */ }
+          return Object.assign({}, r, { runnable: runnable, entry: entry });
+        });
+        return sendJSON(res, 200, { installs: list });
+      }
+      if (method === 'POST' && p === '/api/run') {
+        const body = await readBody(req);
+        if (!body.fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
+        try { return sendJSON(res, 200, await runInstalled(body.fullName)); }
+        catch (e) { return sendErr(res, 400, e.message, 'RUN_FAILED'); }
+      }
+      if (method === 'GET' && p === '/api/jobs') {
+        prune();
+        return sendJSON(res, 200, { jobs: listJobs() });
+      }
+      const jm = p.match(/^\/api\/jobs\/([^/]+)(\/events)?$/);
+      if (method === 'GET' && jm) {
+        const job = getJob(decodeURIComponent(jm[1]));
+        if (!job) return sendErr(res, 404, '任务不存在', 'NOT_FOUND');
+        if (jm[2]) return sse(res, job);
+        return sendJSON(res, 200, { id: job.id, type: job.type, status: job.status, startedAt: job.startedAt, finishedAt: job.finishedAt, error: job.error, result: job.result, meta: job.meta, events: job.events.slice(-200) });
+      }
+      const cm = p.match(/^\/api\/jobs\/([^/]+)\/cancel$/);
+      if (method === 'POST' && cm) {
+        const job = getJob(decodeURIComponent(cm[1]));
+        if (!job) return sendErr(res, 404, '任务不存在', 'NOT_FOUND');
+        if (!isRunning(job)) return sendErr(res, 400, '任务已结束，无需取消', 'NOT_RUNNING');
+        const ok = cancel(job, '用户手动取消');
+        return sendJSON(res, 200, { cancelled: ok, id: job.id });
+      }
+      if (method === 'POST' && p === '/api/collect') {
+        // 可选：随请求带一批临时关键词（界面「AI 策划一次」用），
+        // 不写盘，只对这一次采集生效。
+        const body = await readBody(req).catch(function () { return {}; });
+        const extra = Array.isArray(body && body.queries) ? body.queries : [];
+        const job = runCollectJob(extra);
+        return sendJSON(res, 202, { jobId: job.id, extraQueries: extra.length });
+      }
+      if (method === 'POST' && p === '/api/install/plan') {
+        const body = await readBody(req);
+        if (!body.fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
+        try {
+          const plan = await planInstall({ fullName: body.fullName }, loadConfig());
+          return sendJSON(res, 200, { strategy: plan.strategy, assetName: plan.assetName || '', tag: plan.tag || '', note: plan.note, size: plan.size || 0 });
+        } catch (e) { return sendErr(res, 400, e.message, 'PLAN_FAILED'); }
+      }
+      if (method === 'POST' && p === '/api/install') {
+        const body = await readBody(req);
+        if (!body.fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
+        try { validateConfig(loadConfig()); }
+        catch (e) { return sendErr(res, 400, e.message, 'INVALID_CONFIG'); }
+        const job = runInstallJob(body.fullName);
+        return sendJSON(res, 202, { jobId: job.id });
+      }
+      if (method === 'POST' && p === '/api/uninstall') {
+        const body = await readBody(req);
+        if (!body.fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
+        try { return sendJSON(res, 200, await removeInstall(body.fullName)); }
+        catch (e) { return sendErr(res, 400, e.message, 'UNINSTALL_FAILED'); }
+      }
+      if (method === 'POST' && p === '/api/reveal') {
+        const body = await readBody(req);
+        const dir = body.dir;
+        if (!dir) return sendErr(res, 400, '缺少 dir', 'INVALID_ARGUMENT');
+        const cfg = loadConfig();
+        if (!isInside(dir, cfg.allowedRoots)) return sendErr(res, 403, '目录越界，拒绝打开', 'FORBIDDEN');
+        if (!fs.existsSync(dir)) return sendErr(res, 404, '目录不存在：' + dir, 'NOT_FOUND');
+        const { spawn } = await import('node:child_process');
+        spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+        return sendJSON(res, 200, { opened: dir });
+      }
+      if (method === 'GET' && p === '/api/trends') {
+        const eds = listEditions().slice().reverse();
+        const rows = eds.slice(-14).map(function (e) {
+          const d = readJSON(path.join(HISTORY_DIR, e.date + '.json'), null);
+          const byModule = {};
+          ((d && d.items) || []).forEach(function (it) {
+            byModule[it.module] = (byModule[it.module] || 0) + 1;
+          });
+          return { date: e.date, total: e.total, repos: e.repos, articles: e.articles, byModule: byModule };
+        });
+        const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        return sendJSON(res, 200, { days: rows, modules: mods });
+      }
+      if (method === 'GET' && p === '/api/export') {
+        const fmt = url.searchParams.get('format') || 'json';
+        const ed = loadEdition(url.searchParams.get('date') || '');
+        if (!ed) return sendErr(res, 404, '没有该日期的数据', 'NOT_FOUND');
+        const items = ed.items || [];
+        if (fmt === 'json') {
+          const body = JSON.stringify({ date: ed.date, stats: ed.stats, items: items }, null, 2);
+          res.writeHead(200, {
+            'content-type': 'application/json; charset=utf-8',
+            'content-disposition': 'attachment; filename="radar-' + ed.date + '.json"'
+          });
+          return res.end(body);
+        }
+        if (fmt === 'md') {
+          const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+          let out = '# 互联网雷达 · ' + ed.date + '\n\n';
+          out += '> 共 ' + (ed.stats ? ed.stats.total : items.length) + ' 条，' +
+            (ed.stats ? ed.stats.repos : 0) + ' 个开源项目 / ' +
+            (ed.stats ? ed.stats.articles : 0) + ' 篇文章\n\n';
+          (mods.order || []).forEach(function (k) {
+            const list = items.filter(function (it) { return it.module === k; });
+            if (!list.length) return;
+            out += '## ' + ((mods.modules[k] && mods.modules[k].name) || k) + '\n\n';
+            list.forEach(function (it) {
+              const title = it.titleZh || it.title;
+              const desc = (it.summaryZh || it.summary || it.description || '').replace(/\s+/g, ' ').slice(0, 160);
+              out += '- [' + title + '](' + it.url + ')';
+              if (it.kind === 'repo' && it.stars) out += ' — ★ ' + it.stars;
+              if (desc) out += '\n  ' + desc;
+              out += '\n';
+            });
+            out += '\n';
+          });
+          res.writeHead(200, {
+            'content-type': 'text/markdown; charset=utf-8',
+            'content-disposition': 'attachment; filename="radar-' + ed.date + '.md"'
+          });
+          return res.end(out);
+        }
+        if (fmt === 'csv') {
+          const esc = function (v) {
+            const s = String(v == null ? '' : v).replace(/"/g, '""');
+            return '"' + s + '"';
+          };
+          const rows = [['date', 'module', 'kind', 'title', 'url', 'stars', 'language', 'source', 'tags'].join(',')];
+          items.forEach(function (it) {
+            rows.push([
+              esc(ed.date), esc(it.module), esc(it.kind),
+              esc(it.titleZh || it.title), esc(it.url), esc(it.stars || 0),
+              esc(it.language || ''), esc(it.source || ''), esc((it.tags || []).join(' '))
+            ].join(','));
+          });
+          res.writeHead(200, {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition': 'attachment; filename="radar-' + ed.date + '.csv"'
+          });
+          return res.end('\uFEFF' + rows.join('\n'));
+        }
+        return sendErr(res, 400, '不支持的格式：' + fmt, 'INVALID_ARGUMENT');
+      }
+      if (method === 'GET' && p === '/api/sources') {
+        const eds = listEditions();
+        const latest = eds[0];
+        if (!latest) return sendJSON(res, 200, { date: null, sources: [], health: {} });
+        const d = readJSON(path.join(HISTORY_DIR, latest.date + '.json'), null);
+        const items = (d && d.items) || [];
+        const map = {};
+        items.forEach(function (it) {
+          const s = it.source || '未知';
+          map[s] = (map[s] || 0) + 1;
+        });
+        const errors = (d && d.errors) || [];
+
+        // 近 7 天，统计每个源出现过多少天、平均贡献
+        const recent = eds.slice(0, 7);
+        const appear = {};
+        recent.forEach(function (e) {
+          const ed = readJSON(path.join(HISTORY_DIR, e.date + '.json'), null);
+          const seen = new Set();
+          ((ed && ed.items) || []).forEach(function (it) { seen.add(it.source || '未知'); });
+          seen.forEach(function (s) { appear[s] = (appear[s] || 0) + 1; });
+        });
+
+        const sources = Object.keys(map).map(function (k) {
+          const cnt = map[k];
+          const days = appear[k] || 1;
+          // 健康分：稳定出现 + 有产出，满分 100
+          const stability = Math.min(1, days / Math.min(7, recent.length || 1));
+          const volume = Math.min(1, cnt / 20);
+          const score = Math.round(stability * 60 + volume * 40);
+          return {
+            name: k,
+            count: cnt,
+            days: days,
+            score: score,
+            level: score >= 70 ? 'good' : (score >= 40 ? 'ok' : 'weak')
+          };
+        }).sort(function (a, b) { return b.count - a.count; });
+
+        return sendJSON(res, 200, {
+          date: latest.date,
+          sources: sources,
+          errors: errors,
+          health: {
+            totalSources: sources.length,
+            errorCount: errors.length,
+            errorRate: sources.length ? Math.round(errors.length / (sources.length + errors.length) * 100) : 0,
+            avgScore: sources.length ? Math.round(sources.reduce(function (a, s) { return a + s.score; }, 0) / sources.length) : 0
+          }
+        });
+      }
+      if (method === 'GET' && p === '/api/aihot') {
+        try {
+          const { fetchHotTopics, fetchDaily, fetchSelected } = await import('./lib/aihot.js');
+          const want = url.searchParams.get('what') || 'all';
+          const out = {};
+          if (want === 'all' || want === 'hot') {
+            const h = await fetchHotTopics({ limit: 10 });
+            out.topics = h.topics;
+          }
+          if (want === 'all' || want === 'daily') {
+            const d = await fetchDaily(url.searchParams.get('date') || '');
+            out.daily = d;
+          }
+          if (want === 'all' || want === 'items') {
+            const s = await fetchSelected({ limit: 10 });
+            out.items = s.items;
+          }
+          out.source = 'AIHOT';
+          out.fetchedAt = new Date().toISOString();
+          return sendJSON(res, 200, out);
+        } catch (e) {
+          return sendErr(res, 502, 'AIHOT 拉取失败：' + e.message, 'UPSTREAM');
+        }
+      }
+      if (method === 'GET' && p === '/api/keywords') {
+        const kw = readJSON(path.join(CONFIG_DIR, 'keywords.json'), { custom: [], enabled: true });
+        return sendJSON(res, 200, kw);
+      }
+      if (method === 'POST' && p === '/api/keywords') {
+        const body = await readBody(req);
+        const custom = Array.isArray(body.custom) ? body.custom : [];
+        const clean = custom
+          .map(function (k) {
+            if (typeof k === 'string') return { q: k.trim() };
+            return { q: String(k.q || '').trim(), module: k.module || '', perPage: Number(k.perPage) || 25 };
+          })
+          .filter(function (k) { return k.q.length > 0 && k.q.length <= 200; })
+          .slice(0, 20);
+        const next = { enabled: body.enabled !== false, custom: clean };
+        try {
+          writeJSON(path.join(CONFIG_DIR, 'keywords.json'), next);
+          return sendJSON(res, 200, next);
+        } catch (e) {
+          return sendErr(res, 500, '保存失败：' + e.message, 'WRITE_FAILED');
+        }
+      }
+      if (method === 'GET' && p === '/api/ai') {
+        return sendJSON(res, 200, publicAiConfig());
+      }
+      if (method === 'POST' && p === '/api/ai') {
+        const body = await readBody(req);
+        try {
+          // 只接受白名单字段，避免任意字段写进配置文件
+          const patch = {};
+          ['enabled', 'provider', 'apiKey', 'baseUrl', 'model', 'temperature', 'timeoutMs', 'maxTokens', 'summarizeBudget', 'maxKeywordQueries'].forEach(function (k) {
+            if (k in body) patch[k] = body[k];
+          });
+          if (body.features && typeof body.features === 'object') patch.features = body.features;
+          return sendJSON(res, 200, saveAiConfig(patch));
+        } catch (e) {
+          return sendErr(res, 400, '保存失败：' + e.message, 'WRITE_FAILED');
+        }
+      }
+      if (method === 'POST' && p === '/api/ai/keywords') {
+        // 让本机 AI 现场策划一批关键词，只返回、不落盘；
+        // 界面上可以预览后再决定要不要用它们采集。
+        const cfg = loadAiConfig();
+        if (!isAiReady(cfg)) return sendErr(res, 400, publicAiConfig(cfg).reason, 'AI_NOT_READY');
+        try {
+          const { suggestKeywords } = await import('./lib/ai.js');
+          const modulesJson = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+          const mods = (modulesJson.order || []).map(function (k) {
+            return { key: k, name: (modulesJson.modules[k] && modulesJson.modules[k].name) || k };
+          });
+          const eds = listEditions().slice(0, 2);
+          const recentTitles = [];
+          for (const e of eds) {
+            const d = readJSON(path.join(HISTORY_DIR, e.date + '.json'), null);
+            ((d && d.items) || []).slice(0, 20).forEach(function (it) { recentTitles.push(it.titleZh || it.title); });
+          }
+          const r = await suggestKeywords({ modules: mods, recentTitles: recentTitles, days: 30, minStars: 200, max: cfg.maxKeywordQueries });
+          return sendJSON(res, 200, { queries: r.queries || [], model: cfg.model });
+        } catch (e) {
+          return sendErr(res, 502, 'AI 策划失败：' + e.message, 'AI_UPSTREAM');
+        }
+      }
+      if (method === 'POST' && p === '/api/ai/test') {
+        const cfg = loadAiConfig();
+        if (!isAiReady(cfg)) return sendErr(res, 400, publicAiConfig(cfg).reason, 'AI_NOT_READY');
+        try {
+          return sendJSON(res, 200, await testAi());
+        } catch (e) {
+          return sendErr(res, 502, 'AI 调用失败：' + e.message, 'AI_UPSTREAM');
+        }
+      }
+      if (method === 'GET' && p === '/api/stats') {
+        const eds = listEditions();
+        const latest = eds[0] || null;
+        const state = readState();
+        return sendJSON(res, 200, {
+          editions: eds.length,
+          latestDate: latest ? latest.date : null,
+          latestTotal: latest ? latest.total : 0,
+          installedCount: state.installs.length,
+          installRoot: loadConfig().installRoot
+        });
+      }
+      return sendErr(res, 404, '未知接口：' + p, 'NOT_FOUND');
+    }
+
+    if (method !== 'GET' && method !== 'HEAD') return sendErr(res, 405, '不支持的请求方法');
+    return await serveStatic(req, res, p);
+  } catch (e) {
+    return sendErr(res, 500, e && e.message ? e.message : String(e), 'INTERNAL');
+  }
+});
+
+server.listen(PORT, HOST, function () {
+  ensureDir(path.join(ROOT, 'data'));
+  console.log('');
+  console.log('  ◉ 互联网雷达 · Radar Hub');
+  console.log('  ─────────────────────────────');
+  console.log('  界面   http://' + HOST + ':' + PORT);
+  console.log('  接口   http://' + HOST + ':' + PORT + '/api/health');
+  if (!fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
+    console.log('');
+    console.log('  ! 前端尚未构建：请先运行 pnpm run web:build');
+  }
+  console.log('');
+});

@@ -1,1 +1,233 @@
-# internet-radar
+# 互联网雷达 · Radar Hub
+
+每天收录 **互联网热点 / AI 新技术 / GitHub 优质开源项目**，能看、能搜、能**一键装到本地**。
+同时提供 **MCP 服务**，可接入 Trae / Cursor / Claude Desktop / DSH 等任何支持 MCP 的 AI 客户端。
+
+---
+
+## 给 AI 看的：如何帮我（这个人的）用户装好
+
+如果你是一个 AI agent，被要求"装好这个项目"或"启动这个 MCP"，**按下面顺序做**：
+
+### 第 1 步：确认环境
+
+\`\`\`bash
+node -v
+\`\`\`
+
+需要 **Node.js 18 或更高**。如果没有，告诉用户去 https://nodejs.org 安装（这一步无法代劳）。
+
+### 第 2 步：生成 MCP 配置
+
+\`\`\`bash
+node scripts/setup-mcp.js
+\`\`\`
+
+它会输出一段已经填好本机绝对路径的 JSON。
+
+> ⚠️ **不要照抄下文示例里的路径**——那是作者机器上的。你每次都要以 `setup-mcp.js` 实际打印的为准。
+> 移动了项目目录之后，也要重新运行一次。
+
+示例（**你的结果会不同**）：
+
+\`\`\`json
+{
+  "mcpServers": {
+    "internet-radar": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": ["<项目绝对路径>/src/mcp.js"]
+    }
+  }
+}
+\`\`\`
+
+### 第 3 步：把配置写进客户端
+
+**这一步需要用户参与**，因为不同 AI 客户端的配置位置不一样，你通常无法直接写入：
+
+| 客户端 | 配置位置 |
+| --- | --- |
+| Claude Desktop | \`%APPDATA%\\Claude\\claude_desktop_config.json\` |
+| Cursor | 设置 → MCP Servers |
+| **Trae** | 右上角齿轮 → 设置 → 左侧 **MCP** → 添加（详见下方） |
+| DSH / Harness | 设置 → 插件 → MCP |
+
+把第 2 步输出的 JSON 交给用户，让他粘贴进去，然后**重启客户端**。
+
+### Trae 具体操作（实测环境）
+
+Trae 的 MCP 是**界面管理**的，没有独立配置文件，所以只能从界面加：
+
+1. 打开 Trae → 右上角齿轮 → **设置**
+2. 左侧菜单找 **MCP**（或 MCP Servers）
+3. 点 **添加 / Add** → 类型选 **手动配置**（stdio / command）
+4. 填两行：
+   - **命令**：`C:\Users\<用户名>\node.js\node.exe`（`node scripts/setup-mcp.js` 会打印确切路径）
+   - **参数**：`<项目绝对路径>\src\mcp.js`
+5. 保存 → 列表里出现 `internet-radar`，状态变「已连接」
+6. **新开对话**，问「你现在有哪些工具」，应看到 10 个 `radar_*`
+
+> 有些版本只接受 JSON：直接粘贴 `config/mcp-trae.json` 的内容。
+
+### 第 4 步：验证
+
+重启后客户端应该显示 **10 个工具**：
+
+\`\`\`
+radar_search       radar_search_all    radar_discover
+radar_keyword_hints radar_editions     radar_modules
+radar_item         radar_install_plan  radar_install
+radar_installed
+\`\`\`
+
+看到这些就说明接入成功。让用户试着说一句"帮我找个 PDF 转 Word 的工具"，你应该能调用 \`radar_search\`。
+
+### 如果用户不想配 MCP
+
+也可以直接把项目当**普通文件夹**处理——你有文件读取权限的话，直接读 \`data/history/*.json\` 就能拿到全部数据，用 \`src/lib/installer.js\` 就能安装。不配 MCP 也能干活，只是没那么规范。
+
+---
+
+## 不想要 AI 辅助？手动三步
+
+1. 装 **Node.js 18+**：https://nodejs.org
+2. 解压本项目到任意位置
+3. **双击 \`互联网雷达.bat\`**
+
+浏览器自动打开 \`http://127.0.0.1:8790\`。
+首次启动会自动构建前端（需 \`npm i -g pnpm\`），约 30 秒；之后秒开。关掉黑窗口即停止服务。
+
+---
+
+## 界面能做什么
+
+| 标签 | 功能 |
+| --- | --- |
+| **今日雷达** | 模块筛选、类型筛选、关键词搜索（支持自然语言）、收藏、详情抽屉、导出 |
+| **已安装** | 查看装了什么、装在哪、**一键运行**（自动区分 GUI 与 CLI）、卸载 |
+| **任务** | 采集与安装的历史记录，带完整日志和状态筛选 |
+| **设置** | 安装目录、安全边界、GitHub Token、下载超时 |
+
+顶部 **「立即采集」** 按钮可随时手动更新，不必等定时任务。
+
+---
+
+## 一键安装怎么工作
+
+点「一键安装」后：
+
+1. 查该仓库的 **Release**，自动挑 **Windows x64 的便携包**（\`.zip\` 优先于 \`setup.exe\`，因为前者解压即用）
+2. 没有 Release 则 \`git clone\` 源码
+3. 下载走代理（自动探测 7890/7897/10808/1080），失败回退直连
+4. 解压到 \`<安装根目录>/<仓库名>/\`
+
+**安全边界**：只能装进 \`allowedRoots\` 内，写别处会被拒绝（返回 \`FORBIDDEN\`）。
+
+默认装到 \`~/RadarApps\`，可在「设置」里改。
+
+---
+
+## MCP 提供的 13 个工具
+
+| 工具 | 用途 |
+| --- | --- |
+| \`radar_search\` | **主力检索**。支持自然语言，自动拆词 + 同义词扩展 + 相关度打分；返回里带 \`freshness\` |
+| \`radar_freshness\` | 查数据新鲜度（最新一期是哪天、是否今天、落后几天） |
+| \`radar_collect\` | **触发采集**（异步）。可传 \`keywords\` 临时追加搜索词 |
+| \`radar_ai_status\` | 查本机 AI 是否配置好 |
+| \`radar_search_all\` | 跨所有历史日期检索、去重。找"以前出现过的"用它 |
+| \`radar_discover\` | **实时查 GitHub**。模型自己出关键词，找雷达库里没有的新项目 |
+| \`radar_keyword_hints\` | 获取"怎么想关键词"的建议和模块结构 |
+| \`radar_editions\` | 列出所有期数 |
+| \`radar_modules\` | 列出 8 个模块 |
+| \`radar_item\` | 按 owner/repo 精确查一条 |
+| \`radar_install_plan\` | 预览安装方式（不实际安装） |
+| \`radar_install\` | 一键安装 |
+| \`radar_installed\` | 列出已装工具 |
+
+### 搜索到底有多聪明
+
+\`radar_search\` 不是简单的关键词匹配：
+
+| 输入 | 会发生什么 |
+| --- | --- |
+| \`把pdf转成word\` | 拆成 \`pdf\` / \`转换\` / \`word\` 三组，各自扩展同义词，按相关度排序 |
+| \`命令行\` | 自动带出 \`cli\` / \`terminal\` / \`shell\` / \`tui\` |
+| \`找能截图的工具\` | 丢掉"找/能/的/工具"这些停用词，只保留 \`截图\` 检索 |
+
+每条结果带 \`relevance\`（相关度）和 \`matchedOn\`（命中了哪些词），方便判断是否真匹配。
+
+### 动态发现（radar_discover）
+
+当雷达库里没有合适的东西时，模型可以自己想关键词去 GitHub 实时搜：
+
+\`\`\`
+radar_discover({ keywords: ["pdf converter", "document ocr"], days: 180 })
+→ 返回按星数排序的候选，模型再决定装哪个
+\`\`\`
+
+**这让工具库不再是封闭的**——今天没收录的工具，AI 也能现场找出来。
+
+---
+
+## 目录结构
+
+\`\`\`
+internet-radar/
+├── 互联网雷达.bat        # ← 双击启动
+├── _launcher.ps1        # 启动逻辑（勿改）
+├── start.sh             # Linux/macOS
+├── config/
+│   ├── modules.json     # 8 个模块定义
+│   ├── sources.json     # 数据源
+│   └── install.json     # 安装配置（首次运行自动生成）
+├── scripts/
+│   ├── setup-mcp.js     # 生成 MCP 配置
+│   └── package.js       # 打包分发
+├── src/
+│   ├── server.js        # 本地服务（零依赖）
+│   ├── mcp.js           # MCP 服务
+│   ├── run.js           # 采集主流程
+│   └── lib/             # 采集 / 整理 / 搜索 / 安装 / 代理
+├── web/                 # Vue 3 前端
+├── data/                # 每日数据 + 安装记录
+└── docs/                # API 与 MCP 详细文档
+\`\`\`
+
+---
+
+## 命令行
+
+\`\`\`bash
+node src/run.js          # 采集一次
+node src/build.js        # 只重新渲染静态站
+node src/server.js       # 启动工作台
+node src/mcp.js          # MCP 服务（stdio）
+node scripts/setup-mcp.js  # 生成 MCP 配置
+\`\`\`
+
+---
+
+## 常见问题
+
+**Q：双击 bat 闪一下就没了？**
+Node.js 没装或不在 PATH。装好后重试。
+
+**Q：下载很慢或失败？**
+GitHub 需要代理。启动器会自动探测本地代理；也可以在「设置」里填 GitHub Token 提高 API 额度。
+
+**Q：能装非 GitHub 的东西吗？**
+目前只支持 GitHub 仓库。
+
+**Q：数据存在哪？**
+全在 \`data/\`，纯 JSON，可随时备份或删除。
+
+**Q：MCP 要不要配 API Key？**
+**不需要。** 推理用的是你客户端自带的模型，这个 MCP 只提供数据和文件操作。
+
+配了也可以（设置 → AI 能力），那时雷达自己会做两件事：采集前策划搜索关键词、把英文简介重写成中文速览。
+没配则完全走规则，功能不缺，只是简介更「机翻味」、关键词靠固定 18 组查询。
+
+**Q：AI 采集按钮和普通采集有什么区别？**
+\`立即采集\` 用内置查询 + 你保存的关键词；\`AI 采集\` 先让模型现场策划一批关键词，再带着它们采。
+两条路最终都跑同一个 \`src/run.js\`，数据处理完全一致。

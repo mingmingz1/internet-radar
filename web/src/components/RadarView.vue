@@ -1,0 +1,674 @@
+<script setup>
+import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
+import { api, watchJob } from '../api.js';
+import { useFavorites } from '../composables/useFavorites.js';
+import { moduleColor, moduleGrad } from '../theme.js';
+import StatsBar from './StatsBar.vue';
+import AiHotTimeline from './AiHotTimeline.vue';
+
+const props = defineProps({ refreshKey: { type: Number, default: 0 } });
+const toast = inject('toast');
+const bump = inject('bump');
+const fav = useFavorites();
+
+const editions = ref([]);
+const date = ref('');
+const data = ref(null);
+const loading = ref(false);
+const keyword = ref('');
+const kindFilter = ref('all');
+const activeModules = ref([]);
+const sortMode = ref('smart');
+const onlyFav = ref(false);
+const density = ref(localStorage.getItem('radar.density') || 'normal');
+
+const showExport = ref(false);
+const viewMode = ref('list');
+const searchInput = ref(null);
+
+const detail = ref(null);
+const modal = ref(null);
+const installing = ref(false);
+const progress = ref(0);
+const progressMsg = ref('');
+const installLog = ref([]);
+const netInfo = ref({ bytes: 0, totalBytes: 0, speed: 0, etaSec: 0 });
+const downloadLabel = ref('');
+const currentJobId = ref('');
+let closeJobStream = null;
+
+// 已安装集合：用于在推荐卡片上标记，避免重复安装
+const installedSet = ref(new Set());
+const installedMeta = ref({});
+
+async function loadInstalled() {
+  try {
+    const r = await api.installed();
+    const s = new Set();
+    const m = {};
+    (r.installs || []).forEach(function (x) {
+      s.add(x.fullName);
+      m[x.fullName] = x;
+    });
+    installedSet.value = s;
+    installedMeta.value = m;
+  } catch (e) { /* 未登录或无记录时静默 */ }
+}
+
+function isInstalled(it) {
+  const fn = it.fullName || it.repo;
+  return fn ? installedSet.value.has(fn) : false;
+}
+
+function fmtSize(b) {
+  if (!b) return '0 B';
+  if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(0) + ' KB';
+  return b + ' B';
+}
+function fmtSpeed(bps) {
+  if (!bps) return '—';
+  if (bps >= 1048576) return (bps / 1048576).toFixed(1) + ' MB/s';
+  if (bps >= 1024) return (bps / 1024).toFixed(0) + ' KB/s';
+  return bps + ' B/s';
+}
+function fmtEta(sec) {
+  if (!sec) return '';
+  if (sec >= 60) return Math.floor(sec / 60) + ' 分 ' + Math.round(sec % 60) + ' 秒';
+  return Math.round(sec) + ' 秒';
+}
+function fmtStars(n) {
+  if (!n) return '0';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
+
+const modules = computed(function () {
+  const m = data.value && data.value.modules ? data.value.modules : null;
+  if (!m || !m.order) return [];
+  return m.order.map(function (k) {
+    return {
+      key: k,
+      name: (m.modules[k] && m.modules[k].name) || k,
+      icon: (m.modules[k] && m.modules[k].icon) || '',
+      color: moduleColor(k),
+      grad: moduleGrad(k),
+      count: (data.value.items || []).filter(function (it) { return it.module === k; }).length
+    };
+  });
+});
+
+function itemKey(it) { return it.id || it.url || (it.fullName + '@' + it.title); }
+
+const PAGE_SIZE = 36;
+const renderLimit = ref(PAGE_SIZE);
+
+const allItems = computed(function () {
+  if (!data.value) return [];
+  const kw = keyword.value.trim().toLowerCase();
+  let rows = (data.value.items || []).filter(function (it) {
+    if (onlyFav.value && !fav.has(itemKey(it))) return false;
+    if (kindFilter.value !== 'all' && it.kind !== kindFilter.value) return false;
+    if (activeModules.value.length && activeModules.value.indexOf(it.module) === -1) return false;
+    if (!kw) return true;
+    const hay = [it.title, it.titleZh, it.description, it.summary, it.summaryZh, it.fullName, it.language, (it.tags || []).join(' ')]
+      .filter(Boolean).join(' ').toLowerCase();
+    return kw.split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) !== -1; });
+  });
+
+  if (sortMode.value === 'stars') {
+    rows = rows.slice().sort(function (a, b) { return (b.stars || 0) - (a.stars || 0); });
+  } else if (sortMode.value === 'new') {
+    rows = rows.slice().sort(function (a, b) {
+      return String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''));
+    });
+  } else if (sortMode.value === 'score') {
+    rows = rows.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+  }
+  return rows;
+});
+
+// 只渲染前 N 条，滚动到底再追加，避免一次挂载上千个 DOM 节点
+const items = computed(function () {
+  return allItems.value.slice(0, renderLimit.value);
+});
+
+const hasMore = computed(function () {
+  return renderLimit.value < allItems.value.length;
+});
+
+function loadMore() {
+  if (hasMore.value) renderLimit.value += PAGE_SIZE;
+}
+
+const sentinel = ref(null);
+let io = null;
+
+const moduleCounts = computed(function () {
+  const m = {};
+  (data.value && data.value.items || []).forEach(function (it) {
+    m[it.module] = (m[it.module] || 0) + 1;
+  });
+  return m;
+});
+
+function moduleName(key) {
+  const m = modules.value.find(function (x) { return x.key === key; });
+  return m ? m.name : key;
+}
+function moduleIcon(key) {
+  const m = modules.value.find(function (x) { return x.key === key; });
+  return m ? m.icon : '';
+}
+function titleOf(it) { return it.titleZh || it.title || '(无标题)'; }
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function highlight(text) {
+  const raw = escHtml(text);
+  const kw = keyword.value.trim();
+  if (!kw) return raw;
+  const terms = kw.split(/\s+/).filter(Boolean).map(function (t) {
+    return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  });
+  if (!terms.length) return raw;
+  try {
+    return raw.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), '<mark class="hl">$1</mark>');
+  } catch (e) { return raw; }
+}
+function summaryOf(it) { return it.summaryZh || it.summary || it.description || ''; }
+
+function toggleModule(key) {
+  const i = activeModules.value.indexOf(key);
+  if (i === -1) activeModules.value.push(key);
+  else activeModules.value.splice(i, 1);
+}
+
+function resetFilters() {
+  keyword.value = '';
+  kindFilter.value = 'all';
+  activeModules.value = [];
+  onlyFav.value = false;
+  sortMode.value = 'smart';
+}
+
+async function cancelInstall() {
+  if (!currentJobId.value) return;
+  try {
+    await api.cancelJob(currentJobId.value);
+    progressMsg.value = '已取消';
+    toast('下载已取消', 'info');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function loadEditions() {
+  try {
+    const r = await api.editions();
+    editions.value = r.editions || [];
+    if (!date.value && editions.value.length) date.value = editions.value[0].date;
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function loadEdition() {
+  loading.value = true;
+  try {
+    data.value = await api.edition(date.value || '');
+  } catch (e) {
+    toast(e.message, 'err');
+    data.value = null;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制链接', 'ok');
+  } catch (e) {
+    toast('复制失败，请手动选择', 'err');
+  }
+}
+
+function openLink(url) {
+  if (url) window.open(url, '_blank', 'noopener');
+}
+
+function toggleFav(it) {
+  const on = fav.toggle(itemKey(it));
+  toast(on ? '已加入收藏' : '已取消收藏', on ? 'ok' : 'info');
+}
+
+function openDetail(it) { detail.value = it; }
+
+async function askInstall(it) {
+  const fullName = it.fullName || it.repo;
+  if (!fullName) { toast('该条目没有仓库标识', 'err'); return; }
+  // 已装过的再点，弹窗里给出提示
+  modal.value = {
+    fullName: fullName,
+    title: titleOf(it),
+    plan: null,
+    error: '',
+    alreadyInstalled: installedSet.value.has(fullName),
+    installedInfo: installedMeta.value[fullName] || null
+  };
+  try {
+    modal.value.plan = await api.plan(fullName);
+  } catch (e) {
+    modal.value.error = e.message;
+  }
+}
+
+async function confirmInstall() {
+  if (!modal.value || !modal.value.plan) return;
+  installing.value = true;
+  progress.value = 0;
+  progressMsg.value = '准备中…';
+  installLog.value = [];
+  netInfo.value = { bytes: 0, totalBytes: 0, speed: 0, etaSec: 0 };
+  downloadLabel.value = '';
+  const fullName = modal.value.fullName;
+  try {
+    const r = await api.install(fullName);
+    currentJobId.value = r.jobId;
+    closeJobStream = watchJob(r.jobId, function (e) {
+      if (typeof e.percent === 'number') progress.value = e.percent;
+
+      // 下载阶段：只更新指标，不写日志（避免刷屏卡顿）
+      if (e.phase === 'download') {
+        netInfo.value = {
+          bytes: e.bytes || 0,
+          totalBytes: e.totalBytes || 0,
+          speed: e.speed || 0,
+          etaSec: e.etaSec || 0
+        };
+        downloadLabel.value = e.message || '';
+        return;
+      }
+
+      // 其它阶段才进日志；连续相同的消息只保留一条
+      if (e.message && e.phase !== 'log') {
+        progressMsg.value = e.message;
+        const last = installLog.value[installLog.value.length - 1];
+        const dup = last && last.message === e.message && last.phase === e.phase;
+        if (!dup) {
+          installLog.value.push({ phase: e.phase, message: e.message });
+          if (installLog.value.length > 40) installLog.value.shift();
+        }
+      }
+    }, function (res) {
+      installing.value = false;
+      if (res && res.ok) {
+        modal.value = null;
+        installedSet.value = new Set([...installedSet.value, fullName]);
+        bump();
+        toast('安装完成：' + fullName, 'ok');
+      } else {
+        const msg = (res && res.error) ? res.error : '安装失败';
+        progressMsg.value = '安装失败：' + msg;
+        toast('安装失败：' + msg, 'err');
+      }
+    });
+  } catch (e) {
+    installing.value = false;
+    toast(e.message, 'err');
+  }
+}
+
+function onKeydown(e) {
+  const tag = (e.target && e.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+  if (e.key === '/' && !typing) {
+    e.preventDefault();
+    if (searchInput.value) searchInput.value.focus();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (detail.value) detail.value = null;
+    else if (modal.value && !installing.value) modal.value = null;
+    else if (typing && e.target) e.target.blur();
+    return;
+  }
+  if (typing) return;
+
+  // j / k：在卡片间移动焦点
+  if (e.key === 'j' || e.key === 'k') {
+    e.preventDefault();
+    const cards = Array.from(document.querySelectorAll('.card'));
+    if (!cards.length) return;
+    const cur = document.activeElement && document.activeElement.closest('.card');
+    let idx = cards.indexOf(cur);
+    if (idx === -1) idx = e.key === 'j' ? -1 : cards.length;
+    idx += (e.key === 'j' ? 1 : -1);
+    idx = Math.max(0, Math.min(cards.length - 1, idx));
+    cards[idx].focus();
+    cards[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
+  }
+  // Enter / d：打开当前焦点的详情
+  const focusedCard = document.activeElement && document.activeElement.closest('.card');
+  if ((e.key === 'Enter' || e.key === 'd') && focusedCard) {
+    e.preventDefault();
+    const idx = Array.from(document.querySelectorAll('.card')).indexOf(focusedCard);
+    if (idx !== -1 && items.value[idx]) openDetail(items.value[idx]);
+    return;
+  }
+  if (e.key === 'f' && detail.value) {
+    e.preventDefault();
+    toggleFav(detail.value);
+  }
+}
+
+// 筛选条件变化时重置分页
+watch([keyword, kindFilter, activeModules, sortMode, onlyFav, date], function () {
+  renderLimit.value = PAGE_SIZE;
+});
+
+watch(date, loadEdition);
+watch(density, function (v) { try { localStorage.setItem('radar.density', v); } catch (e) {} });
+
+watch(function () { return props.refreshKey; }, function () { loadEditions(); loadInstalled(); loadEdition(); });
+
+onMounted(async function () {
+  window.addEventListener('keydown', onKeydown);
+  // 滚动哨兵：进入视口自动加载更多
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) loadMore();
+    }, { rootMargin: '300px' });
+    if (sentinel.value) io.observe(sentinel.value);
+  }
+  await Promise.all([loadEditions(), loadInstalled()]);
+  await loadEdition();
+});
+onUnmounted(function () {
+  window.removeEventListener('keydown', onKeydown);
+  if (io) { io.disconnect(); io = null; }
+});
+</script>
+
+<template>
+  <section :class="{ dense: density === 'dense' }">
+    <StatsBar />
+
+    <div class="view-switch">
+      <button class="chip" :class="{ on: viewMode === 'list' }" @click="viewMode = 'list'">📋 本地收录</button>
+      <button class="chip" :class="{ on: viewMode === 'aihot' }" @click="viewMode = 'aihot'">🔥 AI 热点时间线</button>
+    </div>
+
+    <AiHotTimeline v-if="viewMode === 'aihot'" />
+
+    <div class="toolbar" v-show="viewMode === 'list'">
+      <select v-model="date" class="date-select">
+        <option v-for="e in editions" :key="e.date" :value="e.date">
+          {{ e.date }} · {{ e.total }} 条
+        </option>
+      </select>
+
+      <div class="chips">
+        <button class="chip" :class="{ on: kindFilter === 'all' }" @click="kindFilter = 'all'">全部</button>
+        <button class="chip" :class="{ on: kindFilter === 'repo' }" @click="kindFilter = 'repo'">开源项目</button>
+        <button class="chip" :class="{ on: kindFilter === 'article' }" @click="kindFilter = 'article'">文章</button>
+      </div>
+
+      <div class="grow search-wrap">
+        <input
+          ref="searchInput"
+          v-model="keyword"
+          placeholder="搜索标题、摘要、标签、仓库名…   按 / 聚焦"
+        />
+      </div>
+
+      <select v-model="sortMode" class="sort-select">
+        <option value="smart">默认排序</option>
+        <option value="stars">按星数</option>
+        <option value="new">按时间</option>
+        <option value="score">按热度</option>
+      </select>
+
+      <button class="chip" :class="{ on: onlyFav }" @click="onlyFav = !onlyFav">
+        ★ 收藏 {{ fav.count() }}
+      </button>
+
+      <button class="chip icon-btn" :title="density === 'dense' ? '切换宽松视图' : '切换紧凑视图'" @click="density = density === 'dense' ? 'normal' : 'dense'">
+        {{ density === 'dense' ? '▤' : '▥' }}
+      </button>
+
+      <span class="badge">{{ allItems.length }} / {{ data ? data.items.length : 0 }}</span>
+      <span class="kbd-hint" title="键盘快捷键">
+        <kbd>/</kbd>搜索 <kbd>j</kbd><kbd>k</kbd>移动 <kbd>d</kbd>详情
+      </span>
+
+      <div class="export-menu">
+        <button class="chip icon-btn" title="导出本期数据" @click="showExport = !showExport">⇩ 导出</button>
+        <div v-if="showExport" class="export-pop" @mouseleave="showExport = false">
+          <a :href="'/api/export?format=md&date=' + date" download>Markdown</a>
+          <a :href="'/api/export?format=csv&date=' + date" download>CSV 表格</a>
+          <a :href="'/api/export?format=json&date=' + date" download>JSON 原始</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="chips module-chips" v-show="viewMode === 'list'">
+      <button
+        v-for="m in modules"
+        :key="m.key"
+        class="chip mod-chip"
+        :class="{ on: activeModules.includes(m.key) }"
+        :style="{ '--mod-color': m.color }"
+        @click="toggleModule(m.key)"
+      >
+        <span class="mod-dot" :style="{ background: m.grad }"></span>
+        {{ m.icon }} {{ m.name }}
+        <span class="mod-count">{{ moduleCounts[m.key] || 0 }}</span>
+      </button>
+    </div>
+
+    <!-- 骨架屏 -->
+    <div v-if="loading" class="grid">
+      <div v-for="i in 8" :key="i" class="card skeleton">
+        <div class="sk-line sk-meta"></div>
+        <div class="sk-line sk-title"></div>
+        <div class="sk-line sk-title short"></div>
+        <div class="sk-line sk-text"></div>
+        <div class="sk-line sk-text"></div>
+        <div class="sk-line sk-btn"></div>
+      </div>
+    </div>
+
+    <div v-else-if="!editions.length" class="empty">
+      <div class="empty-icon">◉</div>
+      <div class="empty-title">还没有任何数据</div>
+      <div class="empty-sub">点击右上角「立即采集」，大约需要 5 分钟</div>
+    </div>
+
+    <div v-else-if="!items.length" class="empty">
+      <div class="empty-icon">∅</div>
+      <div class="empty-title">{{ onlyFav ? '还没有收藏任何条目' : '没有匹配的条目' }}</div>
+      <div class="empty-sub">
+        <button class="sm ghost" @click="resetFilters">清空筛选条件</button>
+      </div>
+    </div>
+
+    <div v-else class="grid">
+      <article
+        v-for="(it, idx) in items"
+        :key="itemKey(it)"
+        class="card"
+        tabindex="0"
+        :style="{ '--mod-color': moduleColor(it.module), '--delay': Math.min(idx, 12) * 22 + 'ms' }"
+        @click="openDetail(it)"
+        @keydown.enter.prevent="openDetail(it)"
+      >
+        <div class="card-top">
+          <span class="mod-badge" :style="{ background: moduleGrad(it.module) }">
+            {{ moduleIcon(it.module) }} {{ moduleName(it.module) }}
+          </span>
+          <span class="badge" :class="it.kind === 'repo' ? 'ok' : ''">{{ it.kind === 'repo' ? '开源' : '文章' }}</span>
+          <span v-if="it.isNewToday" class="badge warn">新</span>
+          <span v-if="isInstalled(it)" class="badge installed-badge" title="已安装到本地">✓ 已装</span>
+          <span class="spacer-sm"></span>
+          <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'" @click.stop="toggleFav(it)">★</button>
+        </div>
+
+        <h3 v-html="highlight(titleOf(it))"></h3>
+        <p v-if="summaryOf(it)" v-html="highlight(summaryOf(it))"></p>
+
+        <div class="meta">
+          <template v-if="it.kind === 'repo'">
+            <span class="stat">★ {{ fmtStars(it.stars) }}</span>
+            <span v-if="it.language" class="lang-dot" :style="{ background: moduleColor(it.module) }"></span>
+            <span v-if="it.language">{{ it.language }}</span>
+            <span v-if="it.fullName" class="repo-name">{{ it.fullName }}</span>
+          </template>
+          <template v-else>
+            <span v-if="it.source">{{ it.source }}</span>
+          </template>
+          <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
+        </div>
+
+        <div class="actions" @click.stop>
+          <button
+            v-if="it.kind === 'repo'"
+            :class="isInstalled(it) ? 'sm installed-btn' : 'primary sm'"
+            @click="askInstall(it)"
+          >{{ isInstalled(it) ? '已安装' : '一键安装' }}</button>
+          <button v-else class="primary sm" @click="openLink(it.url)">阅读原文</button>
+          <button class="sm ghost" @click="openDetail(it)">详情</button>
+          <button class="sm ghost" @click="copy(it.url)">复制</button>
+        </div>
+      </article>
+    </div>
+
+    <div ref="sentinel" class="sentinel"></div>
+    <div v-if="hasMore" class="load-more-wrap">
+      <button class="load-more" @click="loadMore">
+        加载更多（还有 {{ allItems.length - items.length }} 条）
+      </button>
+    </div>
+    <div v-else-if="allItems.length > PAGE_SIZE" class="list-end">— 已经到底了 —</div>
+
+    <!-- 详情抽屉 -->
+    <div v-if="detail" class="drawer-mask" @click.self="detail = null">
+      <aside class="drawer">
+        <header class="drawer-head">
+          <span class="mod-badge" :style="{ background: moduleGrad(detail.module) }">
+            {{ moduleIcon(detail.module) }} {{ moduleName(detail.module) }}
+          </span>
+          <span class="badge" :class="detail.kind === 'repo' ? 'ok' : ''">{{ detail.kind === 'repo' ? '开源项目' : '文章' }}</span>
+          <span class="spacer-sm"></span>
+          <button class="fav-btn" :class="{ on: fav.has(itemKey(detail)) }" @click="toggleFav(detail)">★</button>
+          <button class="sm ghost" @click="detail = null">✕</button>
+        </header>
+
+        <h2 class="drawer-title" v-html="highlight(titleOf(detail))"></h2>
+        <p v-if="detail.titleZh && detail.title !== detail.titleZh" class="drawer-subtitle">{{ detail.title }}</p>
+
+        <dl class="kv">
+          <template v-if="detail.kind === 'repo'">
+            <dt>仓库</dt><dd>{{ detail.fullName }}</dd>
+            <dt>星数</dt><dd>{{ detail.stars }} ★ · {{ detail.forks || 0 }} fork</dd>
+            <dt>语言</dt><dd>{{ detail.language || '—' }}</dd>
+            <dt v-if="detail.license">许可</dt><dd v-if="detail.license">{{ detail.license }}</dd>
+            <dt v-if="detail.homepage">主页</dt>
+            <dd v-if="detail.homepage"><a :href="detail.homepage" target="_blank" rel="noopener">{{ detail.homepage }}</a></dd>
+          </template>
+          <template v-else>
+            <dt>来源</dt><dd>{{ detail.source || '—' }}</dd>
+            <dt v-if="detail.publishedAt">时间</dt><dd v-if="detail.publishedAt">{{ detail.publishedAt }}</dd>
+            <dt v-if="detail.points">热度</dt><dd v-if="detail.points">{{ detail.points }} 分</dd>
+          </template>
+          <dt>链接</dt>
+          <dd><a :href="detail.url" target="_blank" rel="noopener">{{ detail.url }}</a></dd>
+        </dl>
+
+        <div v-if="summaryOf(detail)" class="drawer-body">
+          <h4>摘要</h4>
+          <p>{{ summaryOf(detail) }}</p>
+        </div>
+
+        <div v-if="(detail.tags || []).length" class="drawer-body">
+          <h4>标签</h4>
+          <div class="chips">
+            <span v-for="t in detail.tags" :key="t" class="tag">{{ t }}</span>
+          </div>
+        </div>
+
+        <div class="drawer-actions">
+          <button v-if="detail.kind === 'repo'" class="primary" @click="askInstall(detail); detail = null">一键安装</button>
+          <button v-else class="primary" @click="openLink(detail.url)">阅读原文</button>
+          <button @click="copy(detail.url)">复制链接</button>
+          <button class="ghost" @click="openLink(detail.url)">浏览器打开</button>
+        </div>
+        <div class="drawer-hint">按 Esc 关闭 · 按 f 收藏</div>
+      </aside>
+    </div>
+
+    <!-- 安装弹窗 -->
+    <div v-if="modal" class="modal-mask" @click.self="!installing && (modal = null)">
+      <div class="modal">
+        <h3>安装 {{ modal.title }}</h3>
+        <div v-if="modal.alreadyInstalled" class="already-box">
+          <div class="already-title">✓ 这个工具已经安装过了</div>
+          <div class="already-path">{{ modal.installedInfo ? modal.installedInfo.dir : '' }}</div>
+          <div class="already-hint">
+            继续安装会覆盖同名目录。
+            <a href="#installed" @click="modal = null">去「已安装」页面运行它 →</a>
+          </div>
+        </div>
+        <div v-if="modal.error" class="badge err" style="display:block;padding:10px">{{ modal.error }}</div>
+        <template v-else-if="modal.plan">
+          <dl class="kv">
+            <dt>仓库</dt><dd>{{ modal.fullName }}</dd>
+            <dt>方式</dt><dd>{{ modal.plan.strategy === 'release' ? '下载 Release 二进制' : 'git clone 源码' }}</dd>
+            <dt v-if="modal.plan.assetName">文件</dt>
+            <dd v-if="modal.plan.assetName">{{ modal.plan.assetName }}</dd>
+            <dt v-if="modal.plan.tag">版本</dt><dd v-if="modal.plan.tag">{{ modal.plan.tag }}</dd>
+            <dt v-if="modal.plan.size">大小</dt><dd v-if="modal.plan.size">{{ fmtSize(modal.plan.size) }}</dd>
+            <dt>说明</dt><dd>{{ modal.plan.note }}</dd>
+          </dl>
+        </template>
+        <div v-else class="empty" style="padding:24px">正在解析安装方式…</div>
+
+        <div v-if="installing" class="dl-box">
+          <div class="dl-top">
+            <div class="dl-pct">{{ progress }}<small>%</small></div>
+            <div class="dl-nums">
+              <div class="dl-line">
+                <span>{{ fmtSize(netInfo.bytes) }}<template v-if="netInfo.totalBytes"> / {{ fmtSize(netInfo.totalBytes) }}</template></span>
+              </div>
+              <div class="dl-sub">
+                <span v-if="netInfo.speed" class="dl-speed">{{ fmtSpeed(netInfo.speed) }}</span>
+                <span v-if="netInfo.etaSec" class="dl-eta">剩余 {{ fmtEta(netInfo.etaSec) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress dl-bar"><i :style="{ width: progress + '%' }"></i></div>
+
+          <div class="dl-phase">{{ progressMsg }}</div>
+
+          <div v-if="installLog.length" class="dl-log">
+            <div v-for="(e, i) in installLog.slice(-6)" :key="i" :class="{ err: e.phase === 'error', ok: e.phase === 'done' }">{{ e.message }}</div>
+          </div>
+
+          <button class="sm ghost dl-cancel" @click="cancelInstall">取消下载</button>
+        </div>
+
+        <div class="actions">
+          <button :disabled="installing" @click="modal = null">取消</button>
+          <button class="primary" :disabled="installing || !modal.plan" @click="confirmInstall">
+            {{ installing ? '安装中…' : (modal.alreadyInstalled ? '重新安装' : '确认安装') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>

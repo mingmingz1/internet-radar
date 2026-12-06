@@ -1,0 +1,14 @@
+{
+  "name": "internet-radar",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "每日互联网热点 / 开源项目雷达 + 一键安装工作台",
+  "scripts": {
+    "update": "node src/run.js",
+    "build": "node src/build.js",
+    "serve": "node src/serve.js",
+    "hub": "node src/server.js",
+    "mcp": "node src/mcp.js"
+  }
+}

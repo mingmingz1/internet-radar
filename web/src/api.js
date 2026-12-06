@@ -1,0 +1,58 @@
+const BASE = '/api';
+
+async function req(path, options) {
+  const opt = options || {};
+  const res = await fetch(BASE + path, {
+    method: opt.method || 'GET',
+    headers: opt.body ? { 'content-type': 'application/json' } : undefined,
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = { raw: text }; }
+  if (!res.ok) {
+    const msg = data && data.error && data.error.message ? data.error.message : ('HTTP ' + res.status);
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  health: function () { return req('/health'); },
+  getConfig: function () { return req('/config'); },
+  saveConfig: function (body) { return req('/config', { method: 'POST', body: body }); },
+  editions: function () { return req('/editions'); },
+  edition: function (date) { return req('/edition' + (date ? '?date=' + encodeURIComponent(date) : '')); },
+  installed: function () { return req('/installed'); },
+  jobs: function () { return req('/jobs'); },
+  job: function (id) { return req('/jobs/' + encodeURIComponent(id)); },
+  collect: function (queries) { return req('/collect', { method: 'POST', body: { queries: queries || [] } }); },
+  getAi: function () { return req('/ai'); },
+  saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
+  testAi: function () { return req('/ai/test', { method: 'POST', body: {} }); },
+  suggestKeywords: function () { return req('/ai/keywords', { method: 'POST', body: {} }); },
+  cancelJob: function (id) { return req('/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: {} }); },
+  plan: function (fullName) { return req('/install/plan', { method: 'POST', body: { fullName: fullName } }); },
+  install: function (fullName) { return req('/install', { method: 'POST', body: { fullName: fullName } }); },
+  uninstall: function (fullName) { return req('/uninstall', { method: 'POST', body: { fullName: fullName } }); },
+  reveal: function (dir) { return req('/reveal', { method: 'POST', body: { dir: dir } }); },
+  run: function (fullName) { return req('/run', { method: 'POST', body: { fullName: fullName } }); },
+  stats: function () { return req('/stats'); },
+  trends: function () { return req('/trends'); },
+  sources: function () { return req('/sources'); },
+  aihot: function (what) { return req('/aihot' + (what ? '?what=' + encodeURIComponent(what) : '')); },
+  getKeywords: function () { return req('/keywords'); },
+  saveKeywords: function (body) { return req('/keywords', { method: 'POST', body: body }); }
+};
+
+export function watchJob(jobId, onEvent, onEnd) {
+  const es = new EventSource(BASE + '/jobs/' + encodeURIComponent(jobId) + '/events');
+  es.onmessage = function (e) {
+    if (e.data === '[DONE]') { es.close(); if (onEnd) onEnd(); return; }
+    try { onEvent(JSON.parse(e.data)); } catch (err) { /* 忽略坏帧 */ }
+  };
+  es.onerror = function () { es.close(); if (onEnd) onEnd(); };
+  return function () { es.close(); };
+}

@@ -1,0 +1,44 @@
+{
+  "installs": [
+    {
+      "fullName": "sharkdp/bat",
+      "name": "bat",
+      "dir": "D:\\Programs\\RadarApps\\bat",
+      "strategy": "release",
+      "assetName": "bat-v0.27.0-x86_64-pc-windows-msvc.zip",
+      "tag": "v0.27.0",
+      "installedAt": 1796475946452,
+      "depsNote": "跳过依赖安装"
+    },
+    {
+      "fullName": "l0ng-ai/openidea",
+      "name": "openidea",
+      "dir": "D:\\Programs\\RadarApps\\openidea",
+      "strategy": "release",
+      "assetName": "OpenIDEA_0.1.57_windows_x64_portable.zip",
+      "tag": "v0.1.57",
+      "installedAt": 1796476538850,
+      "depsNote": "跳过依赖安装"
+    },
+    {
+      "fullName": "storytold/pdfcraft",
+      "name": "pdfcraft",
+      "dir": "D:\\Programs\\RadarApps\\pdfcraft",
+      "strategy": "release",
+      "assetName": "pdfcraft-0.23.2-windows-x64-portable.zip",
+      "tag": "v0.23.2",
+      "installedAt": 1796480150274,
+      "depsNote": "跳过依赖安装"
+    },
+    {
+      "fullName": "KnifeLemon/Filee",
+      "name": "Filee",
+      "dir": "D:\\Programs\\RadarApps\\Filee",
+      "strategy": "release",
+      "assetName": "Filee-2.5.0-win-Portable.zip",
+      "tag": "v2.5.0",
+      "installedAt": 1796553102709,
+      "depsNote": "无依赖清单"
+    }
+  ]
+}
