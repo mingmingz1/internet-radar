@@ -9,12 +9,11 @@ import {
   getItem, installTool, planTool, installedTools, editionStatus
 } from './lib/hub.js';
 import { discoverByKeywords, keywordContext } from './lib/discover.js';
-import { DATA_DIR, ROOT } from './lib/util.js';
+import { ROOT } from './lib/util.js';
+import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import { loadAiConfig, publicAiConfig, isAiReady } from './lib/ai.js';
 
 const VERSION = '2.2.0';
-const LOCK_FILE = path.join(DATA_DIR, '.collect.lock');
-const LOCK_TTL_MS = 15 * 60 * 1000;
 
 /**
  * 触发一次采集。**异步语义**：立刻返回，不等待子进程结束。
@@ -36,17 +35,37 @@ async function startCollect(args) {
   const keywords = Array.isArray(a.keywords)
     ? a.keywords.map(function (k) { return String(k || '').trim(); }).filter(Boolean).slice(0, 6)
     : [];
-  const child = spawn(process.execPath, [path.join(ROOT, 'src', 'run.js')], {
-    cwd: ROOT,
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-    env: Object.assign({}, process.env, {
-      FORCE_COLOR: '0',
-      RADAR_EXTRA_QUERIES: keywords.length ? JSON.stringify(keywords.map(function (q) { return { q: q, module: 'tech', perPage: 20, fromAI: true }; })) : ''
-    })
-  });
+  // 先占位再 spawn：并发调两次 radar_collect 时只有一次能成功
+  const slot = tryAcquirePending();
+  if (!slot.ok) {
+    const h = slot.holder;
+    return {
+      started: false,
+      alreadyRunning: true,
+      message: h && h.pid
+        ? '已经有一个采集任务在运行（已进行 ' + h.runningSeconds + ' 秒），无需重复触发。'
+        : '上一个采集任务正在启动，请稍候再试。',
+      collecting: h
+    };
+  }
+  let child;
+  try {
+    child = spawn(process.execPath, [path.join(ROOT, 'src', 'run.js')], {
+      cwd: ROOT,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: Object.assign({}, process.env, {
+        FORCE_COLOR: '0',
+        RADAR_EXTRA_QUERIES: keywords.length ? JSON.stringify(keywords.map(function (q) { return { q: q, module: 'tech', perPage: 20, fromAI: true }; })) : ''
+      })
+    });
+  } catch (e) {
+    finishPending(null);
+    return { started: false, error: '启动采集失败：' + e.message };
+  }
   child.unref();
+  finishPending(child.pid);
 
   const aiCfg = loadAiConfig();
   return {
@@ -64,19 +83,7 @@ async function startCollect(args) {
   };
 }
 
-/** 采集是否正在跑（读 run.js 写的锁文件，跨进程可见） */
-function collectingNow() {
-  try {
-    if (!fs.existsSync(LOCK_FILE)) return null;
-    const info = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
-    const age = Date.now() - Number(info.at || 0);
-    if (age > LOCK_TTL_MS) return null;
-    let alive = false;
-    try { process.kill(info.pid, 0); alive = true; } catch { alive = false; }
-    if (!alive) return null;
-    return { pid: info.pid, startedAt: info.at, runningSeconds: Math.round(age / 1000) };
-  } catch { return null; }
-}
+
 
 const TOOLS = [
   {

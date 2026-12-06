@@ -94,9 +94,23 @@ function runCollectJob(extraQueries) {
       const env = Object.assign({}, process.env, { FORCE_COLOR: '0' });
       // 临时关键词通过环境变量传给子进程，避免多进程同时写 keywords.json 打架
       if (extra.length) env.RADAR_EXTRA_QUERIES = JSON.stringify(extra);
+      // spawn 之前先占位，堵住「点了按钮但子进程还没起来」的并发窗口
+      const slot = tryAcquirePending();
+      if (!slot.ok) {
+        const h = slot.holder;
+        fail(job, new Error(
+          h && h.pid
+            ? '已有采集任务在运行（pid ' + h.pid + '，已进行 ' + h.runningSeconds + ' 秒）'
+            : '已有采集任务正在启动，请稍候'
+        ));
+        return;
+      }
       const child = spawn(process.execPath, [path.join(ROOT, 'src', 'run.js')], {
         cwd: ROOT, env: env, windowsHide: true
       });
+      // 把占位锁补成真实 pid；spawn 失败则撤掉占位，避免锁泄漏
+      child.on('error', function () { finishPending(null); });
+      finishPending(child.pid);
       const onLine = function (buf) {
         String(buf).split(/\r?\n/).forEach(function (line) {
           const t = line.trim();
