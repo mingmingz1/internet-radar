@@ -1,15 +1,1009 @@
 {
   "jobs": [
     {
+      "id": "job-1-mxbw8ox7",
+      "type": "collect",
+      "meta": {
+        "extraQueries": 0
+      },
+      "status": "cancelled",
+      "startedAt": 1796564708395,
+      "finishedAt": 1796564786786,
+      "error": "用户手动取消采集",
+      "result": null,
+      "events": [
+        {
+          "at": 1796564708399,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796564708736,
+          "phase": "log",
+          "message": "开始更新 2026-12-06 的雷达数据",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564708737,
+          "phase": "log",
+          "message": "追加自定义关键词 2 组",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564708744,
+          "phase": "log",
+          "message": "AI 正在策划关键词（模型 deepseek-flash）…",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713241,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713292,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713377,
+          "phase": "log",
+          "message": "AIHOT 精选 → 3 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713397,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713602,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564713624,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564714223,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564714322,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564714427,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564714557,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564714697,
+          "phase": "log",
+          "message": "GitHub «pdf converter» → 25 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564715214,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564715438,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564717136,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564717891,
+          "phase": "log",
+          "message": "Hacker News → 61 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564723201,
+          "phase": "log",
+          "message": "GitHub «markdown editor» → 25 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564723549,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564726408,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564731568,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564740082,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 24 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564748510,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564757001,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "21:45"
+        },
+        {
+          "at": 1796564766155,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "21:46"
+        },
+        {
+          "at": 1796564774396,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "21:46"
+        },
+        {
+          "at": 1796564782748,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "21:46"
+        },
+        {
+          "at": 1796564786786,
+          "phase": "error",
+          "message": "用户手动取消采集"
+        }
+      ]
+    },
+    {
+      "id": "job-3-mxbw5vhy",
+      "type": "install",
+      "status": "done",
+      "startedAt": 1796564576950,
+      "finishedAt": 1796564590728,
+      "error": null,
+      "meta": {
+        "fullName": "deepseek-ai/chat-demo"
+      },
+      "result": {
+        "fullName": "deepseek-ai/chat-demo",
+        "name": "chat-demo",
+        "dir": "D:\\Programs\\RadarApps\\chat-demo",
+        "strategy": "release",
+        "assetName": "chat-demo-v0.1.4.zip",
+        "tag": "v0.1.4",
+        "installedAt": 1796564590716,
+        "depsNote": "跳过依赖安装"
+      },
+      "events": [
+        {
+          "at": 1796564576955,
+          "phase": "start",
+          "message": "准备安装 deepseek-ai/chat-demo"
+        },
+        {
+          "at": 1796564577155,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 chat-demo-v0.1.4.zip"
+        },
+        {
+          "at": 1796564577158,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 chat-demo-v0.1.4.zip"
+        },
+        {
+          "at": 1796564577160,
+          "phase": "download",
+          "percent": 0,
+          "message": "通过代理 http://127.0.0.1:7890 下载"
+        },
+        {
+          "at": 1796564585611,
+          "phase": "download",
+          "percent": 11,
+          "bytes": 210201,
+          "totalBytes": 1880721,
+          "speed": 435199,
+          "etaSec": 4,
+          "message": "下载中 205 KB / 1.8 MB · 425 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796564586011,
+          "phase": "download",
+          "percent": 19,
+          "bytes": 357657,
+          "totalBytes": 1880721,
+          "speed": 415231,
+          "etaSec": 4,
+          "message": "下载中 349 KB / 1.8 MB · 405 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796564586807,
+          "phase": "download",
+          "percent": 22,
+          "bytes": 406809,
+          "totalBytes": 1880721,
+          "speed": 309186,
+          "etaSec": 5,
+          "message": "下载中 397 KB / 1.8 MB · 302 KB/s · 剩余 5 秒"
+        },
+        {
+          "at": 1796564587298,
+          "phase": "download",
+          "percent": 43,
+          "bytes": 800025,
+          "totalBytes": 1880721,
+          "speed": 456685,
+          "etaSec": 2,
+          "message": "下载中 781 KB / 1.8 MB · 446 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796564587958,
+          "phase": "download",
+          "percent": 47,
+          "bytes": 881945,
+          "totalBytes": 1880721,
+          "speed": 356916,
+          "etaSec": 3,
+          "message": "下载中 861 KB / 1.8 MB · 349 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796564588358,
+          "phase": "download",
+          "percent": 63,
+          "bytes": 1176857,
+          "totalBytes": 1880721,
+          "speed": 471025,
+          "etaSec": 1,
+          "message": "下载中 1.1 MB / 1.8 MB · 460 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796564588759,
+          "phase": "download",
+          "percent": 70,
+          "bytes": 1324313,
+          "totalBytes": 1880721,
+          "speed": 440034,
+          "etaSec": 1,
+          "message": "下载中 1.3 MB / 1.8 MB · 430 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796564589288,
+          "phase": "download",
+          "percent": 72,
+          "bytes": 1357081,
+          "totalBytes": 1880721,
+          "speed": 326607,
+          "etaSec": 2,
+          "message": "下载中 1.3 MB / 1.8 MB · 319 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796564589813,
+          "phase": "download",
+          "percent": 90,
+          "bytes": 1684761,
+          "totalBytes": 1880721,
+          "speed": 415870,
+          "etaSec": 0,
+          "message": "下载中 1.6 MB / 1.8 MB · 406 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796564590214,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 1832217,
+          "totalBytes": 1880721,
+          "speed": 401425,
+          "etaSec": 0,
+          "message": "下载中 1.7 MB / 1.8 MB · 392 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796564590345,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 1880721,
+          "totalBytes": 1880721,
+          "speed": 401425,
+          "etaSec": 0,
+          "message": "下载完成 1.8 MB · 平均 352 KB/s"
+        },
+        {
+          "at": 1796564590348,
+          "phase": "extract",
+          "message": "解压归档…"
+        },
+        {
+          "at": 1796564590721,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\chat-demo"
+        }
+      ]
+    },
+    {
+      "id": "job-2-mxbvo37u",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796563747146,
+      "finishedAt": 1796564144405,
+      "error": null,
+      "meta": {
+        "extraQueries": 0
+      },
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796563747151,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796563747495,
+          "phase": "log",
+          "message": "开始更新 2026-12-06 的雷达数据",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563747496,
+          "phase": "log",
+          "message": "追加自定义关键词 2 组",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563747725,
+          "phase": "log",
+          "message": "AIHOT 精选 → 3 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563747850,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563747903,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563747967,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563748234,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563748319,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563748568,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563748974,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563749021,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563749043,
+          "phase": "log",
+          "message": "GitHub «pdf converter» → 25 个",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563750020,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563750054,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563750401,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563752744,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563757061,
+          "phase": "log",
+          "message": "Hacker News → 60 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563757420,
+          "phase": "log",
+          "message": "GitHub «markdown editor» → 25 个",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563761137,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563766758,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563768638,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "21:29"
+        },
+        {
+          "at": 1796563833074,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "21:30"
+        },
+        {
+          "at": 1796563841606,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 24 个",
+          "time": "21:30"
+        },
+        {
+          "at": 1796563850967,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:30"
+        },
+        {
+          "at": 1796563917411,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "21:31"
+        },
+        {
+          "at": 1796563925654,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "21:32"
+        },
+        {
+          "at": 1796563934979,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:32"
+        },
+        {
+          "at": 1796564001241,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "21:33"
+        },
+        {
+          "at": 1796564009324,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "21:33"
+        },
+        {
+          "at": 1796564018364,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "21:33"
+        },
+        {
+          "at": 1796564026707,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "21:33"
+        },
+        {
+          "at": 1796564035109,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "21:33"
+        },
+        {
+          "at": 1796564042871,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 5 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564051145,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 10 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564059702,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 25 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564068042,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564078575,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564086803,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564094982,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "21:34"
+        },
+        {
+          "at": 1796564103138,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564111226,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564119748,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-29 stars:>=200» → 38 个",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564128117,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-06 stars:>=200» → 7 个",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564138611,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-07 stars:>=200» → 12 个",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564138611,
+          "phase": "log",
+          "message": "采集完成：GitHub 367 / RSS 214 / HN 60",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564139451,
+          "phase": "log",
+          "message": "入选 109 条，准备中文速览（预算 130 条，需补 108 条）",
+          "time": "21:35"
+        },
+        {
+          "at": 1796564144374,
+          "phase": "log",
+          "message": "完成：109 条（仓库 54 / 文章 55），用时 396.9s",
+          "time": "21:35"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxbuvsam",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796562426622,
+      "finishedAt": 1796562960039,
+      "error": null,
+      "meta": {
+        "extraQueries": 0
+      },
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796562426632,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796562426994,
+          "phase": "log",
+          "message": "开始更新 2026-12-06 的雷达数据",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562426994,
+          "phase": "log",
+          "message": "追加自定义关键词 2 组",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427170,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427193,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427206,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427225,
+          "phase": "log",
+          "message": "AIHOT 精选 → 3 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427243,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427287,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427336,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562427909,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562428378,
+          "phase": "log",
+          "message": "GitHub «pdf converter» → 25 个",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562428400,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562428494,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562428599,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562429106,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562429760,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562430295,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562430753,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562432906,
+          "phase": "log",
+          "message": "Hacker News → 60 条",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562436730,
+          "phase": "log",
+          "message": "GitHub «markdown editor» → 25 个",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562445339,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562454707,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:07"
+        },
+        {
+          "at": 1796562521008,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 24 个",
+          "time": "21:08"
+        },
+        {
+          "at": 1796562529248,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 16 个",
+          "time": "21:08"
+        },
+        {
+          "at": 1796562537475,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "21:08"
+        },
+        {
+          "at": 1796562545946,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "21:09"
+        },
+        {
+          "at": 1796562554126,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "21:09"
+        },
+        {
+          "at": 1796562562362,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "21:09"
+        },
+        {
+          "at": 1796562571704,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:09"
+        },
+        {
+          "at": 1796562638108,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "21:10"
+        },
+        {
+          "at": 1796562647465,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:10"
+        },
+        {
+          "at": 1796562715323,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» 失败：HTTP 403",
+          "time": "21:11"
+        },
+        {
+          "at": 1796562725020,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:12"
+        },
+        {
+          "at": 1796562791128,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 5 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562799519,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 10 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562808013,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 25 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562816714,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562825073,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562833583,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "21:13"
+        },
+        {
+          "at": 1796562841950,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "21:14"
+        },
+        {
+          "at": 1796562851306,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "21:14"
+        },
+        {
+          "at": 1796562919049,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» 失败：HTTP 403",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562927448,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562935950,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-29 stars:>=200» → 38 个",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562944447,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-06 stars:>=200» → 7 个",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562953583,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-07 stars:>=200» → 12 个",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562953584,
+          "phase": "log",
+          "message": "采集完成：GitHub 328 / RSS 214 / HN 60",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562953588,
+          "phase": "log",
+          "message": "! github:topic:presentation stars:>150: HTTP 403",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562953588,
+          "phase": "log",
+          "message": "! github:topic:wasm stars:>1500: HTTP 403",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562954321,
+          "phase": "log",
+          "message": "入选 108 条，准备中文速览（预算 130 条，需补 107 条）",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562959978,
+          "phase": "log",
+          "message": "完成：108 条（仓库 54 / 文章 54），用时 533.1s",
+          "time": "21:15"
+        },
+        {
+          "at": 1796562959978,
+          "phase": "log",
+          "message": "有 2 个源失败（不影响其它源）",
+          "time": "21:15"
+        }
+      ]
+    },
+    {
       "id": "job-1-mxbp19z7",
       "type": "install",
-      "meta": {
-        "fullName": "KnifeLemon/Filee"
-      },
       "status": "done",
       "startedAt": 1796552605123,
       "finishedAt": 1796553102761,
       "error": null,
+      "meta": {
+        "fullName": "KnifeLemon/Filee"
+      },
       "result": {
         "fullName": "KnifeLemon/Filee",
         "name": "Filee",

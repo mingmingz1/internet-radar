@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { ROOT, CONFIG_DIR, DATA_DIR, ensureDir, readJSON, writeJSON } from './lib/util.js';
 import {
   loadConfig, saveConfig, planInstall, install, listInstalled, removeInstall, validateConfig,
-  isInside, readState, runInstalled, findExecutable
+  isInside, readState, runInstalled, findExecutable, analyzeProject
 } from './lib/installer.js';
 import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, cancel, setAbort, isRunning } from './lib/jobs.js';
 import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
@@ -239,6 +239,7 @@ const server = http.createServer(async function (req, res) {
         const list = listInstalled().map(function (r) {
           let runnable = false;
           let entry = '';
+          let info = null;
           try {
             const t = findExecutable(r.dir);
             if (t) {
@@ -247,7 +248,8 @@ const server = http.createServer(async function (req, res) {
                 : (t.kind === 'node' ? 'npm run ' + t.script : path.basename(t.file));
             }
           } catch (e) { /* 目录不可读时视为不可运行 */ }
-          return Object.assign({}, r, { runnable: runnable, entry: entry });
+          try { info = analyzeProject(r.dir); } catch (e) { info = null; }
+          return Object.assign({}, r, { runnable: runnable, entry: entry, project: info });
         });
         return sendJSON(res, 200, { installs: list });
       }
@@ -275,6 +277,45 @@ const server = http.createServer(async function (req, res) {
         if (!isRunning(job)) return sendErr(res, 400, '任务已结束，无需取消', 'NOT_RUNNING');
         const ok = cancel(job, '用户手动取消');
         return sendJSON(res, 200, { cancelled: ok, id: job.id });
+      }
+      if (method === 'POST' && p === '/api/collect/cancel') {
+        const lockFile = path.join(DATA_DIR, '.collect.lock');
+        try {
+          if (!fs.existsSync(lockFile)) return sendJSON(res, 200, { cancelled: false, reason: '没有正在运行的采集' });
+          const info = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+          const pid = Number(info.pid);
+          if (!pid) return sendErr(res, 400, '锁文件里没有 PID', 'INVALID_LOCK');
+          const { spawnSync } = await import('node:child_process');
+          if (process.platform === 'win32') {
+            spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true });
+          } else {
+            try { process.kill(pid, 'SIGTERM'); } catch (e) {}
+          }
+          try { fs.unlinkSync(lockFile); } catch (e) {}
+          // 顺带把正在跑的采集任务标记为已取消
+          for (const j of listJobs()) {
+            if (j.type === 'collect' && j.status === 'running') {
+              const jj = getJob(j.id);
+              if (jj) cancel(jj, '用户手动取消采集');
+            }
+          }
+          return sendJSON(res, 200, { cancelled: true, pid: pid });
+        } catch (e) {
+          return sendErr(res, 500, '取消失败：' + e.message, 'CANCEL_FAILED');
+        }
+      }
+      if (method === 'GET' && p === '/api/collect/status') {
+        const lockFile = path.join(DATA_DIR, '.collect.lock');
+        try {
+          if (!fs.existsSync(lockFile)) return sendJSON(res, 200, { running: false });
+          const info = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+          const age = Date.now() - Number(info.at || 0);
+          let alive = false;
+          try { process.kill(Number(info.pid), 0); alive = true; } catch (e) { alive = false; }
+          return sendJSON(res, 200, { running: alive, pid: info.pid, runningSeconds: Math.round(age / 1000) });
+        } catch (e) {
+          return sendJSON(res, 200, { running: false });
+        }
       }
       if (method === 'POST' && p === '/api/collect') {
         // 可选：随请求带一批临时关键词（界面「AI 策划一次」用），
@@ -545,7 +586,8 @@ const server = http.createServer(async function (req, res) {
           latestDate: latest ? latest.date : null,
           latestTotal: latest ? latest.total : 0,
           installedCount: state.installs.length,
-          installRoot: loadConfig().installRoot
+          installRoot: loadConfig().installRoot,
+          collecting: collectingNow()
         });
       }
       return sendErr(res, 404, '未知接口：' + p, 'NOT_FOUND');

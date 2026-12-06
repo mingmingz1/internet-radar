@@ -1,4 +1,11 @@
 {
   "enabled": true,
-  "custom": []
+  "custom": [
+    {
+      "q": "pdf converter"
+    },
+    {
+      "q": "markdown editor"
+    }
+  ]
 }

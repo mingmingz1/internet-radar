@@ -112,6 +112,8 @@ export function acquireCollectLock() {
     } catch (e) {
       if (e.code !== 'EEXIST') return { ok: true, degraded: true };
       const info = readLock();
+      // 锁里记的就是我自己：触发方 spawn 后已经把 pid 补成我的 → 我本来就是持有者
+      if (info && Number(info.pid) === process.pid) return { ok: true, adopted: true };
       // 占位锁是给我写的（触发方先占位再 spawn 我）→ 直接接管
       if (info && info.pending && Date.now() - info.at <= PENDING_TTL_MS) {
         try {

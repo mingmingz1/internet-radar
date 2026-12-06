@@ -127,13 +127,14 @@ radar_installed
 
 ---
 
-## MCP 提供的 13 个工具
+## MCP 提供的 14 个工具
 
 | 工具 | 用途 |
 | --- | --- |
 | \`radar_search\` | **主力检索**。支持自然语言，自动拆词 + 同义词扩展 + 相关度打分；返回里带 \`freshness\` |
 | \`radar_freshness\` | 查数据新鲜度（最新一期是哪天、是否今天、落后几天） |
 | \`radar_collect\` | **触发采集**（异步）。可传 \`keywords\` 临时追加搜索词 |
+| \`radar_collect_cancel\` | **终止正在运行的采集**，用户说"停一下 / 别采了"时用 |
 | \`radar_ai_status\` | 查本机 AI 是否配置好 |
 | \`radar_search_all\` | 跨所有历史日期检索、去重。找"以前出现过的"用它 |
 | \`radar_discover\` | **实时查 GitHub**。模型自己出关键词，找雷达库里没有的新项目 |
@@ -196,9 +197,75 @@ internet-radar/
 
 ---
 
+## 采集控制
+
+界面顶部有「立即采集」按钮，采集开始后显示黄色提示条，带**「终止采集」**。
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /api/collect` | 开始采集，返回 jobId |
+| `GET /api/collect/status` | 查是否在跑（running / pid / runningSeconds） |
+| `POST /api/collect/cancel` | 终止采集（杀进程树 + 释放锁） |
+
+MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进程，终止会真的杀掉进程树。
+
+---
+
+## 接入 AI（可选，但推荐）
+
+配好之后有三个增强：采集时自动策划关键词、AI 重写中文速览、`radar_ai_status` 返回 ready=true。
+
+配置文件 `config/ai.json`（**不会打进分发包**）：
+
+```json
+{
+  "enabled": true,
+  "provider": "deepseek",
+  "apiKey": "sk-...",
+  "baseUrl": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "features": { "keywords": true, "summarize": true }
+}
+```
+
+**DeepSeek 官方写法**：
+
+```js
+const openai = new OpenAI({
+  baseURL: 'https://api.deepseek.com',   // 不要加 /v1
+  apiKey: process.env.DEEPSEEK_API_KEY,
+});
+```
+
+可用模型：`deepseek-flash`、`deepseek-v4-pro`
+
+> ⚠️ 踩过的坑：baseUrl 写成 `/v1`、或模型名写成 `DeepSeek-V4.1-Flash`，都会 400。API 报错原文会提示可用模型名。
+
+其他 provider：openai / moonshot / dashscope / zhipu / ollama / anthropic。
+
+---
+
+## 安装后的类型引导
+
+装完自动识别项目类型并给出下一步：
+
+| 识别 | 徽章 | 提示 |
+| --- | --- | --- |
+| 可执行程序 | 绿色 | 点击「运行」直接启动 |
+| 命令行工具 | 青色 | 点击「运行」打开终端 |
+| MCP / 插件 | 橙色 | 需配置到 AI 客户端，给出文件路径 |
+| Node 项目 | 绿色 | `npm run dev` 或 `npm start`，带复制按钮 |
+| Python 项目 | 蓝色 | `python main.py` |
+| Rust / Go / Java 源码 | 红色 | 提示需要编译工具链 |
+| 文档仓库 | 灰色 | 说明这不是程序 |
+
+很多项目只有源码没有二进制，克隆下来是一堆文件。以前装完不知道下一步干什么，现在会直接给出命令。
+
+---
+
 ## 命令行
 
-\`\`\`bash
+```bash
 node src/run.js          # 采集一次
 node src/build.js        # 只重新渲染静态站
 node src/server.js       # 启动工作台

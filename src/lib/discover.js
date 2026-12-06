@@ -34,14 +34,14 @@ export function buildQuery(keyword, opts) {
   if (o.topic) parts.push('topic:' + o.topic);
   if (o.language) parts.push('language:' + o.language);
 
-  // 时间窗：默认最近 90 天，突出"新"
-  const days = Number(o.days || 90);
-  const d = new Date(Date.now() - days * 86400000);
-  const iso = d.toISOString().slice(0, 10);
-  parts.push('created:>=' + iso);
-
-  // 星数门槛
-  parts.push('stars:>=' + (o.minStars || 50));
+  // 时间窗与星数门槛：模型/用户可能已经在关键词里写了，重复限定会被 GitHub 判为无效查询
+  // （stars:>500 stars:>=50 这种重复限定会让搜索直接返回空）
+  if (!/\bcreated:/.test(kw)) {
+    const days = Number(o.days || 90);
+    const d = new Date(Date.now() - days * 86400000);
+    parts.push('created:>=' + d.toISOString().slice(0, 10));
+  }
+  if (!/\bstars:/.test(kw)) parts.push('stars:>=' + (o.minStars || 50));
 
   return parts.join(' ');
 }

@@ -848,6 +848,69 @@ mark.hl {
 /* 视图切换 */
 .view-switch { display: flex; gap: 6px; margin-bottom: 14px; }
 
+/* 采集中提示条 */
+.collecting-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(184,135,58,.24);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--amber-ink);
+}
+.cb-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  animation: cbPulse 1.2s ease-in-out infinite;
+}
+@keyframes cbPulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* 安装后指引 */
+.type-tag { font-weight: 550; }
+.type-tag.t-binary { color: var(--ok); background: var(--ok-soft); }
+.type-tag.t-cli { color: var(--accent-ink); background: var(--accent-soft); }
+.type-tag.t-mcp { color: #7c5a24; background: var(--amber-soft); }
+.type-tag.t-python { color: #1f6f8b; background: rgba(31,111,139,.08); }
+.type-tag.t-rust, .type-tag.t-go, .type-tag.t-java { color: var(--hot); background: var(--hot-soft); }
+.type-tag.t-node, .type-tag.t-node-dev, .type-tag.t-node-start, .type-tag.t-node-lib { color: #4a7c10; background: rgba(74,124,16,.08); }
+
+.guide {
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: var(--bg-sunk);
+  border-left: 3px solid var(--line-strong);
+  font-size: 12px;
+}
+.guide.g-binary { border-left-color: var(--ok); }
+.guide.g-cli { border-left-color: var(--accent); }
+.guide.g-mcp { border-left-color: var(--amber); background: var(--amber-soft); }
+.guide.g-rust, .guide.g-go, .guide.g-java { border-left-color: var(--hot); background: var(--hot-soft); }
+.guide.g-python { border-left-color: #1f6f8b; }
+.guide.g-node, .guide.g-node-dev, .guide.g-node-start, .guide.g-node-lib { border-left-color: #4a7c10; }
+.guide-line { color: var(--ink-2); font-weight: 500; }
+.guide-detail {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  margin-top: 4px;
+  word-break: break-all;
+}
+.guide-cmd { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+.guide-cmd code {
+  flex: 1;
+  background: var(--surface);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-2);
+  border: 1px solid var(--line-soft);
+}
+
 /* ===== AIHOT 时间线 ===== */
 .aihot-panel { padding: 16px 18px; }
 .ah-lead {

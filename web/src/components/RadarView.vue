@@ -24,6 +24,23 @@ const density = ref(localStorage.getItem('radar.density') || 'normal');
 
 const showExport = ref(false);
 const viewMode = ref('list');
+const collectingNow = ref(false);
+let collectTimer = null;
+
+async function checkCollecting() {
+  try {
+    const r = await api.collectStatus();
+    collectingNow.value = !!r.running;
+  } catch (e) { collectingNow.value = false; }
+}
+
+async function cancelCollect() {
+  try {
+    const r = await api.cancelCollect();
+    collectingNow.value = false;
+    toast(r.cancelled ? '采集已终止' : '没有正在运行的采集', r.cancelled ? 'ok' : 'info');
+  } catch (e) { toast(e.message, 'err'); }
+}
 const searchInput = ref(null);
 
 const detail = ref(null);
@@ -378,6 +395,8 @@ watch(function () { return props.refreshKey; }, function () { loadEditions(); lo
 
 onMounted(async function () {
   window.addEventListener('keydown', onKeydown);
+  await checkCollecting();
+  collectTimer = setInterval(checkCollecting, 5000);
   // 滚动哨兵：进入视口自动加载更多
   if ('IntersectionObserver' in window) {
     io = new IntersectionObserver(function (entries) {
@@ -390,6 +409,7 @@ onMounted(async function () {
 });
 onUnmounted(function () {
   window.removeEventListener('keydown', onKeydown);
+  if (collectTimer) clearInterval(collectTimer);
   if (io) { io.disconnect(); io = null; }
 });
 </script>
@@ -404,6 +424,12 @@ onUnmounted(function () {
     </div>
 
     <AiHotTimeline v-if="viewMode === 'aihot'" />
+
+    <div v-if="collectingNow" class="collecting-bar">
+      <span class="cb-dot"></span>
+      <span>正在采集…</span>
+      <button class="sm ghost" @click="cancelCollect">终止采集</button>
+    </div>
 
     <div class="toolbar" v-show="viewMode === 'list'">
       <select v-model="date" class="date-select">

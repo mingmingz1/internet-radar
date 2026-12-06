@@ -43,6 +43,11 @@ async function runTool(r) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+const typeLabel = {
+  binary: '可执行', cli: '命令行', node: 'Node', python: 'Python',
+  rust: 'Rust', go: 'Go', java: 'Java', mcp: 'MCP', docs: '文档', unknown: '未知'
+};
+
 async function openDir(dir) {
   try { await api.reveal(dir); toast('已在资源管理器中打开', 'ok'); }
   catch (e) { toast(e.message, 'err'); }
@@ -100,8 +105,17 @@ onMounted(load);
         <div class="inst-path" :title="r.dir">{{ r.dir }}</div>
         <div class="inst-meta">
           <span v-if="r.tag" class="tag">{{ r.tag }}</span>
-          <span v-if="r.entry" class="tag" style="font-family:ui-monospace">{{ r.entry }}</span>
+          <span v-if="r.project" class="tag type-tag" :class="'t-' + r.project.type">{{ r.project.label }}</span>
           <span>{{ ago(r.installedAt) }}</span>
+        </div>
+
+        <div v-if="r.project && r.project.hint" class="guide" :class="'g-' + r.project.type">
+          <div class="guide-line">{{ r.project.hint }}</div>
+          <div v-if="r.project.detail" class="guide-detail">{{ r.project.detail }}</div>
+          <div v-if="r.project.command" class="guide-cmd">
+            <code>{{ r.project.command }}</code>
+            <button class="sm ghost" @click="copy(r.project.command)">复制</button>
+          </div>
         </div>
         <div class="inst-actions">
           <button

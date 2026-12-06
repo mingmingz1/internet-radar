@@ -8,8 +8,8 @@ const CONFIG_FILE = path.join(CONFIG_DIR, 'ai.json');
 
 /** 各家的默认端点与模型；baseUrl 一律填到「不带 /chat/completions」这一层 */
 const PRESETS = {
-  deepseek: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', style: 'openai' },
-  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', style: 'openai' },
+  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', style: 'openai' },
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', style: 'openai' },  // OpenAI 需要 /v1
   moonshot: { baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', style: 'openai' },
   dashscope: { baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', style: 'openai' },
   zhipu: { baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash', style: 'openai' },

@@ -29,6 +29,8 @@ export const api = {
   jobs: function () { return req('/jobs'); },
   job: function (id) { return req('/jobs/' + encodeURIComponent(id)); },
   collect: function (queries) { return req('/collect', { method: 'POST', body: { queries: queries || [] } }); },
+  collectStatus: function () { return req('/collect/status'); },
+  cancelCollect: function () { return req('/collect/cancel', { method: 'POST', body: {} }); },
   getAi: function () { return req('/ai'); },
   saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
   testAi: function () { return req('/ai/test', { method: 'POST', body: {} }); },

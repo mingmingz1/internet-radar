@@ -1,11 +1,11 @@
 {
   "date": "2026-12-06",
-  "generatedAt": "2026-12-06T11:10:57.395Z",
+  "generatedAt": "2026-12-06T13:35:44.329Z",
   "stats": {
     "total": 109,
     "repos": 54,
     "articles": 55,
-    "newToday": 81,
+    "newToday": 82,
     "byModule": {
       "hot": 16,
       "ai": 18,
@@ -18,8 +18,8 @@
     },
     "sources": [
       "Hacker News",
-      "少数派",
       "IT之家",
+      "少数派",
       "量子位",
       "TechCrunch",
       "InfoQ 中文",
@@ -28,7 +28,8 @@
       "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)",
       "OSCHINA",
       "Product Hunt"
-    ]
+    ],
+    "aiSummarized": 0
   },
   "errors": []
 }

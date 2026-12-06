@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // Radar MCP：把「互联网雷达」暴露给 Harness / Agent / 任意 MCP 客户端
 // 本服务只做检索与安装，不做 AI 推理——推理交给客户端自己的模型。
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import {
   listEditions, listModules, searchItems, searchAll,
   getItem, installTool, planTool, installedTools, editionStatus
 } from './lib/hub.js';
-import { discoverByKeywords, keywordContext } from './lib/discover.js';
+import { buildQuery, discoverByKeywords, keywordContext } from './lib/discover.js';
 import { ROOT } from './lib/util.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import { loadAiConfig, publicAiConfig, isAiReady } from './lib/ai.js';
@@ -57,13 +56,21 @@ async function startCollect(args) {
       windowsHide: true,
       env: Object.assign({}, process.env, {
         FORCE_COLOR: '0',
-        RADAR_EXTRA_QUERIES: keywords.length ? JSON.stringify(keywords.map(function (q) { return { q: q, module: 'tech', perPage: 20, fromAI: true }; })) : ''
+        // 用和 radar_discover 同一套拼法：多词加引号 + 时间窗 + 星数门槛，
+        // 否则「pdf converter」会被 GitHub 当成 pdf AND converter，命中一堆无关仓库
+        RADAR_EXTRA_QUERIES: keywords.length
+          ? JSON.stringify(keywords.map(function (q) {
+              return { q: buildQuery(q, { days: 90, minStars: 50 }), module: 'tech', perPage: 20, fromAI: true };
+            }))
+          : ''
       })
     });
   } catch (e) {
     finishPending(null);
     return { started: false, error: '启动采集失败：' + e.message };
   }
+  // 启动失败要撤掉占位，否则会一直显示「采集中」
+  child.on('error', function () { finishPending(null); });
   child.unref();
   finishPending(child.pid);
 
@@ -202,6 +209,13 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} }
   },
   {
+    name: 'radar_collect_cancel',
+    description:
+      '**终止正在运行的采集任务**。当用户说"停一下 / 别采了 / 取消"时调用。' +
+      '会杀掉采集子进程并释放锁，之后可以重新 radar_collect。没有正在跑的任务时返回 cancelled=false。',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
     name: 'radar_freshness',
     description:
       '查看本地收录库的新鲜度：最新一期是哪天、是否就是今天、落后了几天、总共几期。' +
@@ -332,6 +346,22 @@ async function handle(msg) {
         return text(id, '安装完成：' + rec.dir + '（方式：' + rec.strategy + '）');
       }
       if (name === 'radar_installed') return text(id, installedTools());
+      if (name === 'radar_collect_cancel') {
+        const running = collectingNow();
+        if (!running) return text(id, { cancelled: false, reason: '当前没有正在运行的采集任务' });
+        try {
+          if (process.platform === 'win32') {
+            const { spawnSync } = await import('node:child_process');
+            spawnSync('taskkill', ['/F', '/T', '/PID', String(running.pid)], { windowsHide: true });
+          } else {
+            try { process.kill(running.pid, 'SIGTERM'); } catch (e) {}
+          }
+          try { fs.unlinkSync(LOCK_FILE); } catch (e) {}
+          return text(id, { cancelled: true, pid: running.pid, ranSeconds: running.runningSeconds });
+        } catch (e) {
+          return err(id, -32000, '取消失败：' + e.message);
+        }
+      }
       if (name === 'radar_freshness') {
         return text(id, Object.assign({}, editionStatus(), { collecting: collectingNow() }));
       }

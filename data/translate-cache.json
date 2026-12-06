@@ -396,5 +396,8 @@
   "Minisign 2 Is Here": "Minisign 2 现已推出",
   "I gave Claude a $100 drone and some instructions": "我给了Claude一台价值100美元的无人机和一些说明",
   "Gaia unveils two-billion-star map of our galaxy and beyond": "盖亚卫星揭示了银河系及更遥远星系中20亿颗恒星的星图",
-  "Agent skill to build games, interactive scenes, web pages and animations in a handcrafted pop-up papercraft style": "以手工制作的立体纸艺风格打造游戏、互动场景、网页和动画的Agent技能"
+  "Agent skill to build games, interactive scenes, web pages and animations in a handcrafted pop-up papercraft style": "以手工制作的立体纸艺风格打造游戏、互动场景、网页和动画的Agent技能",
+  "Open Music Theory": "乐理",
+  "Fast terminal apps in TypeScript, compiled to native": "TypeScript 编写的快速终端应用程序，编译为原生代码",
+  "Point Claude at any game. Skills, tools and the fal MCP that let Claude Code mod almost any PC game you own: recon, reverse engineering, fal-generated art/3D/audio, in-game testing, showcase videos.": "将 Claude 指向任何游戏。技能、工具和fal MCP让Claude Code能够对您拥有的几乎所有PC游戏进行mod：侦察、逆向工程、fal生成的艺术/3D/音频、游戏内测试、展示视频。"
 }

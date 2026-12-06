@@ -467,6 +467,102 @@ export function findExecutable(dir, appName) {
   return null;
 }
 
+/** 判断装下来的项目属于哪一类，并给出下一步指引 */
+export function analyzeProject(dir) {
+  if (!fs.existsSync(dir)) return { type: 'missing', label: '目录不存在', hint: '' };
+
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return { type: 'unknown', label: '无法读取', hint: '' }; }
+  const files = entries.filter(function (e) { return e.isFile(); }).map(function (e) { return e.name; });
+  const has = function (n) { return files.indexOf(n) !== -1; };
+  const lower = files.map(function (f) { return f.toLowerCase(); });
+  const hasExt = function (ext) { return lower.some(function (f) { return f.endsWith(ext); }); };
+
+  // 1) 直接可运行的二进制
+  const exe = findExecutable(dir, path.basename(dir));
+  if (exe) {
+    if (exe.kind === 'exe') {
+      return { type: 'binary', label: '可执行程序', hint: '点击「运行」直接启动', entry: path.basename(exe.file) };
+    }
+    if (exe.kind === 'cli') {
+      return { type: 'cli', label: '命令行工具', hint: '点击「运行」会打开终端；也可在命令行里直接调用', entry: path.basename(exe.file) };
+    }
+  }
+
+  // 2) MCP / Agent 插件类（优先于普通 Node 项目判断）
+  const pkgPath = path.join(dir, 'package.json');
+  let pkg = null;
+  if (fs.existsSync(pkgPath)) {
+    try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (e) { pkg = null; }
+  }
+  const pkgText = pkg ? JSON.stringify(pkg).toLowerCase() : '';
+  const looksMcp = pkgText.indexOf('mcp') !== -1 || pkgText.indexOf('model-context-protocol') !== -1 ||
+    hasExt('.mcp.json') || lower.indexOf('mcp.json') !== -1;
+  const looksPlugin = pkgText.indexOf('"dsh"') !== -1 || pkgText.indexOf('dsh-plugin') !== -1;
+
+  if (looksMcp || looksPlugin) {
+    const mainFile = (pkg && (pkg.main || (pkg.bin && (typeof pkg.bin === 'string' ? pkg.bin : Object.values(pkg.bin)[0])))) || 'src/index.js';
+    return {
+      type: 'mcp',
+      label: 'MCP / 插件',
+      hint: '这不是独立程序，需要配置到 AI 客户端里使用',
+      detail: '在客户端的 MCP 设置里指向：' + path.join(dir, mainFile),
+      entry: mainFile
+    };
+  }
+
+  // 3) Node 项目
+  if (pkg) {
+    const scripts = pkg.scripts || {};
+    if (scripts.dev) {
+      return { type: 'node-dev', label: 'Node 项目', hint: '启动开发服务器', command: 'npm run dev', dir: dir, deps: !!has('node_modules') };
+    }
+    if (scripts.start) {
+      return { type: 'node-start', label: 'Node 项目', hint: '启动程序', command: 'npm start', dir: dir, deps: !!has('node_modules') };
+    }
+    if (scripts.build) {
+      return { type: 'node-lib', label: 'Node 库/工具', hint: '需要先构建，或作为依赖引用', command: 'npm run build', dir: dir };
+    }
+    return { type: 'node-lib', label: 'Node 库', hint: '这是库，不是独立程序；需在你的项目里 import 使用', dir: dir };
+  }
+
+  // 4) Python
+  if (has('requirements.txt') || has('pyproject.toml') || has('setup.py')) {
+    const mainPy = lower.indexOf('main.py') !== -1 ? 'main.py'
+      : (lower.indexOf('app.py') !== -1 ? 'app.py'
+      : (lower.indexOf('__main__.py') !== -1 ? '__main__.py' : ''));
+    return {
+      type: 'python',
+      label: 'Python 项目',
+      hint: mainPy ? ('python ' + mainPy) : '需要找入口脚本（查看 README）',
+      command: mainPy ? ('python ' + mainPy) : '',
+      dir: dir
+    };
+  }
+
+  // 5) Rust
+  if (has('Cargo.toml')) {
+    return { type: 'rust', label: 'Rust 源码', hint: '需要 Rust 工具链编译后才能运行', command: 'cargo build --release', dir: dir };
+  }
+
+  // 6) Go
+  if (has('go.mod')) {
+    return { type: 'go', label: 'Go 源码', hint: '需要 Go 工具链编译', command: 'go build', dir: dir };
+  }
+
+  // 7) Java
+  if (has('pom.xml') || has('build.gradle') || has('build.gradle.kts')) {
+    return { type: 'java', label: 'Java 项目', hint: '需要 Maven/Gradle 构建', command: has('pom.xml') ? 'mvn package' : 'gradle build', dir: dir };
+  }
+
+  // 8) 纯文档/脚本仓库
+  if (hasExt('.md') && files.length <= 8) {
+    return { type: 'docs', label: '文档/配置仓库', hint: '这是资料仓库，没有可执行程序', dir: dir };
+  }
+
+  return { type: 'unknown', label: '未识别类型', hint: '请查看目录里的 README 了解用法', dir: dir };
+}
+
 /** 启动已安装的工具 */
 export async function runInstalled(fullName) {
   const cfg = loadConfig();
