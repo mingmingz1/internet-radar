@@ -11,6 +11,11 @@ import {
 } from './lib/installer.js';
 import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, cancel, setAbort, isRunning } from './lib/jobs.js';
 import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
+import {
+  listFavorites, addFavorite, removeFavorite,
+  listSearches, recordSearch, clearSearches, topSearches,
+  listWatches, addWatch, removeWatch, matchWatches
+} from './lib/user.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
@@ -587,6 +592,68 @@ const server = http.createServer(async function (req, res) {
         } catch (e) {
           return sendErr(res, 502, 'AI 调用失败：' + e.message, 'AI_UPSTREAM');
         }
+      }
+      if (p === '/api/favorites') {
+        if (method === 'GET') return sendJSON(res, 200, { favorites: listFavorites() });
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          try { return sendJSON(res, 200, addFavorite(body)); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_ARGUMENT'); }
+        }
+        if (method === 'DELETE') {
+          const key = url.searchParams.get('key') || '';
+          try { return sendJSON(res, 200, removeFavorite(key)); }
+          catch (e) { return sendErr(res, 500, e.message, 'REMOVE_FAILED'); }
+        }
+      }
+      if (p === '/api/searches') {
+        if (method === 'GET') {
+          return sendJSON(res, 200, { searches: listSearches(), top: topSearches(10) });
+        }
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          return sendJSON(res, 200, recordSearch(body.q));
+        }
+        if (method === 'DELETE') {
+          return sendJSON(res, 200, clearSearches());
+        }
+      }
+      if (p === '/api/watches') {
+        if (method === 'GET') {
+          return sendJSON(res, 200, { watches: listWatches() });
+        }
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          try { return sendJSON(res, 200, addWatch(body.word)); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_ARGUMENT'); }
+        }
+        if (method === 'DELETE') {
+          const word = url.searchParams.get('word') || '';
+          return sendJSON(res, 200, removeWatch(word));
+        }
+      }
+      if (method === 'GET' && p === '/api/watches/hits') {
+        const date = url.searchParams.get('date') || '';
+        let ed;
+        if (date) {
+          ed = readJSON(path.join(DATA_DIR, 'history', date + '.json'), null);
+        } else {
+          // listEditions() 已按日期倒序，[0] 就是最新一期
+          const eds = listEditions();
+          const latest = eds.length ? eds[0] : null;
+          ed = latest ? readJSON(path.join(DATA_DIR, 'history', latest.date + '.json'), null) : null;
+        }
+        if (!ed) return sendJSON(res, 200, { hits: [], date: date || null });
+        const hits = matchWatches(ed.items || []).map(function (h) {
+          return {
+            word: h.word,
+            title: h.item.titleZh || h.item.title,
+            url: h.item.url,
+            module: h.item.module,
+            kind: h.item.kind
+          };
+        });
+        return sendJSON(res, 200, { date: ed.date, hits: hits.slice(0, 50), total: hits.length });
       }
       if (method === 'GET' && p === '/api/stats') {
         const eds = listEditions();

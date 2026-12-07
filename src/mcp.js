@@ -11,6 +11,11 @@ import { buildQuery, discoverByKeywords, keywordContext } from './lib/discover.j
 import { ROOT } from './lib/util.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import { loadAiConfig, publicAiConfig, isAiReady } from './lib/ai.js';
+import {
+  listFavorites, addFavorite, removeFavorite,
+  listSearches, clearSearches, topSearches,
+  listWatches, addWatch, removeWatch, matchWatches
+} from './lib/user.js';
 
 const VERSION = '2.2.0';
 
@@ -266,6 +271,51 @@ const TOOLS = [
       '返回 hasKey/ready。**如果返回 ready=false，说明雷达只能靠规则跑，此时你应该自己承担「想关键词」的职责**——' +
       '直接用 radar_discover 传你自己设计的英文关键词即可，效果一样好。',
     inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'radar_favorites',
+    description:
+      '**管理用户的收藏夹**。用户说"收藏这个"、"加到收藏"、"我收藏了什么"、"取消收藏"时用。' +
+      '收藏存在本地 data/user.json，纯本地不上传。' +
+      'action=list 列出；action=add 添加（需要 fullName 或 url 或 title）；action=remove 按 key 删除。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'remove'], description: '操作类型，默认 list' },
+        key: { type: 'string', description: 'remove 时的标识（通常是 fullName）' },
+        title: { type: 'string', description: 'add 时必填，条目标题' },
+        url: { type: 'string', description: 'add 时的链接' },
+        fullName: { type: 'string', description: 'add 时的 owner/repo，有它最好' },
+        module: { type: 'string', description: 'add 时所属模块' },
+        kind: { type: 'string', description: 'add 时类型：repo 或 article' },
+        note: { type: 'string', description: 'add 时可选的备注' }
+      }
+    }
+  },
+  {
+    name: 'radar_watches',
+    description:
+      '**管理关注词**。用户说"帮我盯着 xx"、"有 xx 的新东西提醒我"、"取消关注 xx"时用。' +
+      '关注词会在雷达招里匹配，命中就提示。action=list / add / remove；add 需要 word。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'add', 'remove', 'hits'], description: 'hits 会返回当前一期命中关注词的条目' },
+        word: { type: 'string', description: 'add / remove 时的词' }
+      }
+    }
+  },
+  {
+    name: 'radar_searches',
+    description:
+      '**用户的搜索历史**。用户问"我之前搜过什么"、或你想了解他的关注点时用。' +
+      'action=list 返回最近搜索和热门词；action=clear 清空。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'clear'], description: '默认 list' }
+      }
+    }
   }
 ];
 
@@ -384,6 +434,48 @@ async function handle(msg) {
       }
       if (name === 'radar_freshness') {
         return text(id, Object.assign({}, editionStatus(), { collecting: collectingNow() }));
+      }
+      if (name === 'radar_favorites') {
+        const act = (args && args.action) || 'list';
+        if (act === 'add') {
+          const r = addFavorite({
+            key: args.fullName || args.url || args.title,
+            title: args.title, url: args.url, fullName: args.fullName,
+            module: args.module, kind: args.kind, note: args.note
+          });
+          return text(id, { ok: true, added: r.added, total: r.favorites.length, favorites: r.favorites });
+        }
+        if (act === 'remove') {
+          const r = removeFavorite(args.key || '');
+          return text(id, { ok: true, removed: r.removed, total: r.favorites.length, favorites: r.favorites });
+        }
+        return text(id, { favorites: listFavorites() });
+      }
+      if (name === 'radar_watches') {
+        const act = (args && args.action) || 'list';
+        if (act === 'add') {
+          const r = addWatch(args.word || '');
+          return text(id, { ok: true, added: r.added, watches: r.watches });
+        }
+        if (act === 'remove') {
+          const r = removeWatch(args.word || '');
+          return text(id, { ok: true, watches: r.watches });
+        }
+        if (act === 'hits') {
+          const st2 = editionStatus();
+          const d = st2.latestDate ? readJSON(path.join(DATA_DIR, 'history', st2.latestDate + '.json'), null) : null;
+          if (!d) return text(id, { hits: [], total: 0 });
+          const hits = matchWatches(d.items || []).map(function (h) {
+            return { word: h.word, title: h.item.titleZh || h.item.title, url: h.item.url, module: h.item.module };
+          });
+          return text(id, { date: d.date, total: hits.length, hits: hits.slice(0, 50) });
+        }
+        return text(id, { watches: listWatches() });
+      }
+      if (name === 'radar_searches') {
+        const act = (args && args.action) || 'list';
+        if (act === 'clear') return text(id, clearSearches());
+        return text(id, { searches: listSearches(), top: topSearches(10) });
       }
       if (name === 'radar_ai_status') {
         // MCP 进程本身不在采集子进程里，必须显式告诉它这是 mcp 渠道，

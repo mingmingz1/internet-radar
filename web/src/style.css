@@ -848,6 +848,58 @@ mark.hl {
 /* 视图切换 */
 .view-switch { display: flex; gap: 6px; margin-bottom: 14px; }
 
+/* 关注词命中条 */
+.watch-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(23,107,117,.2);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--accent-ink);
+  flex-wrap: wrap;
+}
+.wb-icon { font-size: 13px; }
+.wb-text { font-weight: 550; white-space: nowrap; }
+.wb-list { display: flex; gap: 10px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.wb-item {
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 12px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-item:hover { color: var(--accent); text-decoration: underline; }
+
+.watch-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.watch-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px 4px 11px;
+  background: var(--bg-sunk);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.wt-del {
+  background: transparent;
+  border: none;
+  color: var(--ink-4);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.wt-del:hover { color: var(--hot); background: transparent; }
+
 /* 采集中提示条 */
 .collecting-bar {
   display: flex;
@@ -868,6 +920,55 @@ mark.hl {
   animation: cbPulse 1.2s ease-in-out infinite;
 }
 @keyframes cbPulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* 搜索历史下拉 */
+.search-wrap { position: relative; }
+.search-history {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(32,42,48,.1);
+  z-index: 70;
+  padding: 7px 0;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.sh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 12px 6px;
+  font-size: 11px;
+  color: var(--ink-4);
+  letter-spacing: .04em;
+}
+.sh-clear {
+  background: transparent;
+  border: none;
+  color: var(--ink-4);
+  font-size: 11px;
+  padding: 0;
+  cursor: pointer;
+}
+.sh-clear:hover { color: var(--hot); background: transparent; }
+.sh-list { display: flex; flex-direction: column; }
+.sh-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: var(--ink-2);
+  border-radius: 0;
+  cursor: pointer;
+}
+.sh-item:hover { background: var(--panel-2); color: var(--ink); }
 
 /* AI 模式选择 */
 .channel-note {

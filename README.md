@@ -127,7 +127,23 @@ radar_installed
 
 ---
 
-## MCP 提供的 14 个工具
+## 本地用户数据（收藏 / 关注 / 搜索历史）
+
+三样东西都存在 `data/user.json`，**纯本地、不上传**，MCP 也能读写。
+
+| 功能 | 界面 | MCP 工具 | 接口 |
+| --- | --- | --- | --- |
+| **收藏夹** | 卡片右上角 ★；筛选栏「★ 收藏 N」 | `radar_favorites` | `/api/favorites` |
+| **关注词** | 筛选栏「🔔 关注 N」；命中时顶部提示条 | `radar_watches` | `/api/watches` |
+| **搜索历史** | 搜索框聚焦时下拉 | `radar_searches` | `/api/searches` |
+
+**关注词怎么用**：设几个词（如 mpv、Rust、MCP），采集后自动匹配标题、摘要、标签、仓库名，命中就在页面顶部显示「关注命中 N 条」。
+
+**收藏为什么存后端**：以前只存浏览器 localStorage，换设备就没了。现在存 `data/user.json`，AI 也能通过 MCP 读到。
+
+---
+
+## MCP 提供的 17 个工具
 
 | 工具 | 用途 |
 | --- | --- |
@@ -145,6 +161,9 @@ radar_installed
 | \`radar_install_plan\` | 预览安装方式（不实际安装） |
 | \`radar_install\` | 一键安装 |
 | \`radar_installed\` | 列出已装工具 |
+| \`radar_favorites\` | 管理收藏夹（list / add / remove） |
+| \`radar_watches\` | 管理关注词（list / add / remove / hits） |
+| \`radar_searches\` | 查看或清空搜索历史 |
 
 ### 搜索到底有多聪明
 

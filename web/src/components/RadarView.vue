@@ -16,6 +16,68 @@ const date = ref('');
 const data = ref(null);
 const loading = ref(false);
 const keyword = ref('');
+const searchHistory = ref([]);
+const showHistory = ref(false);
+
+// 关注词
+const watches = ref([]);
+const watchHits = ref([]);
+const showWatchDialog = ref(false);
+const newWatch = ref('');
+
+async function loadWatches() {
+  try {
+    const r = await api.getWatches();
+    watches.value = r.watches || [];
+    const h = await api.getWatchHits();
+    watchHits.value = h.hits || [];
+  } catch (e) { /* 忽略 */ }
+}
+
+function openWatches() {
+  showWatchDialog.value = true;
+}
+
+async function addWatchWord() {
+  const w = newWatch.value.trim();
+  if (!w) return;
+  try {
+    const r = await api.addWatch(w);
+    watches.value = r.watches || [];
+    newWatch.value = '';
+    await loadWatches();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function removeWatchWord(w) {
+  try {
+    const r = await api.removeWatch(w);
+    watches.value = r.watches || [];
+    await loadWatches();
+  } catch (e) { /* 忽略 */ }
+}
+
+async function loadHistory() {
+  try {
+    const r = await api.getSearches();
+    searchHistory.value = r.searches || [];
+  } catch (e) { searchHistory.value = []; }
+}
+
+function pickHistory(q) {
+  keyword.value = q;
+  showHistory.value = false;
+}
+
+function onSearchBlur() {
+  // 延迟关闭，等 click 先触发
+  setTimeout(function () { showHistory.value = false; }, 150);
+}
+
+async function clearHistory() {
+  try { await api.clearSearches(); } catch (e) { /* 忽略 */ }
+  searchHistory.value = [];
+}
 const kindFilter = ref('all');
 const activeModules = ref([]);
 const sortMode = ref('smart');
@@ -257,7 +319,13 @@ function openLink(url) {
 }
 
 function toggleFav(it) {
-  const on = fav.toggle(itemKey(it));
+  const on = fav.toggle(itemKey(it), {
+    fullName: it.fullName || '',
+    title: it.titleZh || it.title || '',
+    url: it.url || '',
+    module: it.module || '',
+    kind: it.kind || 'repo'
+  });
   toast(on ? '已加入收藏' : '已取消收藏', on ? 'ok' : 'info');
 }
 
@@ -384,6 +452,17 @@ function onKeydown(e) {
 }
 
 // 筛选条件变化时重置分页
+// 搜索历史：只在停止输入 1.2 秒后记录一次，避免每敲一个字就写盘
+let searchTimer = null;
+watch(keyword, function (v) {
+  const kw = String(v || '').trim();
+  if (searchTimer) clearTimeout(searchTimer);
+  if (kw.length < 2) return;
+  searchTimer = setTimeout(function () {
+    try { api.addSearch(kw); } catch (e) { /* 忽略 */ }
+  }, 1200);
+});
+
 watch([keyword, kindFilter, activeModules, sortMode, onlyFav, date], function () {
   renderLimit.value = PAGE_SIZE;
 });
@@ -396,6 +475,8 @@ watch(function () { return props.refreshKey; }, function () { loadEditions(); lo
 onMounted(async function () {
   window.addEventListener('keydown', onKeydown);
   await checkCollecting();
+  loadHistory();
+  loadWatches();
   collectTimer = setInterval(checkCollecting, 5000);
   // 滚动哨兵：进入视口自动加载更多
   if ('IntersectionObserver' in window) {
@@ -408,6 +489,7 @@ onMounted(async function () {
   await loadEdition();
 });
 onUnmounted(function () {
+  if (searchTimer) clearTimeout(searchTimer);
   window.removeEventListener('keydown', onKeydown);
   if (collectTimer) clearInterval(collectTimer);
   if (io) { io.disconnect(); io = null; }
@@ -424,6 +506,23 @@ onUnmounted(function () {
     </div>
 
     <AiHotTimeline v-if="viewMode === 'aihot'" />
+
+    <div v-if="watchHits.length" class="watch-bar">
+      <span class="wb-icon">🔔</span>
+      <span class="wb-text">关注命中 {{ watchHits.length }} 条</span>
+      <div class="wb-list">
+        <a
+          v-for="(h, i) in watchHits.slice(0, 3)"
+          :key="i"
+          :href="h.url"
+          target="_blank"
+          rel="noopener"
+          class="wb-item"
+          :title="h.title"
+        >{{ h.title }}</a>
+      </div>
+      <button class="sm ghost" @click="openWatches">管理关注</button>
+    </div>
 
     <div v-if="collectingNow" class="collecting-bar">
       <span class="cb-dot"></span>
@@ -449,7 +548,23 @@ onUnmounted(function () {
           ref="searchInput"
           v-model="keyword"
           placeholder="搜索标题、摘要、标签、仓库名…   按 / 聚焦"
+          @focus="showHistory = true"
+          @blur="onSearchBlur"
         />
+        <div v-if="showHistory && !keyword && searchHistory.length" class="search-history">
+          <div class="sh-head">
+            <span>最近搜索</span>
+            <button class="sh-clear" @mousedown.prevent="clearHistory">清空</button>
+          </div>
+          <div class="sh-list">
+            <button
+              v-for="s in searchHistory.slice(0, 8)"
+              :key="s.q"
+              class="sh-item"
+              @mousedown.prevent="pickHistory(s.q)"
+            >{{ s.q }}</button>
+          </div>
+        </div>
       </div>
 
       <select v-model="sortMode" class="sort-select">
@@ -461,6 +576,10 @@ onUnmounted(function () {
 
       <button class="chip" :class="{ on: onlyFav }" @click="onlyFav = !onlyFav">
         ★ 收藏 {{ fav.count() }}
+      </button>
+
+      <button class="chip" :class="{ on: watches.length }" @click="openWatches" :title="watches.length ? '关注词：' + watches.join('、') : '设置关注词'">
+        🔔 关注 {{ watches.length || '' }}
       </button>
 
       <button class="chip icon-btn" :title="density === 'dense' ? '切换宽松视图' : '切换紧凑视图'" @click="density = density === 'dense' ? 'normal' : 'dense'">
@@ -582,6 +701,27 @@ onUnmounted(function () {
     <div v-else-if="allItems.length > PAGE_SIZE" class="list-end">— 已经到底了 —</div>
 
     <!-- 详情抽屉 -->
+    <div v-if="showWatchDialog" class="modal-mask" @click.self="showWatchDialog = false">
+      <div class="modal" style="max-width:480px">
+        <h3>关注词</h3>
+        <p class="hint" style="margin:0 0 14px">雷达每天采集时，命中这些词的条目会在顶部提示。</p>
+        <div class="row" style="gap:8px;margin-bottom:14px">
+          <input v-model="newWatch" placeholder="例如 mpv、Rust、MCP" @keydown.enter="addWatchWord" />
+          <button class="primary" @click="addWatchWord">添加</button>
+        </div>
+        <div v-if="watches.length" class="watch-list">
+          <span v-for="w in watches" :key="w" class="watch-tag">
+            {{ w }}
+            <button class="wt-del" @click="removeWatchWord(w)">×</button>
+          </span>
+        </div>
+        <div v-else class="hint">还没有关注词</div>
+        <div class="actions">
+          <button @click="showWatchDialog = false">关闭</button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="detail" class="drawer-mask" @click.self="detail = null">
       <aside class="drawer">
         <header class="drawer-head">

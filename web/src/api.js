@@ -33,6 +33,18 @@ export const api = {
     return req('/collect', { method: 'POST', body: { mode: o.mode || 'local', prompt: o.prompt || '', queries: o.queries || [] } });
   },
   collectStatus: function () { return req('/collect/status'); },
+
+  // 本地用户数据（收藏 / 搜索历史 / 关注词）
+  getFavorites: function () { return req('/favorites'); },
+  addFavorite: function (item) { return req('/favorites', { method: 'POST', body: item }); },
+  removeFavorite: function (key) { return req('/favorites?key=' + encodeURIComponent(key), { method: 'DELETE' }); },
+  getSearches: function () { return req('/searches'); },
+  addSearch: function (q) { return req('/searches', { method: 'POST', body: { q: q } }); },
+  clearSearches: function () { return req('/searches', { method: 'DELETE' }); },
+  getWatches: function () { return req('/watches'); },
+  addWatch: function (word) { return req('/watches', { method: 'POST', body: { word: word } }); },
+  removeWatch: function (word) { return req('/watches?word=' + encodeURIComponent(word), { method: 'DELETE' }); },
+  getWatchHits: function (date) { return req('/watches/hits' + (date ? '?date=' + date : '')); },
   cancelCollect: function () { return req('/collect/cancel', { method: 'POST', body: {} }); },
   getAi: function () { return req('/ai'); },
   saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
