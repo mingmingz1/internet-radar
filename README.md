@@ -211,6 +211,49 @@ MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进
 
 ---
 
+## AI 使用模式（谁付 token）
+
+三种模式，**检索能力完全一样**，区别只在「谁出关键词、谁花钱」：
+
+| 模式 | 本机调 AI？ | 谁出关键词 | 花费 |
+| --- | --- | --- | --- |
+| `agent` | ❌ 完全不调 | AI 助手（调用方） | **0，不碰你的 Key** |
+| `local` | ✅ 自动策划 + 写摘要 | 本机模型 | 你的 API Key |
+| `auto` | 有 Key 就用 | 视配置 | 视配置 |
+
+在「设置 → AI 使用模式」里点选，或调接口：
+
+```bash
+POST /api/ai/mode   {"mode": "agent"}
+```
+
+**MCP 模式下推荐 agent 模式**（或调用时传 `noAi: true`）：token 全走当前会话，不给用户多一份账单。
+
+```json
+// radar_ai_status 会告诉你现在是哪种
+{"mode": "agent", "responsibility": "agent：本机不调用 AI，关键词与摘要由你（调用方）负责"}
+```
+
+命令行强制跳过：
+
+```bash
+RADAR_NO_AI=1 node src/run.js       # 本次临时跳过
+RADAR_AI_MODE=agent node src/run.js # 用 agent 模式跑
+```
+
+---
+
+## 摘要保护
+
+重新采集时，**已有的 AI 中文摘要不会被覆盖**。
+
+原因：`noAi` 采集只有机翻，如果直接覆盖会把之前 AI 写好的速览冲掉。
+实现：`buildEdition` 建立 `summaryQuality === 'ai'` 的历史索引（按 url + 标题），命中就复用旧摘要。
+
+实测：连续跑两次 `RADAR_NO_AI=1 node src/run.js`，AI 摘要数量保持 97+，没有被机翻替换。
+
+---
+
 ## 接入 AI（可选，但推荐）
 
 配好之后有三个增强：采集时自动策划关键词、AI 重写中文速览、`radar_ai_status` 返回 ready=true。

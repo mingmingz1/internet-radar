@@ -32,6 +32,7 @@ export const api = {
   collectStatus: function () { return req('/collect/status'); },
   cancelCollect: function () { return req('/collect/cancel', { method: 'POST', body: {} }); },
   getAi: function () { return req('/ai'); },
+  setAiMode: function (mode) { return req('/ai/mode', { method: 'POST', body: { mode: mode } }); },
   saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
   testAi: function () { return req('/ai/test', { method: 'POST', body: {} }); },
   suggestKeywords: function () { return req('/ai/keywords', { method: 'POST', body: {} }); },

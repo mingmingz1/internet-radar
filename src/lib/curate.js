@@ -338,6 +338,9 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
   const now = new Date().toISOString();
   const seenUrls = new Set();
   const knownFirstSeen = new Map();
+  // 历史中文摘要索引：url/标题 → 已有的高质量摘要。
+  // 作用：重新采集（尤其 noAi 模式）时不要用机翻覆盖掉之前 AI 写好的速览。
+  const knownSummary = new Map();
 
   // 历史索引：首次出现日期 → 用于「NEW」标记与「最近出现」衰减
   if (existingHistory) {
@@ -347,6 +350,18 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
         if (!knownFirstSeen.has(key)) knownFirstSeen.set(key, date);
         const tkey = `t:${titleKey(it.title)}`;
         if (!knownFirstSeen.has(tkey)) knownFirstSeen.set(tkey, date);
+
+        // 只记住「AI 写的」摘要，机翻的不算（否则会把机翻当成好结果固化下来）
+        if (it.summaryQuality === 'ai' && it.summaryZh) {
+          const rec = {
+            summaryZh: it.summaryZh,
+            titleZh: it.titleZh || '',
+            summaryQuality: 'ai',
+            summaryFrom: date
+          };
+          if (key && !knownSummary.has(key)) knownSummary.set(key, rec);
+          if (tkey && !knownSummary.has(tkey)) knownSummary.set(tkey, rec);
+        }
       }
     }
   }
@@ -433,6 +448,16 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       item.repoAge = Math.round(repoAgeDays(item));
     }
     item.tags = deriveTags(item);
+
+    // 复用历史里已有的 AI 摘要，避免重复采集时被机翻覆盖（省钱也保质量）
+    const reused = knownSummary.get(url) || knownSummary.get(`t:${titleKey(raw.title)}`);
+    if (reused && (!item.summaryZh || item.summaryQuality !== 'ai')) {
+      item.summaryZh = reused.summaryZh;
+      item.summaryQuality = 'ai';
+      item.summaryFrom = reused.summaryFrom;
+      if (!item.titleZh && reused.titleZh) item.titleZh = reused.titleZh;
+    }
+
     candidates.push(item);
   }
 

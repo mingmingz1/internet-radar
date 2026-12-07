@@ -19,6 +19,11 @@ const PRESETS = {
 
 export const DEFAULT_AI = {
   enabled: false,
+  // 搜索模式，决定「谁的 token 出力」：
+  //   local = 用本机配置的 API Key（网页点采集、命令行跑默认）
+  //   agent = 完全跳过本机 AI，关键词和摘要交给调用方 Agent（MCP 模式推荐）
+  //   auto  = 本地有 Key 就用，没有就安静跳过（默认，最省心）
+  mode: 'auto',
   provider: 'deepseek',
   apiKey: '',
   baseUrl: '',
@@ -33,6 +38,26 @@ export const DEFAULT_AI = {
   // 一次采集最多追加多少条 AI 关键词查询（GitHub 搜索有限流，别贪多）
   maxKeywordQueries: 6
 };
+
+/** 解析实际生效的模式：环境变量 > 配置文件 > 默认 auto */
+export function resolveAiMode(cfg) {
+  const envMode = process.env.RADAR_AI_MODE;
+  if (envMode === 'local' || envMode === 'agent' || envMode === 'auto') return envMode;
+  const m = cfg && cfg.mode;
+  if (m === 'local' || m === 'agent' || m === 'auto') return m;
+  return 'auto';
+}
+
+/**
+ * 本机是否应该真的调用 AI。
+ * agent 模式下一律 false —— 不读 Key、不发请求、不花钱。
+ */
+export function shouldUseLocalAi(cfg) {
+  const c = cfg || loadAiConfig();
+  if (resolveAiMode(c) === 'agent') return false;
+  if (!c.enabled) return false;
+  return isAiReady(c);
+}
 
 export function loadAiConfig() {
   const saved = readJSON(CONFIG_FILE, null) || {};
@@ -55,6 +80,7 @@ export function loadAiConfig() {
 
 export function saveAiConfig(patch) {
   const next = Object.assign({}, loadAiConfig(), patch || {});
+  if (patch && patch.mode && ['local','agent','auto'].indexOf(patch.mode) === -1) delete patch.mode;
   next.features = Object.assign({}, DEFAULT_AI.features, next.features || {});
   // 从环境变量来的 Key 不回写磁盘，保持配置文件干净
   if (process.env.RADAR_AI_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY) {
@@ -67,8 +93,17 @@ export function saveAiConfig(patch) {
 /** 给界面/MCP 用的脱敏视图：绝不返回 Key 明文 */
 export function publicAiConfig(cfg) {
   const c = cfg || loadAiConfig();
+  const mode = resolveAiMode(c);
   return {
     enabled: !!c.enabled,
+    mode: mode,
+    // 一句话告诉调用方：这次采集到底谁花 token
+    responsibility:
+      mode === 'agent'
+        ? 'agent：本机不调用 AI，关键词与摘要由你（调用方）负责，不消耗用户的 API Key'
+        : (shouldUseLocalAi(c)
+          ? 'local：本机会用 ' + c.model + ' 自动策划关键词并重写中文速览，消耗用户的 API Key'
+          : 'auto 但本机 AI 未就绪：会安静跳过，只用内置查询与规则摘要'),
     provider: c.provider,
     model: c.model,
     baseUrl: c.baseUrl,
@@ -78,7 +113,8 @@ export function publicAiConfig(cfg) {
     maxKeywordQueries: c.maxKeywordQueries,
     hasKey: !!c.apiKey,
     keyFromEnv: !!(process.env.RADAR_AI_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY),
-    reason: aiReadyReason(c)
+    reason: aiReadyReason(c),
+    readyForCollection: shouldUseLocalAi(c)
   };
 }
 

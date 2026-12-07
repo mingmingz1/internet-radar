@@ -532,6 +532,20 @@ const server = http.createServer(async function (req, res) {
           return sendErr(res, 500, '保存失败：' + e.message, 'WRITE_FAILED');
         }
       }
+      if (method === 'POST' && p === '/api/ai/mode') {
+        const body = await readBody(req);
+        const mode = body && body.mode;
+        if (['local', 'agent', 'auto'].indexOf(mode) === -1) {
+          return sendErr(res, 400, 'mode 只能是 local / agent / auto', 'INVALID_ARGUMENT');
+        }
+        const patch = { mode: mode };
+        try {
+          const next = saveAiConfig(patch);
+          return sendJSON(res, 200, next);
+        } catch (e) {
+          return sendErr(res, 500, '保存失败：' + e.message, 'SAVE_FAILED');
+        }
+      }
       if (method === 'GET' && p === '/api/ai') {
         return sendJSON(res, 200, publicAiConfig());
       }

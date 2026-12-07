@@ -45,6 +45,7 @@ const ai = ref({
   summarizeBudget: 40, maxKeywordQueries: 6,
   hasKey: false, keyFromEnv: false, reason: ''
 });
+const aiMode = ref('auto');
 const aiSaving = ref(false);
 const aiTesting = ref(false);
 const aiTestResult = ref('');
@@ -61,6 +62,14 @@ const PROVIDERS = [
   { id: 'anthropic', name: 'Anthropic', model: 'claude-3-5-haiku-20241022' }
 ];
 
+async function saveMode() {
+  try {
+    const r = await api.setAiMode(aiMode.value);
+    ai.value = Object.assign({}, ai.value, r);
+    toast('已切换为 ' + aiMode.value + ' 模式', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 async function loadAi() {
   try {
     const r = await api.getAi();
@@ -68,6 +77,7 @@ async function loadAi() {
       features: Object.assign({ keywords: true, summarize: true }, r.features || {}),
       apiKey: ''
     });
+    aiMode.value = r.mode || 'auto';
   } catch (e) { /* 忽略 */ }
 }
 
@@ -244,6 +254,41 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
       <button class="primary" :disabled="kwSaving" @click="saveKeywords">
         {{ kwSaving ? '保存中…' : '保存关键词' }}
       </button>
+    </div>
+
+    <div class="panel">
+      <h2>AI 使用模式</h2>
+      <div class="hint" style="margin-bottom:12px">
+        决定采集时「谁的 token 出力」。三种模式检索能力完全一样，区别只在谁付钱。
+      </div>
+
+      <div class="mode-list">
+        <label class="mode-item" :class="{ on: aiMode === 'agent' }">
+          <input type="radio" value="agent" v-model="aiMode" @change="saveMode" />
+          <div class="mode-body">
+            <b>Agent 模式</b>
+            <span>本机完全不调用 AI，关键词和摘要交给 AI 助手。不消耗 API Key。</span>
+          </div>
+        </label>
+        <label class="mode-item" :class="{ on: aiMode === 'local' }">
+          <input type="radio" value="local" v-model="aiMode" @change="saveMode" />
+          <div class="mode-body">
+            <b>本地模式</b>
+            <span>本机自动策划关键词、重写中文速览。消耗 API Key，但全自动。</span>
+          </div>
+        </label>
+        <label class="mode-item" :class="{ on: aiMode === 'auto' }">
+          <input type="radio" value="auto" v-model="aiMode" @change="saveMode" />
+          <div class="mode-body">
+            <b>自动模式</b>
+            <span>配了 Key 就用本地 AI，没配就静默跳过，永远不报错。推荐。</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="mode-status" v-if="ai.responsibility">
+        <b>{{ ai.mode }}</b> · {{ ai.responsibility }}
+      </div>
     </div>
 
     <div class="panel">
