@@ -1,6 +1,8 @@
 
 const fs = require('fs');
-const p = 'data/history/2026-12-06.json';
+// 默认补到今天；可传日期覆盖：node scripts/add-media-tools.cjs 2026-12-07
+const dateArg = process.argv[2] || new Date().toISOString().slice(0, 10);
+const p = 'data/history/' + dateArg + '.json';
 const d = JSON.parse(fs.readFileSync(p, 'utf8'));
 
 const tools = [
@@ -47,7 +49,7 @@ for (const t of tools) {
     source: 'GitHub', fresh: false, repoAge: 900, velocity: 0,
     id: 'media-' + t.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
     summary: t.description, score: 0.9, baseScore: 0.9,
-    firstSeen: '2026-12-06', ageDays: 0, generatedAt: now, isNewToday: true,
+    firstSeen: dateArg, ageDays: 0, generatedAt: now, isNewToday: true,
     starVelocity: 0, tags: ['播放器', '下载', '影音'],
     importance: 'high', importanceSignals: ['手动补充：影音工具专题'],
     summaryZh: t.summZh, translated: true, summaryQuality: 'manual',

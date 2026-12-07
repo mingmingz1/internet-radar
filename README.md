@@ -236,6 +236,32 @@ MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进
        / expense tracker / habit tracker / wallpaper generator
 ```
 
+### 核心：两条调用路径完全分开
+
+| | MCP 模式 | 本地模式 |
+| --- | --- | --- |
+| **谁触发** | AI 助手调 `radar_collect` | 你点界面按钮 / 跑命令行 |
+| **谁出关键词** | **调用方的模型**（对话里的那个 AI） | 本机 AI（AI 智能采集）或用内置查询（本地化采集） |
+| **谁做质检** | **调用方的模型** | 本机 AI |
+| **谁写中文摘要** | **调用方的模型** | 本机 AI |
+| **花谁的钱** | 当前会话的额度 | 你配置的 API Key |
+| **本机读 ai.json 吗** | ❌ 完全不读 | ✅ 读 |
+| **判定代码** | `RADAR_CHANNEL=mcp` → `resolveCollectMode()==='mcp'` → `shouldUseLocalAi()===false` | `RADAR_CHANNEL=server` + `RADAR_COLLECT_MODE=local\|ai` |
+
+**换句话说：MCP 服务借用「客户端自己的模型」，本地服务调用「用户配置的 API」。两条路互不干扰。**
+
+实测验证：
+
+```bash
+# MCP 渠道
+RADAR_CHANNEL=mcp node -e "..."
+→ channel: mcp | mode: mcp | useLocal: false     # 本机 AI 一次都不调
+
+# 本地渠道（AI 智能采集）
+RADAR_CHANNEL=server RADAR_COLLECT_MODE=ai node -e "..."
+→ channel: server | mode: ai | useLocal: true    # 用本机 Key
+```
+
 ### MCP 渠道呢？
 
 **AI 助手调用 `radar_collect` 时，本机永不调用 AI。** 关键词、结果质检、中文摘要全部由调用方模型（也就是对话里的那个 AI）负责，**不花你的 Key**。
