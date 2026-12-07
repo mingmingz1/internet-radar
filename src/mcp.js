@@ -317,15 +317,19 @@ async function handle(msg) {
           '  3) 采集期间不要空等——可以用 radar_discover 先现场搜一版给用户；',
           '  4) 之后调 radar_freshness 确认 hasTodayData 变成 true，再 radar_search 取正式结果。',
           '',
-          '【关键词由谁想】',
-          'radar_ai_status 返回 mode 字段，说明这次采集**谁付 token 账**：',
-          '  mode=agent → 本机不调 AI，不花用户的 Key。**关键词和中文摘要都由你负责**。',
-          '  mode=local → 本机会用配置的模型自动策划关键词、重写速览，你只要触发采集即可。',
-          '  mode=auto  → 本地有 Key 就用，没有就静默跳过（默认）。',
-          '**MCP 模式下建议主动传 noAi=true**：让 token 全走当前会话，不给用户多一份账单。',
-          '此时你要：① 自己设计 2-6 个英文关键词传给 radar_collect.keywords；',
-          '② 采集完用 radar_search 取回结果，由你的模型写中文摘要讲给用户听。',
-          '两种模式检索能力没有差别，差别只在"谁出关键词、谁付钱"。',
+          '【MCP 渠道的 AI 分工——这条决定你怎么干】',
+          '通过 MCP 调 radar_collect 时，**本机永远不调用任何 AI**（不花用户的 API Key）。',
+          '所以下面三件事全部由你负责，别指望雷达自己做：',
+          '',
+          '  ① 想关键词：先理解用户到底要什么，自己设计 2-6 个英文名词短语，',
+          '     通过 radar_collect.keywords 传进去；也可以传 prompt 用一句话描述方向。',
+          '  ② 结果质检：采集完用 radar_search 取回，**逐条读摘要判断是否真的符合需求**，',
+          '     不要只按星数或 relevance 排序就甩给用户。不合适就老实说"没找到合适的"。',
+          '  ③ 写中文摘要：雷达只存原始标题和英文简介，中文速览由你在回复里写。',
+          '',
+          '用户那边的界面上有两个按钮：「本地化采集」（零 AI）和「AI 智能采集」（用他的 Key）。',
+          '你走的是 MCP 渠道，等价于「AI 智能」但账单落在当前会话，不产生额外费用。',
+          '这就是为什么 radar_ai_status 里的 collectMode 会显示 mcp。',
           '',
           '【本地兜底说明】',
           '即使用户什么都不做，雷达每天也会用固定脚本采集 100+ 条入库；你的检索和发现是在这个底座上做增强，',
@@ -382,7 +386,9 @@ async function handle(msg) {
         return text(id, Object.assign({}, editionStatus(), { collecting: collectingNow() }));
       }
       if (name === 'radar_ai_status') {
-        return text(id, publicAiConfig());
+        // MCP 进程本身不在采集子进程里，必须显式告诉它这是 mcp 渠道，
+        // 否则 detectChannel() 会当成 server，报出错误的 collectMode
+        return text(id, publicAiConfig(null, 'mcp'));
       }
       if (name === 'radar_collect') {
         return text(id, await startCollect(args));
