@@ -19,12 +19,10 @@ const PRESETS = {
 
 export const DEFAULT_AI = {
   enabled: false,
-  // 搜索模式，决定「谁的 token 出力」：
-  //   mcp   = MCP 渠道。本机完全不调 AI，关键词/摘要/质检全交给调用方模型（不花用户 Key）
-  //   local = 本地渠道。本机用配置的 Key 自动策划关键词、写摘要、做质检
-  //   off   = 纯预制。两条渠道都不调 AI，只用内置查询 + 机翻（零成本兜底）
-  //   auto  = 按渠道自动判断：MCP 拉起走 mcp，本地 server 走 local（默认）
-  mode: 'auto',
+  // 注意：这里不设「模式」。用哪种采集由界面上的两个按钮决定（见 run.js）：
+  //   本地采集   → 只用内置查询 + 机翻，不调 AI
+  //   AI 智能采集 → 用这里的 Key 策划关键词 + 写摘要
+  // MCP 渠道永远是 AI 智能的那一侧，但 AI 由调用方的模型负责，本机不调。
   provider: 'deepseek',
   apiKey: '',
   baseUrl: '',
@@ -40,56 +38,36 @@ export const DEFAULT_AI = {
   maxKeywordQueries: 6
 };
 
-const MODE_LABEL = {
-  mcp: 'MCP 模式（AI 全交给调用方）',
-  local: '本地模式（本机 AI 全自动）',
-  off: '纯预制模式（完全不用 AI）',
-  auto: '自动模式（按渠道判断）'
-};
-
-const RESPONSIBILITY = {
-  mcp: 'mcp：本机不调用 AI。关键词、结果质检、中文摘要全部由你（调用方模型）负责，不消耗用户的 API Key',
-  local: 'local：本机会自动策划关键词、重写中文速览、做相关性质检，消耗用户的 API Key',
-  off: 'off：两条渠道都不调 AI，只用内置查询与机翻，零成本兜底',
-  auto: 'auto：按渠道自动判断（MCP 走 mcp，本地走 local）'
-};
-
-const VALID_MODES = ['mcp', 'local', 'off', 'auto'];
-// 兼容旧值：agent 等价于 mcp
-const MODE_ALIAS = { agent: 'mcp' };
-
 /** 当前这次采集是从哪个渠道发起的：'mcp'（Agent 调用）或 'server'（网页/命令行） */
 export function detectChannel() {
   if (process.env.RADAR_CHANNEL === 'mcp' || process.env.RADAR_CHANNEL === 'server') {
     return process.env.RADAR_CHANNEL;
   }
-  // MCP 拉起的子进程一定带 RADAR_NO_AI 或 RADAR_CHANNEL=mcp
   if (process.env.RADAR_NO_AI === '1') return 'mcp';
   return 'server';
 }
 
 /**
- * 解析实际生效的模式。
- * 优先级：环境变量 RADAR_AI_MODE > 配置文件 mode > 默认 auto
- * auto 会按渠道展开：MCP → mcp，本地 → local
+ * 采集方式，只有两种，由界面按钮 / MCP 决定，不再有全局"模式"：
+ *
+ *   'local' → 本地化采集：只用内置查询 + 机翻，零 AI 成本
+ *   'ai'    → AI 智能采集：关键词策划 + 中文摘要，用配置的 Key
+ *
+ * MCP 渠道固定为「AI 智能」语义，但 AI 由调用方模型负责，本机不调。
  */
-export function resolveAiMode(cfg, channel) {
+export function resolveCollectMode(channel) {
   const ch = channel || detectChannel();
-  const raw = process.env.RADAR_AI_MODE || (cfg && cfg.mode) || 'auto';
-  let mode = MODE_ALIAS[raw] || raw;
-  if (VALID_MODES.indexOf(mode) === -1) mode = 'auto';
-  if (mode === 'auto') mode = ch === 'mcp' ? 'mcp' : 'local';
-  return mode;
+  if (ch === 'mcp') return 'mcp';
+  const env = process.env.RADAR_COLLECT_MODE;
+  if (env === 'ai' || env === 'local') return env;
+  return 'local';
 }
 
-/**
- * 本机是否应该真的调用 AI。
- * mcp / off 模式下一律 false —— 不读 Key、不发请求、不花钱。
- */
+/** 本机是否应该真的调用 AI */
 export function shouldUseLocalAi(cfg, channel) {
   const c = cfg || loadAiConfig();
-  const mode = resolveAiMode(c, channel);
-  if (mode === 'mcp' || mode === 'off') return false;
+  const mode = resolveCollectMode(channel);
+  if (mode !== 'ai') return false;
   if (!c.enabled) return false;
   return isAiReady(c);
 }
@@ -115,7 +93,8 @@ export function loadAiConfig() {
 
 export function saveAiConfig(patch) {
   const next = Object.assign({}, loadAiConfig(), patch || {});
-  if (patch && patch.mode && ['local','agent','auto'].indexOf(patch.mode) === -1) delete patch.mode;
+  // 旧的 mode 字段已废弃，写入时直接丢弃，避免历史配置继续生效
+  if (patch) delete patch.mode;
   next.features = Object.assign({}, DEFAULT_AI.features, next.features || {});
   // 从环境变量来的 Key 不回写磁盘，保持配置文件干净
   if (process.env.RADAR_AI_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY) {
@@ -129,15 +108,19 @@ export function saveAiConfig(patch) {
 export function publicAiConfig(cfg, channel) {
   const c = cfg || loadAiConfig();
   const ch = channel || detectChannel();
-  const mode = resolveAiMode(c, ch);
+  const mode = resolveCollectMode(ch);
   const local = shouldUseLocalAi(c, ch);
   return {
     enabled: !!c.enabled,
-    mode: mode,
     channel: ch,
-    modeLabel: MODE_LABEL[mode] || mode,
-    // 一句话告诉调用方：这次采集到底谁花 token
-    responsibility: RESPONSIBILITY[mode] || '',
+    // 这次采集的方式：local（零 AI）/ ai（用本机 Key）/ mcp（AI 交给调用方）
+    collectMode: mode,
+    responsibility:
+      mode === 'mcp'
+        ? 'MCP 渠道：本机不调用 AI，关键词/质检/摘要由你（调用方模型）负责，不消耗用户的 Key'
+        : (local
+          ? 'AI 智能采集：本机会调用 ' + c.model + ' 策划关键词并写中文摘要，消耗你的 Key'
+          : '本地化采集：只用内置查询 + 机翻，零 AI 成本'),
     localAiActive: local,
     provider: c.provider,
     model: c.model,
@@ -290,6 +273,7 @@ export async function suggestKeywords(input) {
     '2. 不要写完整句子，不要加 "a tool that..." 之类的描述；',
     '3. 避开下面这些「最近已经收录过」的领域，尽量补充新角度；',
     '4. 优先考虑能立刻用起来的工具型项目，而不是教程/资料合集。',
+    (o.userPrompt ? '\n【用户特别指定了搜索方向，必须优先围绕它设计关键词】\n' + String(o.userPrompt).slice(0, 500) : ''),
     '只输出 JSON，不要任何解释文字，格式：',
     '{"keywords":[{"keyword":"pdf converter","module":"office","reason":"一句话说明为什么值得找"}]}'
   ].join('\n');

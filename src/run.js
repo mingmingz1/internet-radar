@@ -18,7 +18,7 @@ import { buildEdition } from './lib/curate.js';
 import { enrichChinese, flushTranslateCache, isWeakSummary } from './lib/translate.js';
 import { renderSite } from './render.js';
 import {
-  isAiReady, loadAiConfig, resolveAiMode, shouldUseLocalAi, detectChannel,
+  isAiReady, loadAiConfig, resolveCollectMode, shouldUseLocalAi, detectChannel,
   suggestKeywords, summarizeItems
 } from './lib/ai.js';
 
@@ -83,18 +83,26 @@ async function runOnce(started, date) {
   //   ③ 配置里没启用 / 没 Key
   const channel = detectChannel();
   const aiCfg = loadAiConfig();
-  const aiMode = resolveAiMode(aiCfg, channel);
+  const collectMode = resolveCollectMode(channel);
   const useLocalAi = shouldUseLocalAi(aiCfg, channel);
+  // 用户可在「AI 智能采集」时额外输入一段 prompt，用来指定搜索方向
+  const userPrompt = String(process.env.RADAR_USER_PROMPT || '').trim().slice(0, 500);
   const channelName = channel === 'mcp' ? 'MCP 渠道（Agent 调用）' : '本地渠道（网页/命令行）';
+  const modeName = collectMode === 'mcp' ? 'AI 智能（由调用方模型负责）'
+    : collectMode === 'ai' ? 'AI 智能（本机 Key）' : '本地化（零 AI 成本）';
+
   if (!useLocalAi) {
-    const why = aiMode === 'mcp' ? 'MCP 模式：关键词/摘要/质检全部交给调用方模型'
-      : aiMode === 'off' ? '纯预制模式：不用 AI，只用内置查询 + 机翻'
-      : (aiCfg.enabled ? '本机 AI 未就绪（缺 Key 或未启用）' : '本机 AI 未启用');
-    log('  渠道：' + channelName + ' | 模式：' + aiMode);
-    log('  跳过本机 AI：' + why);
+    if (collectMode === 'mcp') {
+      log('  采集方式：' + modeName + ' | 本机不调用 AI，关键词/质检/摘要交给调用方');
+    } else if (collectMode === 'local') {
+      log('  采集方式：' + modeName + ' | 只用内置查询 + 机翻');
+    } else {
+      log('  采集方式：' + modeName + ' | 但本机 AI 未就绪：' + (aiCfg.enabled ? '缺 Key' : '未启用'));
+    }
   } else {
-    log('  渠道：' + channelName + ' | 模式：' + aiMode + '（本机会调用 ' + aiCfg.model + '）');
+    log('  采集方式：' + modeName + ' | 模型 ' + aiCfg.model);
   }
+  if (userPrompt) log('  用户指定方向：' + userPrompt.slice(0, 80));
   if (useLocalAi && aiCfg.features.keywords) {
     try {
       const recentTitles = [];
@@ -110,7 +118,8 @@ async function runOnce(started, date) {
         recentTitles: recentTitles.slice(0, 30),
         days: 30,
         minStars: 200,
-        max: aiCfg.maxKeywordQueries
+        max: aiCfg.maxKeywordQueries,
+        userPrompt: userPrompt
       });
       if (sug.queries && sug.queries.length) {
         extraQueries.unshift.apply(extraQueries,

@@ -86,8 +86,9 @@ function loadEdition(date) {
 /** 用子进程跑采集，实时把 stdout 转成任务事件 */
 function runCollectJob(extraQueries, opts) {
   const extra = Array.isArray(extraQueries) ? extraQueries : [];
-  const noAi = !!(opts && opts.noAi);
-  const job = createJob('collect', { extraQueries: extra.length, noAi: noAi });
+  const mode = (opts && opts.mode === 'ai') ? 'ai' : 'local';
+  const prompt = (opts && opts.prompt) ? String(opts.prompt).slice(0, 500) : '';
+  const job = createJob('collect', { extraQueries: extra.length, mode: mode, prompt: prompt });
   (async function () {
     try {
       const { spawn } = await import('node:child_process');
@@ -95,10 +96,10 @@ function runCollectJob(extraQueries, opts) {
       const env = Object.assign({}, process.env, { FORCE_COLOR: '0' });
       // 临时关键词通过环境变量传给子进程，避免多进程同时写 keywords.json 打架
       if (extra.length) env.RADAR_EXTRA_QUERIES = JSON.stringify(extra);
-      // 标记渠道：本地服务拉起的采集走 server 渠道（auto 模式下会用本地 AI）
+      // 标记渠道与采集方式：server 渠道 + local/ai 两种按钮语义
       env.RADAR_CHANNEL = 'server';
-      // noAi：显式要求跳过本机 AI（不花用户 Key）
-      if (noAi) env.RADAR_NO_AI = '1';
+      env.RADAR_COLLECT_MODE = mode;
+      if (prompt) env.RADAR_USER_PROMPT = prompt;
       // spawn 之前先占位，堵住「点了按钮但子进程还没起来」的并发窗口
       const slot = tryAcquirePending();
       if (!slot.ok) {
@@ -323,13 +324,16 @@ const server = http.createServer(async function (req, res) {
         }
       }
       if (method === 'POST' && p === '/api/collect') {
-        // 可选：随请求带一批临时关键词（界面「AI 策划一次」用），
-        // 不写盘，只对这一次采集生效。noAi=true 时跳过本机 AI。
+        // 两个按钮共用这一个接口，靠 mode 区分：
+        //   mode=local → 本地化采集（零 AI 成本）
+        //   mode=ai    → AI 智能采集（用配置的 Key 策划关键词 + 写摘要）
+        // prompt 只在 AI 智能采集时有效，用来指定搜索方向。
         const body = await readBody(req).catch(function () { return {}; });
         const extra = Array.isArray(body && body.queries) ? body.queries : [];
-        const noAi = !!(body && body.noAi);
-        const job = runCollectJob(extra, { noAi: noAi });
-        return sendJSON(res, 202, { jobId: job.id, extraQueries: extra.length, noAi: noAi });
+        const mode = body && body.mode === 'ai' ? 'ai' : 'local';
+        const prompt = String((body && body.prompt) || '').trim().slice(0, 500);
+        const job = runCollectJob(extra, { mode: mode, prompt: prompt });
+        return sendJSON(res, 202, { jobId: job.id, mode: mode, extraQueries: extra.length, prompt: prompt });
       }
       if (method === 'POST' && p === '/api/install/plan') {
         const body = await readBody(req);
@@ -532,20 +536,6 @@ const server = http.createServer(async function (req, res) {
           return sendJSON(res, 200, next);
         } catch (e) {
           return sendErr(res, 500, '保存失败：' + e.message, 'WRITE_FAILED');
-        }
-      }
-      if (method === 'POST' && p === '/api/ai/mode') {
-        const body = await readBody(req);
-        const mode = body && body.mode;
-        if (['mcp', 'local', 'off', 'auto'].indexOf(mode) === -1) {
-          return sendErr(res, 400, 'mode 只能是 mcp / local / off / auto', 'INVALID_ARGUMENT');
-        }
-        const patch = { mode: mode };
-        try {
-          const next = saveAiConfig(patch);
-          return sendJSON(res, 200, next);
-        } catch (e) {
-          return sendErr(res, 500, '保存失败：' + e.message, 'SAVE_FAILED');
         }
       }
       if (method === 'GET' && p === '/api/ai') {

@@ -45,7 +45,7 @@ const ai = ref({
   summarizeBudget: 40, maxKeywordQueries: 6,
   hasKey: false, keyFromEnv: false, reason: ''
 });
-const aiMode = ref('auto');
+
 const aiSaving = ref(false);
 const aiTesting = ref(false);
 const aiTestResult = ref('');
@@ -62,14 +62,6 @@ const PROVIDERS = [
   { id: 'anthropic', name: 'Anthropic', model: 'claude-3-5-haiku-20241022' }
 ];
 
-async function saveMode() {
-  try {
-    const r = await api.setAiMode(aiMode.value);
-    ai.value = Object.assign({}, ai.value, r);
-    toast('已切换为 ' + aiMode.value + ' 模式', 'ok');
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 async function loadAi() {
   try {
     const r = await api.getAi();
@@ -77,7 +69,6 @@ async function loadAi() {
       features: Object.assign({ keywords: true, summarize: true }, r.features || {}),
       apiKey: ''
     });
-    aiMode.value = r.mode || 'auto';
   } catch (e) { /* 忽略 */ }
 }
 
@@ -257,62 +248,11 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
     </div>
 
     <div class="panel">
-      <h2>AI 使用模式</h2>
-      <div class="hint" style="margin-bottom:12px">
-        两条使用渠道，各自的 AI 策略不同。默认 <b>自动</b> 会按渠道判断。
-      </div>
-
-      <div class="channel-note">
-        <b>渠道一：MCP 模式</b>
-        <span>AI 助手调用雷达时。<b>关键词、结果质检、中文摘要全部交给调用方模型</b>，本机一次 AI 都不调，不花你的 Key。</span>
-      </div>
-
-      <div class="channel-note">
-        <b>渠道二：本地运行</b>
-        <span>你双击 bat 打开网页时。可以选「用本机 AI 自动干」或「只用预置查询，零成本」。</span>
-      </div>
-
-      <div class="mode-list">
-        <label class="mode-item" :class="{ on: aiMode === 'auto' }">
-          <input type="radio" value="auto" v-model="aiMode" @change="saveMode" />
-          <div class="mode-body">
-            <b>自动（推荐）</b>
-            <span>MCP 调用 → 全交给调用方 AI；本地打开 → 用本机 AI。两边都最优。</span>
-          </div>
-        </label>
-        <label class="mode-item" :class="{ on: aiMode === 'mcp' }">
-          <input type="radio" value="mcp" v-model="aiMode" @change="saveMode" />
-          <div class="mode-body">
-            <b>MCP 模式</b>
-            <span>强制不调本机 AI。关键词、质检、摘要都由调用的 AI 负责。</span>
-          </div>
-        </label>
-        <label class="mode-item" :class="{ on: aiMode === 'local' }">
-          <input type="radio" value="local" v-model="aiMode" @change="saveMode" />
-          <div class="mode-body">
-            <b>本地 AI 模式</b>
-            <span>强制用本机 Key 自动策划关键词、写摘要、做质检。消耗 API Key。</span>
-          </div>
-        </label>
-        <label class="mode-item" :class="{ on: aiMode === 'off' }">
-          <input type="radio" value="off" v-model="aiMode" @change="saveMode" />
-          <div class="mode-body">
-            <b>纯预制模式</b>
-            <span>两条渠道都不调 AI。只用内置 18 组查询 + 机翻，零成本兜底。</span>
-          </div>
-        </label>
-      </div>
-
-      <div class="mode-status" v-if="ai.responsibility">
-        <b>{{ ai.mode }}</b> · {{ ai.responsibility }}
-      </div>
-    </div>
-
-    <div class="panel">
       <h2>AI 能力（可选）</h2>
       <div class="hint" style="margin-bottom:12px">
         不配也能用：雷达的采集、检索、安装全是本地规则，<b>不依赖 AI</b>。<br />
-        配了之后多两件事：① 每次采集前让模型现场策划搜索关键词；② 把机翻味的英文简介重写成中文速览。
+        配了之后，「AI 智能采集」按钮会用你的 Key 策划关键词、重写中文摘要；<br />
+        「本地化采集」按钮则完全不用 AI，只跑内置查询 + 机翻。
       </div>
 
       <div class="field">

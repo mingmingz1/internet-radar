@@ -39,34 +39,40 @@ provide('bump', bump);
 provide('refreshKey', refreshKey);
 
 const aiOn = ref(false);
-const aiPlanning = ref(false);
+
 
 async function loadAiFlag() {
   try { const r = await api.getAi(); aiOn.value = !!r.enabled && !!r.hasKey; } catch (e) { aiOn.value = false; }
 }
 
-/** 让本机 AI 先策划关键词，再带着这批关键词采集 */
-async function planAndCollect() {
-  if (collecting.value || aiPlanning.value) return;
-  aiPlanning.value = true;
-  try {
-    const r = await api.suggestKeywords();
-    const queries = (r.queries || []).map(function (k) { return { q: k.q, module: k.module }; });
-    if (!queries.length) { toast('AI 没有给出关键词，改走普通采集', 'err'); return await startCollect(); }
-    toast('AI 策好 ' + queries.length + ' 组关键词，开始采集', 'ok');
-    await startCollect(queries);
-  } catch (e) {
-    toast('AI 策划失败，改走普通采集：' + e.message, 'err');
-    await startCollect();
-  } finally { aiPlanning.value = false; }
+// AI 智能采集：先让用户填一句方向提示
+const showAiDialog = ref(false);
+const aiPrompt = ref('');
+
+function openAiCollect() {
+  if (collecting.value) return;
+  aiPrompt.value = '';
+  showAiDialog.value = true;
 }
 
-async function startCollect(extraQueries) {
+async function confirmAiCollect() {
+  const p = aiPrompt.value.trim();
+  showAiDialog.value = false;
+  await startCollect('ai', p);
+}
+
+/**
+ * 两种采集方式，对应界面上两个按钮：
+ *   local → 本地化采集：内置查询 + 机翻，零 AI 成本
+ *   ai    → AI 智能采集：用配置的 Key 策划关键词 + 写中文摘要
+ */
+async function startCollect(mode, prompt) {
   if (collecting.value) return;
   collecting.value = true;
   collectLog.value = [];
+  const m = mode === 'ai' ? 'ai' : 'local';
   try {
-    const r = await api.collect(extraQueries || []);
+    const r = await api.collect({ mode: m, prompt: prompt || '' });
     toast('已开始采集，请稍候…', 'ok');
     watchJob(r.jobId, function (e) {
       collectLog.value.push(e);
@@ -159,11 +165,11 @@ window.addEventListener('hashchange', function () {
       <div class="spacer"></div>
       <span class="clock">{{ clock }}</span>
       <span class="status-dot" :class="online ? 'on' : 'off'" :title="online ? '服务在线' : '服务离线，正在重试…'"></span>
-      <button v-if="aiOn" :disabled="collecting || aiPlanning" @click="planAndCollect">
-        {{ aiPlanning ? 'AI 策划中…' : 'AI 采集' }}
+      <button :disabled="collecting" @click="startCollect('local')" title="只用内置查询 + 机翻，零 AI 成本">
+        {{ collecting ? '采集中…' : '本地化采集' }}
       </button>
-      <button class="primary" :disabled="collecting" @click="startCollect()">
-        {{ collecting ? '采集中…' : '立即采集' }}
+      <button class="primary" :disabled="collecting" @click="openAiCollect" title="用 AI 策划关键词、写中文摘要">
+        {{ collecting ? '采集中…' : 'AI 智能采集' }}
       </button>
     </header>
 
@@ -185,6 +191,24 @@ window.addEventListener('hashchange', function () {
         </div>
       </div>
     </main>
+
+    <div v-if="showAiDialog" class="modal-mask" @click.self="showAiDialog = false">
+      <div class="modal" style="max-width:560px">
+        <h3>AI 智能采集</h3>
+        <p class="hint" style="margin:0 0 14px">
+          会先用你配置的 API Key 让模型策划搜索关键词，采集后再重写中文摘要。
+        </p>
+        <div class="field">
+          <label>想重点找什么？（可选）</label>
+          <textarea v-model="aiPrompt" rows="3" placeholder="例如：帮用户找能替代 Acrobat 的 PDF 工具；或者 生活娱乐类的小工具"></textarea>
+          <div class="hint">留空则完全由模型自由发挥。写一句方向提示，检索会更有针对性。</div>
+        </div>
+        <div class="actions">
+          <button @click="showAiDialog = false">取消</button>
+          <button class="primary" @click="confirmAiCollect">开始采集</button>
+        </div>
+      </div>
+    </div>
 
     <div class="toast">
       <div v-for="t in toasts" :key="t.id" :class="t.kind">{{ t.message }}</div>

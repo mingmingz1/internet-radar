@@ -211,52 +211,56 @@ MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进
 
 ---
 
-## AI 使用模式（两条渠道，各管各的）
+## 两个采集按钮：本地化 vs AI 智能
 
-雷达有**两条使用渠道**，AI 策略分开设计：
+界面上只有两个按钮，**不再需要配置「模式」**：
 
-| 渠道 | 触发方式 | 默认行为 |
+| 按钮 | 做什么 | 花费 |
 | --- | --- | --- |
-| **MCP 渠道** | AI 助手调用 `radar_collect` | **完全不调本机 AI**。关键词、结果质检、中文摘要全交给调用方模型，**不花你的 Key** |
-| **本地渠道** | 双击 bat 打开网页点采集 | 用本机配置的 Key 自动策划关键词、写摘要、做质检 |
+| **本地化采集** | 只用内置 18 组查询 + 机翻，不调任何 AI | **0** |
+| **AI 智能采集** | 让模型现场策划关键词 → 采集 → 重写中文摘要 | 你的 API Key |
 
-### 四种模式
+点「AI 智能采集」会弹一个输入框，可以填一段**自然语言方向提示**（留空也行）：
 
-| 模式 | MCP 渠道 | 本地渠道 | 花费 |
-| --- | --- | --- | --- |
-| `auto`（默认） | 走 mcp | 走 local | 按渠道自动 |
-| `mcp` | 不调本机 AI | 也不调 | **0** |
-| `local` | 强制调本机 AI | 调本机 AI | 你的 Key |
-| `off` | 不调 | 不调 | **0**（纯预制 + 机翻） |
-
-**默认 auto 就是你要的效果**：MCP 调用时 AI 全交给我，本地打开时用你自己的 Key。
-
-判断依据是环境变量 `RADAR_CHANNEL`：MCP 的 `radar_collect` 会传 `mcp`，网页服务会传 `server`。
-
-### 查看当前状态
-
-```json
-// radar_ai_status / GET /api/ai
-{
-  "mode": "mcp",
-  "channel": "mcp",
-  "modeLabel": "MCP 模式（AI 全交给调用方）",
-  "responsibility": "mcp：本机不调用 AI。关键词、结果质检、中文摘要全部由你（调用方模型）负责",
-  "localAiActive": false
-}
+```
+例如：帮我找生活娱乐类的小工具
+     帮用户找能替代 Acrobat 的 PDF 工具
 ```
 
-### 手动指定
+这段提示会作为强指令塞进关键词策划的 system prompt，AI 会围绕它设计搜索词。实测：
 
-```bash
-# 界面：设置 → AI 使用模式 → 四选一
-POST /api/ai/mode   {"mode": "off"}
-
-# 命令行临时覆盖
-RADAR_AI_MODE=local node src/run.js   # 强制用本机 AI
-RADAR_AI_MODE=off node src/run.js     # 强制纯预制
-RADAR_NO_AI=1 node src/run.js         # 兼容旧写法，等价于 mcp
 ```
+[16:00] 采集方式：AI 智能（本机 Key） | 模型 deepseek-flash
+[16:00] 用户指定方向：帮我找生活娱乐类的小工具
+[16:01] AI 追加关键词 6 组：recipe manager / movie tracker / workout planner
+       / expense tracker / habit tracker / wallpaper generator
+```
+
+### MCP 渠道呢？
+
+**AI 助手调用 `radar_collect` 时，本机永不调用 AI。** 关键词、结果质检、中文摘要全部由调用方模型（也就是对话里的那个 AI）负责，**不花你的 Key**。
+
+这不是一个要配置的开关，而是渠道本身决定的：
+
+```
+MCP 拉起  → RADAR_CHANNEL=mcp  → 永远不调本机 AI
+网页按钮  → RADAR_CHANNEL=server + RADAR_COLLECT_MODE=local|ai
+```
+
+调用方也可以传 `prompt` 给 `radar_collect`，同样会作为方向提示。
+
+### 配置项
+
+「设置 → AI 能力」里只配两件事：
+
+1. **服务商 + API Key**（DeepSeek / OpenAI / Moonshot / 通义 / 智谱 / Ollama / Anthropic）
+2. **搜索关键词**：自己填的词会**追加到内置全量查询**里，每次采集都带上
+
+---
+
+## 旧接口（已废弃）
+
+`POST /api/ai/mode` 已移除，`config/ai.json` 里的 `mode` 字段会被自动丢弃。
 
 ---
 

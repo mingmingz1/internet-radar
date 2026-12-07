@@ -56,9 +56,11 @@ async function startCollect(args) {
       windowsHide: true,
       env: Object.assign({}, process.env, {
         FORCE_COLOR: '0',
-        // 标记渠道：MCP 拉起的采集一律走 mcp 模式（AI 全交给调用方）
+        // 标记渠道：MCP 拉起的采集一律走 mcp（AI 全交给调用方）
         RADAR_CHANNEL: 'mcp',
-        // 兼容旧参数：noAi 显式要求跳过本机 AI
+        // 用户方向提示（自然语言），会作为关键词策划的强提示
+        ...(a.prompt ? { RADAR_USER_PROMPT: String(a.prompt).slice(0, 500) } : {}),
+        // 兼容旧参数
         ...(a.noAi ? { RADAR_NO_AI: '1' } : {}),
         // 用和 radar_discover 同一套拼法：多词加引号 + 时间窗 + 星数门槛，
         // 否则「pdf converter」会被 GitHub 当成 pdf AND converter，命中一堆无关仓库
@@ -240,8 +242,8 @@ const TOOLS = [
       'keywords 可选：如果用户提到了具体想找的方向（如「最近有什么 PDF 工具」），把想找的方向写成 2-6 个英文关键词传进来，' +
       '这些关键词会临时追加到本次采集的 GitHub 搜索里，只对这一次生效、不会写进配置。' +
       '不传则完全依赖雷达自己的内置查询 + AI 策划的关键词。' +
-      '**noAi=true**：跳过本机配置的 AI（不消耗用户的 API Key），关键词完全由你（当前 Agent）负责。' +
-      '当你想省钱、或你已经自己想好关键词时用它。',
+      '**MCP 渠道下本机永不调用 AI**：关键词、结果质检、中文摘要全部由你负责，不消耗用户的 API Key。' +
+      'prompt 可选：用一句自然语言说明用户想找什么方向，作为检索方向的强提示。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -249,7 +251,11 @@ const TOOLS = [
           type: 'array', items: { type: 'string' },
           description: '可选。英文名词短语，如 ["pdf converter","screenshot ocr"]。最多 6 个，只对本次采集生效。'
         },
-        reason: { type: 'string', description: '可选。为什么要采集，会记进任务元信息，方便用户回看。' }
+        reason: { type: 'string', description: '可选。为什么要采集，会记进任务元信息，方便用户回看。' },
+        prompt: {
+          type: 'string',
+          description: '可选。自然语言描述用户想找的方向，如"帮用户找能替代 Acrobat 的 PDF 工具"。作为检索强提示。'
+        }
       }
     }
   },

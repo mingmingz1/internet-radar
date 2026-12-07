@@ -1,15 +1,355 @@
 {
   "jobs": [
     {
+      "id": "job-2-mxczdy0m",
+      "type": "collect",
+      "meta": {
+        "extraQueries": 0,
+        "mode": "ai",
+        "prompt": "帮我找生活娱乐类的小工具"
+      },
+      "status": "cancelled",
+      "startedAt": 1796630458486,
+      "finishedAt": 1796630529924,
+      "error": "用户手动取消采集",
+      "result": null,
+      "events": [
+        {
+          "at": 1796630458496,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796630459206,
+          "phase": "log",
+          "message": "开始更新 2026-12-07 的雷达数据",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630459210,
+          "phase": "log",
+          "message": "追加自定义关键词 2 组",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630459212,
+          "phase": "log",
+          "message": "采集方式：AI 智能（本机 Key） | 模型 deepseek-flash",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630459212,
+          "phase": "log",
+          "message": "用户指定方向：帮我找生活娱乐类的小工具",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630459230,
+          "phase": "log",
+          "message": "AI 正在策划关键词（模型 deepseek-flash）…",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630463904,
+          "phase": "log",
+          "message": "AI 追加关键词 6 组：recipe manager / movie tracker / workout planner / expense tracker / habit tracker / wallpaper generator",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464105,
+          "phase": "log",
+          "message": "AIHOT 精选 → 6 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464177,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464210,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464229,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464314,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464390,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464436,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630464694,
+          "phase": "log",
+          "message": "GitHub «\"recipe manager\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630465459,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630465770,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630466178,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630466403,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630467179,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630467946,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630469928,
+          "phase": "log",
+          "message": "Hacker News → 58 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630472454,
+          "phase": "log",
+          "message": "GitHub «\"movie tracker\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630480271,
+          "phase": "log",
+          "message": "GitHub «\"workout planner\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630488057,
+          "phase": "log",
+          "message": "GitHub «\"expense tracker\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630491015,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630491016,
+          "phase": "log",
+          "message": "RSS Simon Willison 失败：fetch failed",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630495941,
+          "phase": "log",
+          "message": "GitHub «\"habit tracker\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630503660,
+          "phase": "log",
+          "message": "GitHub «\"wallpaper generator\" created:>=2026-11-07 stars:>=200» → 0 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630513170,
+          "phase": "log",
+          "message": "GitHub «pdf converter» → 25 个",
+          "time": "16:01"
+        },
+        {
+          "at": 1796630524157,
+          "phase": "log",
+          "message": "GitHub «markdown editor» → 25 个",
+          "time": "16:02"
+        },
+        {
+          "at": 1796630529924,
+          "phase": "error",
+          "message": "用户手动取消采集"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxczdjw9",
+      "type": "collect",
+      "status": "cancelled",
+      "startedAt": 1796630440185,
+      "finishedAt": 1796630453234,
+      "error": "用户手动取消采集",
+      "meta": {
+        "extraQueries": 0,
+        "mode": "local",
+        "prompt": ""
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796630440389,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796630441505,
+          "phase": "log",
+          "message": "开始更新 2026-12-07 的雷达数据",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630441507,
+          "phase": "log",
+          "message": "追加自定义关键词 2 组",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630441509,
+          "phase": "log",
+          "message": "采集方式：本地化（零 AI 成本） | 只用内置查询 + 机翻",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442182,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442309,
+          "phase": "log",
+          "message": "AIHOT 精选 → 6 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442383,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442472,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442540,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442547,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630442938,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630443679,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630443700,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630443753,
+          "phase": "log",
+          "message": "GitHub «pdf converter» → 25 个",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630444205,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 6 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630444290,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630445341,
+          "phase": "log",
+          "message": "RSS DeepMind → 4 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630446072,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630447549,
+          "phase": "log",
+          "message": "Hacker News → 58 条",
+          "time": "16:00"
+        },
+        {
+          "at": 1796630453234,
+          "phase": "error",
+          "message": "用户手动取消采集"
+        }
+      ]
+    },
+    {
       "id": "job-1-mxclfu59",
       "type": "install",
-      "meta": {
-        "fullName": "mpv-player/mpv"
-      },
       "status": "done",
       "startedAt": 1796607032157,
       "finishedAt": 1796607042308,
       "error": null,
+      "meta": {
+        "fullName": "mpv-player/mpv"
+      },
       "result": {
         "fullName": "mpv-player/mpv",
         "name": "mpv",

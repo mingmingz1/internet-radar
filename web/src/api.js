@@ -28,11 +28,13 @@ export const api = {
   installed: function () { return req('/installed'); },
   jobs: function () { return req('/jobs'); },
   job: function (id) { return req('/jobs/' + encodeURIComponent(id)); },
-  collect: function (queries) { return req('/collect', { method: 'POST', body: { queries: queries || [] } }); },
+  collect: function (opts) {
+    const o = opts || {};
+    return req('/collect', { method: 'POST', body: { mode: o.mode || 'local', prompt: o.prompt || '', queries: o.queries || [] } });
+  },
   collectStatus: function () { return req('/collect/status'); },
   cancelCollect: function () { return req('/collect/cancel', { method: 'POST', body: {} }); },
   getAi: function () { return req('/ai'); },
-  setAiMode: function (mode) { return req('/ai/mode', { method: 'POST', body: { mode: mode } }); },
   saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
   testAi: function () { return req('/ai/test', { method: 'POST', body: {} }); },
   suggestKeywords: function () { return req('/ai/keywords', { method: 'POST', body: {} }); },
