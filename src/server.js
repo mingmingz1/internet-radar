@@ -95,7 +95,9 @@ function runCollectJob(extraQueries, opts) {
       const env = Object.assign({}, process.env, { FORCE_COLOR: '0' });
       // 临时关键词通过环境变量传给子进程，避免多进程同时写 keywords.json 打架
       if (extra.length) env.RADAR_EXTRA_QUERIES = JSON.stringify(extra);
-      // noAi：跳过本机 AI（不花用户 Key），关键词由调用方提供
+      // 标记渠道：本地服务拉起的采集走 server 渠道（auto 模式下会用本地 AI）
+      env.RADAR_CHANNEL = 'server';
+      // noAi：显式要求跳过本机 AI（不花用户 Key）
       if (noAi) env.RADAR_NO_AI = '1';
       // spawn 之前先占位，堵住「点了按钮但子进程还没起来」的并发窗口
       const slot = tryAcquirePending();
@@ -535,8 +537,8 @@ const server = http.createServer(async function (req, res) {
       if (method === 'POST' && p === '/api/ai/mode') {
         const body = await readBody(req);
         const mode = body && body.mode;
-        if (['local', 'agent', 'auto'].indexOf(mode) === -1) {
-          return sendErr(res, 400, 'mode 只能是 local / agent / auto', 'INVALID_ARGUMENT');
+        if (['mcp', 'local', 'off', 'auto'].indexOf(mode) === -1) {
+          return sendErr(res, 400, 'mode 只能是 mcp / local / off / auto', 'INVALID_ARGUMENT');
         }
         const patch = { mode: mode };
         try {
@@ -547,7 +549,8 @@ const server = http.createServer(async function (req, res) {
         }
       }
       if (method === 'GET' && p === '/api/ai') {
-        return sendJSON(res, 200, publicAiConfig());
+        // 网页看的是「本地渠道」的视角
+        return sendJSON(res, 200, publicAiConfig(null, 'server'));
       }
       if (method === 'POST' && p === '/api/ai') {
         const body = await readBody(req);

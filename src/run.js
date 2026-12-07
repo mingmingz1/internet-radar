@@ -17,7 +17,10 @@ import { fetchSelected } from './lib/aihot.js';
 import { buildEdition } from './lib/curate.js';
 import { enrichChinese, flushTranslateCache, isWeakSummary } from './lib/translate.js';
 import { renderSite } from './render.js';
-import { isAiReady, loadAiConfig, resolveAiMode, shouldUseLocalAi, suggestKeywords, summarizeItems } from './lib/ai.js';
+import {
+  isAiReady, loadAiConfig, resolveAiMode, shouldUseLocalAi, detectChannel,
+  suggestKeywords, summarizeItems
+} from './lib/ai.js';
 
 const HISTORY_DIR = path.join(DATA_DIR, 'history');
 const LATEST_FILE = path.join(DATA_DIR, 'latest.json');
@@ -78,15 +81,19 @@ async function runOnce(started, date) {
   //   ① RADAR_NO_AI=1（MCP 的 noAi 参数会设它）
   //   ② ai.json 的 mode=agent（MCP 常态）
   //   ③ 配置里没启用 / 没 Key
-  const envNoAi = process.env.RADAR_NO_AI === '1';
+  const channel = detectChannel();
   const aiCfg = loadAiConfig();
-  const aiMode = resolveAiMode(aiCfg);
-  const useLocalAi = !envNoAi && shouldUseLocalAi(aiCfg);
+  const aiMode = resolveAiMode(aiCfg, channel);
+  const useLocalAi = shouldUseLocalAi(aiCfg, channel);
+  const channelName = channel === 'mcp' ? 'MCP 渠道（Agent 调用）' : '本地渠道（网页/命令行）';
   if (!useLocalAi) {
-    const why = envNoAi ? 'RADAR_NO_AI=1'
-      : (aiMode === 'agent' ? 'AI 模式为 agent（token 交给调用方）'
-      : (aiCfg.enabled ? '本机 AI 未就绪' : '本机 AI 未启用'));
+    const why = aiMode === 'mcp' ? 'MCP 模式：关键词/摘要/质检全部交给调用方模型'
+      : aiMode === 'off' ? '纯预制模式：不用 AI，只用内置查询 + 机翻'
+      : (aiCfg.enabled ? '本机 AI 未就绪（缺 Key 或未启用）' : '本机 AI 未启用');
+    log('  渠道：' + channelName + ' | 模式：' + aiMode);
     log('  跳过本机 AI：' + why);
+  } else {
+    log('  渠道：' + channelName + ' | 模式：' + aiMode + '（本机会调用 ' + aiCfg.model + '）');
   }
   if (useLocalAi && aiCfg.features.keywords) {
     try {

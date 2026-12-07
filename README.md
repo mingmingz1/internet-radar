@@ -211,34 +211,51 @@ MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进
 
 ---
 
-## AI 使用模式（谁付 token）
+## AI 使用模式（两条渠道，各管各的）
 
-三种模式，**检索能力完全一样**，区别只在「谁出关键词、谁花钱」：
+雷达有**两条使用渠道**，AI 策略分开设计：
 
-| 模式 | 本机调 AI？ | 谁出关键词 | 花费 |
+| 渠道 | 触发方式 | 默认行为 |
+| --- | --- | --- |
+| **MCP 渠道** | AI 助手调用 `radar_collect` | **完全不调本机 AI**。关键词、结果质检、中文摘要全交给调用方模型，**不花你的 Key** |
+| **本地渠道** | 双击 bat 打开网页点采集 | 用本机配置的 Key 自动策划关键词、写摘要、做质检 |
+
+### 四种模式
+
+| 模式 | MCP 渠道 | 本地渠道 | 花费 |
 | --- | --- | --- | --- |
-| `agent` | ❌ 完全不调 | AI 助手（调用方） | **0，不碰你的 Key** |
-| `local` | ✅ 自动策划 + 写摘要 | 本机模型 | 你的 API Key |
-| `auto` | 有 Key 就用 | 视配置 | 视配置 |
+| `auto`（默认） | 走 mcp | 走 local | 按渠道自动 |
+| `mcp` | 不调本机 AI | 也不调 | **0** |
+| `local` | 强制调本机 AI | 调本机 AI | 你的 Key |
+| `off` | 不调 | 不调 | **0**（纯预制 + 机翻） |
 
-在「设置 → AI 使用模式」里点选，或调接口：
+**默认 auto 就是你要的效果**：MCP 调用时 AI 全交给我，本地打开时用你自己的 Key。
 
-```bash
-POST /api/ai/mode   {"mode": "agent"}
-```
+判断依据是环境变量 `RADAR_CHANNEL`：MCP 的 `radar_collect` 会传 `mcp`，网页服务会传 `server`。
 
-**MCP 模式下推荐 agent 模式**（或调用时传 `noAi: true`）：token 全走当前会话，不给用户多一份账单。
+### 查看当前状态
 
 ```json
-// radar_ai_status 会告诉你现在是哪种
-{"mode": "agent", "responsibility": "agent：本机不调用 AI，关键词与摘要由你（调用方）负责"}
+// radar_ai_status / GET /api/ai
+{
+  "mode": "mcp",
+  "channel": "mcp",
+  "modeLabel": "MCP 模式（AI 全交给调用方）",
+  "responsibility": "mcp：本机不调用 AI。关键词、结果质检、中文摘要全部由你（调用方模型）负责",
+  "localAiActive": false
+}
 ```
 
-命令行强制跳过：
+### 手动指定
 
 ```bash
-RADAR_NO_AI=1 node src/run.js       # 本次临时跳过
-RADAR_AI_MODE=agent node src/run.js # 用 agent 模式跑
+# 界面：设置 → AI 使用模式 → 四选一
+POST /api/ai/mode   {"mode": "off"}
+
+# 命令行临时覆盖
+RADAR_AI_MODE=local node src/run.js   # 强制用本机 AI
+RADAR_AI_MODE=off node src/run.js     # 强制纯预制
+RADAR_NO_AI=1 node src/run.js         # 兼容旧写法，等价于 mcp
 ```
 
 ---

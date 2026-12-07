@@ -259,29 +259,46 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
     <div class="panel">
       <h2>AI 使用模式</h2>
       <div class="hint" style="margin-bottom:12px">
-        决定采集时「谁的 token 出力」。三种模式检索能力完全一样，区别只在谁付钱。
+        两条使用渠道，各自的 AI 策略不同。默认 <b>自动</b> 会按渠道判断。
+      </div>
+
+      <div class="channel-note">
+        <b>渠道一：MCP 模式</b>
+        <span>AI 助手调用雷达时。<b>关键词、结果质检、中文摘要全部交给调用方模型</b>，本机一次 AI 都不调，不花你的 Key。</span>
+      </div>
+
+      <div class="channel-note">
+        <b>渠道二：本地运行</b>
+        <span>你双击 bat 打开网页时。可以选「用本机 AI 自动干」或「只用预置查询，零成本」。</span>
       </div>
 
       <div class="mode-list">
-        <label class="mode-item" :class="{ on: aiMode === 'agent' }">
-          <input type="radio" value="agent" v-model="aiMode" @change="saveMode" />
+        <label class="mode-item" :class="{ on: aiMode === 'auto' }">
+          <input type="radio" value="auto" v-model="aiMode" @change="saveMode" />
           <div class="mode-body">
-            <b>Agent 模式</b>
-            <span>本机完全不调用 AI，关键词和摘要交给 AI 助手。不消耗 API Key。</span>
+            <b>自动（推荐）</b>
+            <span>MCP 调用 → 全交给调用方 AI；本地打开 → 用本机 AI。两边都最优。</span>
+          </div>
+        </label>
+        <label class="mode-item" :class="{ on: aiMode === 'mcp' }">
+          <input type="radio" value="mcp" v-model="aiMode" @change="saveMode" />
+          <div class="mode-body">
+            <b>MCP 模式</b>
+            <span>强制不调本机 AI。关键词、质检、摘要都由调用的 AI 负责。</span>
           </div>
         </label>
         <label class="mode-item" :class="{ on: aiMode === 'local' }">
           <input type="radio" value="local" v-model="aiMode" @change="saveMode" />
           <div class="mode-body">
-            <b>本地模式</b>
-            <span>本机自动策划关键词、重写中文速览。消耗 API Key，但全自动。</span>
+            <b>本地 AI 模式</b>
+            <span>强制用本机 Key 自动策划关键词、写摘要、做质检。消耗 API Key。</span>
           </div>
         </label>
-        <label class="mode-item" :class="{ on: aiMode === 'auto' }">
-          <input type="radio" value="auto" v-model="aiMode" @change="saveMode" />
+        <label class="mode-item" :class="{ on: aiMode === 'off' }">
+          <input type="radio" value="off" v-model="aiMode" @change="saveMode" />
           <div class="mode-body">
-            <b>自动模式</b>
-            <span>配了 Key 就用本地 AI，没配就静默跳过，永远不报错。推荐。</span>
+            <b>纯预制模式</b>
+            <span>两条渠道都不调 AI。只用内置 18 组查询 + 机翻，零成本兜底。</span>
           </div>
         </label>
       </div>

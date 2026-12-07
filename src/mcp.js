@@ -56,7 +56,9 @@ async function startCollect(args) {
       windowsHide: true,
       env: Object.assign({}, process.env, {
         FORCE_COLOR: '0',
-        // noAi=true：调用方（Agent）自己出关键词，本机不再花 Key 的钱
+        // 标记渠道：MCP 拉起的采集一律走 mcp 模式（AI 全交给调用方）
+        RADAR_CHANNEL: 'mcp',
+        // 兼容旧参数：noAi 显式要求跳过本机 AI
         ...(a.noAi ? { RADAR_NO_AI: '1' } : {}),
         // 用和 radar_discover 同一套拼法：多词加引号 + 时间窗 + 星数门槛，
         // 否则「pdf converter」会被 GitHub 当成 pdf AND converter，命中一堆无关仓库

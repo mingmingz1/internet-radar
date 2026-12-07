@@ -1,20 +1,20 @@
 {
   "date": "2026-12-07",
-  "generatedAt": "2026-12-07T03:09:31.721Z",
+  "generatedAt": "2026-12-07T04:06:21.092Z",
   "stats": {
-    "total": 111,
-    "repos": 52,
-    "articles": 59,
-    "newToday": 76,
+    "total": 102,
+    "repos": 41,
+    "articles": 61,
+    "newToday": 70,
     "byModule": {
       "hot": 16,
       "ai": 18,
       "dsh": 16,
-      "devtools": 16,
-      "ppt": 7,
+      "devtools": 13,
+      "ppt": 4,
       "office": 16,
-      "javaweb": 6,
-      "tech": 16
+      "javaweb": 4,
+      "tech": 15
     },
     "sources": [
       "Hacker News",
@@ -25,14 +25,31 @@
       "IT之家·人工智能",
       "OSCHINA",
       "GitHub",
-      "掘金",
       "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)",
       "量子位",
       "InfoQ 中文",
       "Simon Willison",
-      "Product Hunt"
+      "GitHub Blog",
+      "Product Hunt",
+      "掘金"
     ],
     "aiSummarized": 0
   },
-  "errors": []
+  "errors": [
+    "github:markdown editor: HTTP 403",
+    "github:topic:developer-tools created:>=2026-06-07 stars:>500: fetch failed",
+    "github:topic:presentation stars:>150: fetch failed",
+    "github:markdown slides created:>=2025-12-04 stars:>200: fetch failed",
+    "github:created:>=2026-06-07 stars:>500: fetch failed",
+    "github:topic:productivity stars:>1500: fetch failed",
+    "github:topic:spring-boot stars:>400: fetch failed",
+    "github:created:>=2025-12-04 stars:>300: fetch failed",
+    "github:created:>=2026-11-04 stars:>500: fetch failed",
+    "github:topic:database created:>=2025-12-04 stars:>800: fetch failed",
+    "github:topic:wasm stars:>1500: fetch failed",
+    "github:topic:rust created:>=2026-09-05 stars:>500: fetch failed",
+    "github:created:>=2026-11-30 stars:>=200: fetch failed",
+    "github:created:>=2026-11-07 stars:>=200: fetch failed",
+    "github:created:>=2026-09-08 stars:>=200: fetch failed"
+  ]
 }

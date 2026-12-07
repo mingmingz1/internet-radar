@@ -20,9 +20,10 @@ const PRESETS = {
 export const DEFAULT_AI = {
   enabled: false,
   // 搜索模式，决定「谁的 token 出力」：
-  //   local = 用本机配置的 API Key（网页点采集、命令行跑默认）
-  //   agent = 完全跳过本机 AI，关键词和摘要交给调用方 Agent（MCP 模式推荐）
-  //   auto  = 本地有 Key 就用，没有就安静跳过（默认，最省心）
+  //   mcp   = MCP 渠道。本机完全不调 AI，关键词/摘要/质检全交给调用方模型（不花用户 Key）
+  //   local = 本地渠道。本机用配置的 Key 自动策划关键词、写摘要、做质检
+  //   off   = 纯预制。两条渠道都不调 AI，只用内置查询 + 机翻（零成本兜底）
+  //   auto  = 按渠道自动判断：MCP 拉起走 mcp，本地 server 走 local（默认）
   mode: 'auto',
   provider: 'deepseek',
   apiKey: '',
@@ -39,22 +40,56 @@ export const DEFAULT_AI = {
   maxKeywordQueries: 6
 };
 
-/** 解析实际生效的模式：环境变量 > 配置文件 > 默认 auto */
-export function resolveAiMode(cfg) {
-  const envMode = process.env.RADAR_AI_MODE;
-  if (envMode === 'local' || envMode === 'agent' || envMode === 'auto') return envMode;
-  const m = cfg && cfg.mode;
-  if (m === 'local' || m === 'agent' || m === 'auto') return m;
-  return 'auto';
+const MODE_LABEL = {
+  mcp: 'MCP 模式（AI 全交给调用方）',
+  local: '本地模式（本机 AI 全自动）',
+  off: '纯预制模式（完全不用 AI）',
+  auto: '自动模式（按渠道判断）'
+};
+
+const RESPONSIBILITY = {
+  mcp: 'mcp：本机不调用 AI。关键词、结果质检、中文摘要全部由你（调用方模型）负责，不消耗用户的 API Key',
+  local: 'local：本机会自动策划关键词、重写中文速览、做相关性质检，消耗用户的 API Key',
+  off: 'off：两条渠道都不调 AI，只用内置查询与机翻，零成本兜底',
+  auto: 'auto：按渠道自动判断（MCP 走 mcp，本地走 local）'
+};
+
+const VALID_MODES = ['mcp', 'local', 'off', 'auto'];
+// 兼容旧值：agent 等价于 mcp
+const MODE_ALIAS = { agent: 'mcp' };
+
+/** 当前这次采集是从哪个渠道发起的：'mcp'（Agent 调用）或 'server'（网页/命令行） */
+export function detectChannel() {
+  if (process.env.RADAR_CHANNEL === 'mcp' || process.env.RADAR_CHANNEL === 'server') {
+    return process.env.RADAR_CHANNEL;
+  }
+  // MCP 拉起的子进程一定带 RADAR_NO_AI 或 RADAR_CHANNEL=mcp
+  if (process.env.RADAR_NO_AI === '1') return 'mcp';
+  return 'server';
+}
+
+/**
+ * 解析实际生效的模式。
+ * 优先级：环境变量 RADAR_AI_MODE > 配置文件 mode > 默认 auto
+ * auto 会按渠道展开：MCP → mcp，本地 → local
+ */
+export function resolveAiMode(cfg, channel) {
+  const ch = channel || detectChannel();
+  const raw = process.env.RADAR_AI_MODE || (cfg && cfg.mode) || 'auto';
+  let mode = MODE_ALIAS[raw] || raw;
+  if (VALID_MODES.indexOf(mode) === -1) mode = 'auto';
+  if (mode === 'auto') mode = ch === 'mcp' ? 'mcp' : 'local';
+  return mode;
 }
 
 /**
  * 本机是否应该真的调用 AI。
- * agent 模式下一律 false —— 不读 Key、不发请求、不花钱。
+ * mcp / off 模式下一律 false —— 不读 Key、不发请求、不花钱。
  */
-export function shouldUseLocalAi(cfg) {
+export function shouldUseLocalAi(cfg, channel) {
   const c = cfg || loadAiConfig();
-  if (resolveAiMode(c) === 'agent') return false;
+  const mode = resolveAiMode(c, channel);
+  if (mode === 'mcp' || mode === 'off') return false;
   if (!c.enabled) return false;
   return isAiReady(c);
 }
@@ -91,19 +126,19 @@ export function saveAiConfig(patch) {
 }
 
 /** 给界面/MCP 用的脱敏视图：绝不返回 Key 明文 */
-export function publicAiConfig(cfg) {
+export function publicAiConfig(cfg, channel) {
   const c = cfg || loadAiConfig();
-  const mode = resolveAiMode(c);
+  const ch = channel || detectChannel();
+  const mode = resolveAiMode(c, ch);
+  const local = shouldUseLocalAi(c, ch);
   return {
     enabled: !!c.enabled,
     mode: mode,
+    channel: ch,
+    modeLabel: MODE_LABEL[mode] || mode,
     // 一句话告诉调用方：这次采集到底谁花 token
-    responsibility:
-      mode === 'agent'
-        ? 'agent：本机不调用 AI，关键词与摘要由你（调用方）负责，不消耗用户的 API Key'
-        : (shouldUseLocalAi(c)
-          ? 'local：本机会用 ' + c.model + ' 自动策划关键词并重写中文速览，消耗用户的 API Key'
-          : 'auto 但本机 AI 未就绪：会安静跳过，只用内置查询与规则摘要'),
+    responsibility: RESPONSIBILITY[mode] || '',
+    localAiActive: local,
     provider: c.provider,
     model: c.model,
     baseUrl: c.baseUrl,
