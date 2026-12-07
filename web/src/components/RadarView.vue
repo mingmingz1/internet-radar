@@ -802,7 +802,25 @@ onUnmounted(function () {
             <dt v-if="modal.plan.tag">版本</dt><dd v-if="modal.plan.tag">{{ modal.plan.tag }}</dd>
             <dt v-if="modal.plan.size">大小</dt><dd v-if="modal.plan.size">{{ fmtSize(modal.plan.size) }}</dd>
             <dt>说明</dt><dd>{{ modal.plan.note }}</dd>
+            <template v-if="modal.plan.audit">
+              <dt>安全</dt>
+              <dd>
+                <span class="audit-badge" :class="'a-' + modal.plan.audit.level">
+                  {{ modal.plan.audit.level === 'low' ? '低风险' : (modal.plan.audit.level === 'medium' ? '需注意' : '高风险') }}
+                  · {{ modal.plan.audit.score }} 分
+                </span>
+                <span class="audit-summary">{{ modal.plan.audit.summary }}</span>
+              </dd>
+            </template>
           </dl>
+
+          <div v-if="modal.plan.audit && modal.plan.audit.checks.length" class="audit-box">
+            <div v-for="(c, i) in modal.plan.audit.checks" :key="i" class="audit-row" :class="'s-' + c.status">
+              <span class="audit-dot"></span>
+              <span class="audit-name">{{ c.name }}</span>
+              <span class="audit-detail">{{ c.detail }}</span>
+            </div>
+          </div>
         </template>
         <div v-else class="empty" style="padding:24px">正在解析安装方式…</div>
 

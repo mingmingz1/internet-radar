@@ -45,7 +45,8 @@ export const SOURCES = [
 
 async function getJSON(url, timeoutMs) {
   // 注意：项目里的 fetchText 直接返回字符串（不是 Response），失败会抛异常
-  const text = await fetchText(url, { timeout: timeoutMs || 20000, retries: 1, headers: { accept: 'application/json' } });
+  // retries: 0 —— 媒体搜索是多源并发，某源不可达时不该重试拖慢整体
+  const text = await fetchText(url, { timeout: timeoutMs || 12000, retries: 0, headers: { accept: 'application/json' } });
   return JSON.parse(text);
 }
 
@@ -178,19 +179,43 @@ export async function searchMedia(query, opts) {
   const o = opts || {};
   const q = String(query || '').trim();
   if (!q) return { items: [], errors: [], query: '' };
+  // 中文查询在 PeerTube / Archive 上命中率低，提示用户换英文
+  const hasCJK = /[\u4e00-\u9fa5]/.test(q);
   const limit = Math.min(Number(o.limit || 6), 10);
   const want = Array.isArray(o.sources) && o.sources.length ? o.sources : ['peertube', 'wikimedia', 'librivox', 'archive'];
 
+  // 每个源独立超时 + 独立失败，任何一个源挂掉都不能拖累整体
+  const SOURCE_TIMEOUT = 9000;
+  const withTimeout = function (p, name) {
+    return Promise.race([
+      p.catch(function (e) {
+        return { __sourceError: name + ': ' + (e && e.message ? e.message : 'failed') };
+      }),
+      new Promise(function (resolve) {
+        setTimeout(function () { resolve({ __sourceError: name + ': 超时（' + SOURCE_TIMEOUT + 'ms）' }); }, SOURCE_TIMEOUT);
+      })
+    ]);
+  };
+
   const tasks = [];
-  if (want.indexOf('peertube') !== -1) tasks.push(searchPeerTube(q, limit).catch(function () { return []; }));
-  if (want.indexOf('wikimedia') !== -1) tasks.push(searchWikimedia(q, limit).catch(function () { return []; }));
-  if (want.indexOf('librivox') !== -1) tasks.push(searchLibriVox(q, limit).catch(function () { return []; }));
-  if (want.indexOf('archive') !== -1) tasks.push(searchArchive(q, limit).catch(function () { return []; }));
+  const names = [];
+  if (want.indexOf('peertube') !== -1) { tasks.push(withTimeout(searchPeerTube(q, limit), 'PeerTube')); names.push('PeerTube'); }
+  if (want.indexOf('wikimedia') !== -1) { tasks.push(withTimeout(searchWikimedia(q, limit), 'Wikimedia')); names.push('Wikimedia'); }
+  if (want.indexOf('librivox') !== -1) { tasks.push(withTimeout(searchLibriVox(q, limit), 'LibriVox')); names.push('LibriVox'); }
+  if (want.indexOf('archive') !== -1) { tasks.push(withTimeout(searchArchive(q, limit), 'Internet Archive')); names.push('Internet Archive'); }
 
   const results = await Promise.all(tasks);
   let items = [];
   const errors = [];
-  results.forEach(function (arr) { items = items.concat(arr); });
+  const okSources = [];
+  results.forEach(function (arr, i) {
+    if (arr && arr.__sourceError) {
+      errors.push(arr.__sourceError);
+    } else {
+      okSources.push(names[i]);
+      items = items.concat(arr || []);
+    }
+  });
 
   // 排序：有缩略图的优先，再按播放量/时长
   items.sort(function (a, b) {
@@ -200,7 +225,16 @@ export async function searchMedia(query, opts) {
     return (b.views || 0) - (a.views || 0);
   });
 
-  return { query: q, items: items.slice(0, Number(o.max || 40)), errors: errors };
+  return {
+    query: q,
+    items: items.slice(0, Number(o.max || 40)),
+    errors: errors,
+    okSources: okSources,
+    hint: [
+      errors.length ? ('有 ' + errors.length + ' 个源不可达：' + errors.join('；') + '。已返回其它源的结果。') : '',
+      (hasCJK && items.length < 3) ? ('中文关键词命中较少，试试英文（如 music / history / nature）。') : ''
+    ].filter(Boolean).join(' ')
+  };
 }
 
 /* ---------------- 下载 ---------------- */
@@ -348,12 +382,24 @@ export async function downloadMedia(item, opts) {
   let total = Number(target.size || 0);
 
   try {
-    const res = await fetch(target.url, {
-      signal: ctrl.signal,
-      headers: { 'user-agent': UA, accept: '*/*' },
-      redirect: 'follow'
-    });
-    if (!res.ok) throw new Error('下载失败：HTTP ' + res.status);
+    // 部分 CDN 首连会失败（DNS/TLS 抖动），重试一次
+    let res;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await fetch(target.url, {
+          signal: ctrl.signal,
+          headers: { 'user-agent': UA, accept: '*/*' },
+          redirect: 'follow'
+        });
+        if (res.ok) break;
+        if (attempt === 2) throw new Error('下载失败：HTTP ' + res.status);
+      } catch (e) {
+        if (shouldAbort()) throw e;
+        if (attempt === 2) throw new Error('下载失败：' + e.message);
+        await new Promise(function (r) { setTimeout(r, 1200 * (attempt + 1)); });
+      }
+    }
+    if (!res || !res.ok) throw new Error('下载失败：无法连接源站');
     if (!total) total = Number(res.headers.get('content-length') || 0);
 
     ensureDir(path.dirname(dest));

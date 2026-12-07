@@ -1,15 +1,87 @@
 {
   "jobs": [
     {
-      "id": "job-1-mxdg6xvv",
+      "id": "job-1-mxdgyj57",
       "type": "media-download",
       "meta": {
-        "title": "Particle Info node test"
+        "title": "Testament van mevrouw De Tonnette"
       },
+      "status": "failed",
+      "startedAt": 1796659972459,
+      "finishedAt": 1796660011617,
+      "error": "下载失败：fetch failed",
+      "result": null,
+      "events": [
+        {
+          "at": 1796659972469,
+          "phase": "start",
+          "message": "准备下载 Testament van mevrouw De Tonnette"
+        },
+        {
+          "at": 1796659972471,
+          "phase": "resolve",
+          "message": "解析下载地址…"
+        },
+        {
+          "at": 1796659973849,
+          "phase": "download",
+          "percent": 0,
+          "totalBytes": 0,
+          "message": "开始下载 Testament van mevrouw De Tonnette.zip"
+        },
+        {
+          "at": 1796660011617,
+          "phase": "error",
+          "message": "下载失败：fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxdgvgf6",
+      "type": "media-download",
+      "status": "failed",
+      "startedAt": 1796659828962,
+      "finishedAt": 1796659844751,
+      "error": "fetch failed",
+      "meta": {
+        "title": "Testament van mevrouw De Tonnette"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796659828974,
+          "phase": "start",
+          "message": "准备下载 Testament van mevrouw De Tonnette"
+        },
+        {
+          "at": 1796659828975,
+          "phase": "resolve",
+          "message": "解析下载地址…"
+        },
+        {
+          "at": 1796659830108,
+          "phase": "download",
+          "percent": 0,
+          "totalBytes": 0,
+          "message": "开始下载 Testament van mevrouw De Tonnette.zip"
+        },
+        {
+          "at": 1796659844751,
+          "phase": "error",
+          "message": "fetch failed"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxdg6xvv",
+      "type": "media-download",
       "status": "done",
       "startedAt": 1796658685195,
       "finishedAt": 1796658688099,
       "error": null,
+      "meta": {
+        "title": "Particle Info node test"
+      },
       "result": {
         "file": "C:\\Users\\AYxx4\\RadarMedia\\Particle Info node test-240p.mp4",
         "size": 413392,

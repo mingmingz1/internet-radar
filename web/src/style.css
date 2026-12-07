@@ -848,6 +848,43 @@ mark.hl {
 /* 视图切换 */
 .view-switch { display: flex; gap: 6px; margin-bottom: 14px; }
 
+/* ===== 安装安全审计 ===== */
+.audit-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+.audit-badge.a-low { color: var(--ok); background: var(--ok-soft); }
+.audit-badge.a-medium { color: var(--amber-ink); background: var(--amber-soft); }
+.audit-badge.a-high { color: var(--hot); background: var(--hot-soft); }
+.audit-summary { font-size: 12px; color: var(--ink-3); }
+
+.audit-box {
+  margin: 14px 0 4px;
+  padding: 10px 13px;
+  background: var(--bg-sunk);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.audit-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; }
+.audit-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex: 0 0 6px;
+  background: var(--ink-4);
+}
+.audit-row.s-ok .audit-dot { background: var(--ok); }
+.audit-row.s-warn .audit-dot { background: var(--amber); }
+.audit-row.s-info .audit-dot { background: var(--ink-4); }
+.audit-name { flex: 0 0 62px; color: var(--ink-4); }
+.audit-detail { flex: 1; color: var(--ink-2); line-height: 1.55; }
+
 /* ===== 趋势分析 ===== */
 .trend-analysis { padding: 16px 18px; }
 .ta-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
@@ -912,6 +949,17 @@ mark.hl {
   border-radius: 4px;
   font-size: 11.5px;
   color: var(--ink-3);
+}
+
+.source-hint {
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(184,135,58,.22);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--amber-ink);
+  line-height: 1.65;
 }
 
 .media-grid {

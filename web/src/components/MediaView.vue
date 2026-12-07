@@ -9,6 +9,8 @@ const kw = ref('');
 const searching = ref(false);
 const results = ref([]);
 const searched = ref(false);
+const sourceHint = ref('');
+const okSources = ref([]);
 const library = ref([]);
 const mediaRoot = ref('');
 const sources = ref([]);
@@ -58,6 +60,8 @@ async function doSearch() {
   try {
     const r = await api.mediaSearch(q);
     results.value = r.items || [];
+    sourceHint.value = r.hint || '';
+    okSources.value = r.okSources || [];
     if (!results.value.length) toast('没有找到相关媒体，换个词试试', 'err');
   } catch (e) {
     toast('搜索失败：' + e.message, 'err');
@@ -160,6 +164,8 @@ onMounted(function () {
       <div class="empty-sub">正在从多个公开源检索，约 10-30 秒…</div>
     </div>
 
+    <div v-else-if="sourceHint" class="source-hint">{{ sourceHint }}</div>
+
     <template v-else-if="searched">
       <div class="chips" style="margin-bottom:14px">
         <button
@@ -169,7 +175,10 @@ onMounted(function () {
           :class="{ on: activeKind === k.id }"
           @click="activeKind = k.id"
         >{{ k.label }}</button>
-        <span class="hint" style="margin-left:auto">共 {{ filtered.length }} 条</span>
+        <span v-if="okSources.length" class="hint" style="margin-left:auto">
+          共 {{ filtered.length }} 条 · 来源：{{ okSources.join(' / ') }}
+        </span>
+        <span v-else class="hint" style="margin-left:auto">共 {{ filtered.length }} 条</span>
       </div>
 
       <div v-if="!filtered.length" class="empty">
