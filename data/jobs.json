@@ -1,15 +1,221 @@
 {
   "jobs": [
     {
+      "id": "job-1-mxclfu59",
+      "type": "install",
+      "meta": {
+        "fullName": "mpv-player/mpv"
+      },
+      "status": "done",
+      "startedAt": 1796607032157,
+      "finishedAt": 1796607042308,
+      "error": null,
+      "result": {
+        "fullName": "mpv-player/mpv",
+        "name": "mpv",
+        "dir": "D:\\Programs\\RadarApps\\mpv",
+        "strategy": "release",
+        "assetName": "mpv-v0.42.0-x86_64-pc-windows-msvc-pdb.zip",
+        "tag": "v0.42.0",
+        "installedAt": 1796607042203,
+        "depsNote": "跳过依赖安装"
+      },
+      "events": [
+        {
+          "at": 1796607032169,
+          "phase": "start",
+          "message": "准备安装 mpv-player/mpv"
+        },
+        {
+          "at": 1796607032721,
+          "phase": "plan",
+          "message": "从 Release 下载二进制包 mpv-v0.42.0-x86_64-pc-windows-msvc-pdb.zip"
+        },
+        {
+          "at": 1796607032726,
+          "phase": "download",
+          "percent": 0,
+          "message": "开始下载 mpv-v0.42.0-x86_64-pc-windows-msvc-pdb.zip"
+        },
+        {
+          "at": 1796607032735,
+          "phase": "download",
+          "percent": 0,
+          "message": "通过代理 http://127.0.0.1:7890 下载"
+        },
+        {
+          "at": 1796607034626,
+          "phase": "download",
+          "percent": 1,
+          "bytes": 488820,
+          "totalBytes": 55009768,
+          "speed": 1201032,
+          "etaSec": 45,
+          "message": "下载中 477 KB / 52.5 MB · 1.1 MB/s · 剩余 45 秒"
+        },
+        {
+          "at": 1796607035025,
+          "phase": "download",
+          "percent": 7,
+          "bytes": 3683700,
+          "totalBytes": 55009768,
+          "speed": 3236882,
+          "etaSec": 16,
+          "message": "下载中 3.5 MB / 52.5 MB · 3.1 MB/s · 剩余 16 秒"
+        },
+        {
+          "at": 1796607035434,
+          "phase": "download",
+          "percent": 15,
+          "bytes": 7992692,
+          "totalBytes": 55009768,
+          "speed": 5426447,
+          "etaSec": 9,
+          "message": "下载中 7.6 MB / 52.5 MB · 5.2 MB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796607035838,
+          "phase": "download",
+          "percent": 23,
+          "bytes": 12860082,
+          "totalBytes": 55009768,
+          "speed": 7412912,
+          "etaSec": 6,
+          "message": "下载中 12.3 MB / 52.5 MB · 7.1 MB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796607036241,
+          "phase": "download",
+          "percent": 30,
+          "bytes": 16710322,
+          "totalBytes": 55009768,
+          "speed": 8055222,
+          "etaSec": 5,
+          "message": "下载中 15.9 MB / 52.5 MB · 7.7 MB/s · 剩余 5 秒"
+        },
+        {
+          "at": 1796607036649,
+          "phase": "download",
+          "percent": 37,
+          "bytes": 20232882,
+          "totalBytes": 55009768,
+          "speed": 8228773,
+          "etaSec": 4,
+          "message": "下载中 19.3 MB / 52.5 MB · 7.8 MB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796607037060,
+          "phase": "download",
+          "percent": 43,
+          "bytes": 23771730,
+          "totalBytes": 55009768,
+          "speed": 8343242,
+          "etaSec": 4,
+          "message": "下载中 22.7 MB / 52.5 MB · 8.0 MB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796607037466,
+          "phase": "download",
+          "percent": 49,
+          "bytes": 27081298,
+          "totalBytes": 55009768,
+          "speed": 8285763,
+          "etaSec": 3,
+          "message": "下载中 25.8 MB / 52.5 MB · 7.9 MB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796607037868,
+          "phase": "download",
+          "percent": 56,
+          "bytes": 30620242,
+          "totalBytes": 55009768,
+          "speed": 8441037,
+          "etaSec": 3,
+          "message": "下载中 29.2 MB / 52.5 MB · 8.1 MB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796607038269,
+          "phase": "download",
+          "percent": 62,
+          "bytes": 34173377,
+          "totalBytes": 55009768,
+          "speed": 8566932,
+          "etaSec": 2,
+          "message": "下载中 32.6 MB / 52.5 MB · 8.2 MB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796607038671,
+          "phase": "download",
+          "percent": 68,
+          "bytes": 37351873,
+          "totalBytes": 55009768,
+          "speed": 8368864,
+          "etaSec": 2,
+          "message": "下载中 35.6 MB / 52.5 MB · 8.0 MB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796607039072,
+          "phase": "download",
+          "percent": 75,
+          "bytes": 40989121,
+          "totalBytes": 55009768,
+          "speed": 8579338,
+          "etaSec": 2,
+          "message": "下载中 39.1 MB / 52.5 MB · 8.2 MB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796607039472,
+          "phase": "download",
+          "percent": 83,
+          "bytes": 45610481,
+          "totalBytes": 55009768,
+          "speed": 9471557,
+          "etaSec": 1,
+          "message": "下载中 43.5 MB / 52.5 MB · 9.0 MB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796607039875,
+          "phase": "download",
+          "percent": 92,
+          "bytes": 50607601,
+          "totalBytes": 55009768,
+          "speed": 10359284,
+          "etaSec": 0,
+          "message": "下载中 48.3 MB / 52.5 MB · 9.9 MB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796607040213,
+          "phase": "download",
+          "percent": 100,
+          "bytes": 55009768,
+          "totalBytes": 55009768,
+          "speed": 10359284,
+          "etaSec": 0,
+          "message": "下载完成 52.5 MB · 平均 8.8 MB/s"
+        },
+        {
+          "at": 1796607040216,
+          "phase": "extract",
+          "message": "解压归档…"
+        },
+        {
+          "at": 1796607042214,
+          "phase": "done",
+          "percent": 100,
+          "message": "安装完成 → D:\\Programs\\RadarApps\\mpv"
+        }
+      ]
+    },
+    {
       "id": "job-1-mxbw8ox7",
       "type": "collect",
-      "meta": {
-        "extraQueries": 0
-      },
       "status": "cancelled",
       "startedAt": 1796564708395,
       "finishedAt": 1796564786786,
       "error": "用户手动取消采集",
+      "meta": {
+        "extraQueries": 0
+      },
       "result": null,
       "events": [
         {

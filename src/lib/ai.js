@@ -268,6 +268,7 @@ export async function suggestKeywords(input) {
 export async function summarizeItems(items, opts) {
   const cfg = loadAiConfig();
   if (!isAiReady(cfg)) return { map: new Map(), skipped: aiReadyReason(cfg) };
+  // 单次请求太多会撞上 maxTokens 上限、输出被截断成非法 JSON，所以按批处理
   const list = (items || []).slice(0, Number(opts && opts.limit ? opts.limit : cfg.summarizeBudget));
   if (!list.length) return { map: new Map() };
 
@@ -293,25 +294,41 @@ export async function summarizeItems(items, opts) {
     source: it.source || ''
   }));
 
-  const r = await chat(
-    [
-      { role: 'system', content: sys },
-      { role: 'user', content: JSON.stringify({ items: payload }) }
-    ],
-    { maxTokens: Math.min(4000, 120 * list.length + 300) }
-  );
-  const parsed = extractJson(r.text);
-  const arr = (parsed && (parsed.items || parsed)) || [];
+  // 分批请求：每批 8 条，避免输出被 maxTokens 截断导致 JSON 不完整。
+  // 注意 maxTokens 要按「中文速览 + 思考 token」估，deepseek-flash 会先输出 reasoning_content，
+  // 预算给小了就会只拿到半截 JSON（表现为 map.size === 0，很隐蔽）。
   const map = new Map();
-  if (Array.isArray(arr)) {
-    for (const row of arr) {
-      if (!row || !row.id) continue;
-      const s = String(row.summaryZh || '').trim();
-      const t = String(row.titleZh || '').trim();
-      if (!s && !t) continue;
-      if (s && !hasCJK(s)) continue;
-      map.set(String(row.id), { summaryZh: s, titleZh: t });
+  let rawAll = '';
+  let usage = null;
+  const BATCH = 8;
+  for (let start = 0; start < list.length; start += BATCH) {
+    const batch = list.slice(start, start + BATCH);
+    const batchPayload = payload.slice(start, start + BATCH);
+    try {
+      const r = await chat(
+        [
+          { role: 'system', content: sys },
+          { role: 'user', content: JSON.stringify({ items: batchPayload }) }
+        ],
+        { maxTokens: Math.min(8000, 260 * batch.length + 2000) }
+      );
+      rawAll += r.text;
+      usage = r.usage || usage;
+      const parsed = extractJson(r.text);
+      const arr = (parsed && (parsed.items || parsed)) || [];
+      if (!Array.isArray(arr)) continue;
+      for (const row of arr) {
+        if (!row || !row.id) continue;
+        const s = String(row.summaryZh || '').trim();
+        const t = String(row.titleZh || '').trim();
+        if (!s && !t) continue;
+        if (s && !hasCJK(s)) continue;
+        map.set(String(row.id), { summaryZh: s, titleZh: t });
+      }
+    } catch (e) {
+      // 单批失败不影响其它批次，继续
+      continue;
     }
   }
-  return { map, raw: r.text, usage: r.usage };
+  return { map, raw: rawAll, usage };
 }
