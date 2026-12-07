@@ -2,10 +2,7 @@
   "enabled": true,
   "custom": [
     {
-      "q": "pdf converter"
-    },
-    {
-      "q": "markdown editor"
+      "q": "Domain Drive Design"
     }
   ]
 }

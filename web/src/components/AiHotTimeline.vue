@@ -56,9 +56,19 @@ onMounted(load);
 
     <template v-else>
       <div v-if="daily && daily.lead" class="ah-lead">
-        <div class="ah-lead-tag">今日头条</div>
-        <h3>{{ daily.lead.title }}</h3>
+        <div class="ah-lead-tag">
+          今日头条
+          <span v-if="daily.lead.source" class="ah-lead-src">· {{ daily.lead.source }}</span>
+        </div>
+        <h3>
+          <a v-if="daily.lead.url" :href="daily.lead.url" target="_blank" rel="noopener">{{ daily.lead.title }}</a>
+          <span v-else>{{ daily.lead.title }}</span>
+        </h3>
         <p>{{ daily.lead.leadParagraph }}</p>
+        <div class="ah-lead-actions">
+          <a v-if="daily.lead.url" :href="daily.lead.url" target="_blank" rel="noopener" class="ah-link">阅读原文 ↗</a>
+          <a v-if="daily.dailyUrl" :href="daily.dailyUrl" target="_blank" rel="noopener" class="ah-link muted">AIHOT 日报 ↗</a>
+        </div>
       </div>
 
       <div class="ah-timeline">
@@ -85,11 +95,21 @@ onMounted(load);
         </button>
       </div>
 
+      <div v-if="daily && (daily.highlights || []).length" class="ah-highlights">
+        <h4>本期精选</h4>
+        <div v-for="h in daily.highlights" :key="h.id || h.title" class="ah-hl-item">
+          <a :href="h.url" target="_blank" rel="noopener">{{ h.title }}</a>
+          <p>{{ h.summary }}</p>
+          <div v-if="h.source" class="ah-hl-src">{{ h.source }}</div>
+        </div>
+      </div>
+
       <div v-if="daily && (daily.sections || []).length" class="ah-daily">
         <div v-for="(sec, si) in daily.sections" :key="si" class="ah-sec">
           <h4>{{ sec.label }}</h4>
           <div v-for="(it, ii) in sec.items" :key="ii" class="ah-sec-item">
-            <a :href="it.url" target="_blank" rel="noopener">{{ it.title }}</a>
+            <a v-if="it.url" :href="it.url" target="_blank" rel="noopener">{{ it.title }}</a>
+            <span v-else class="ah-sec-title">{{ it.title }}</span>
             <p>{{ it.summary }}</p>
           </div>
         </div>

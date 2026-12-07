@@ -98,9 +98,43 @@ export async function fetchDaily(date) {
   const j = await getJSON(p);
   const r = j.report || {};
   log('  AIHOT 日报 → ' + (r.date || '?'));
+  // 日报页链接：lead 本身没有原文 url，但整期报告有 aihot 页
+  const dailyUrl = (r.links && r.links.aihot) || (r.date ? BASE + '/daily/' + r.date : '');
+  // 头条的原文链接：用标题去 highlights 里找同一条
+  let lead = null;
+  if (r.lead) {
+    const leadTitle = String(r.lead.title || '');
+    // 头条可能是 highlights 里的，也可能在 sections 里，两处都找
+    const secItems = [];
+    for (const s of r.sections || []) {
+      for (const it of s.items || []) secItems.push(it);
+    }
+    const cands = [...(r.highlights || []).map(function (h) {
+      return { title: h.title, url: (h.links && (h.links.original || h.links.aihot)) || '', source: (h.source && h.source.name) || '' };
+    }), ...secItems.map(function (it) {
+      // 注意：sections 里的项用的是 links.original / links.aihot，不是顶层 url
+      const u = (it.links && (it.links.original || it.links.aihot)) || it.url || '';
+      return { title: it.title, url: u, source: (it.source && it.source.name) || it.source || '' };
+    })];
+    const key = leadTitle.replace(/[\s，。、：""''（）()《》]/g, '').slice(0, 14);
+    const hit = cands.find(function (c) {
+      if (!c.title) return false;
+      const ct = String(c.title).replace(/[\s，。、：""''（）()《》]/g, '');
+      return ct.indexOf(key) !== -1 || key.indexOf(ct.slice(0, 14)) !== -1;
+    });
+    lead = {
+      title: leadTitle,
+      leadParagraph: r.lead.leadParagraph || '',
+      url: (hit && hit.url) || dailyUrl,
+      dailyUrl: dailyUrl,
+      source: (hit && hit.source) || '',
+      linked: !!(hit && hit.url)
+    };
+  }
   return {
     date: r.date || '',
-    lead: r.lead || null,
+    dailyUrl: dailyUrl,
+    lead: lead,
     sections: (r.sections || []).map(function (s) {
       return {
         label: s.label,
@@ -114,7 +148,15 @@ export async function fetchDaily(date) {
         })
       };
     }),
-    highlights: r.highlights || [],
+    highlights: (r.highlights || []).map(function (h) {
+      return {
+        id: h.id || '',
+        title: h.title || '',
+        summary: h.summary || '',
+        source: (h.source && h.source.name) || '',
+        url: (h.links && (h.links.original || h.links.aihot)) || ''
+      };
+    }),
     flashes: r.flashes || []
   };
 }
