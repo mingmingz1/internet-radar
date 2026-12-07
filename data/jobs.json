@@ -1,17 +1,330 @@
 {
   "jobs": [
     {
+      "id": "job-1-mxdeunpp",
+      "type": "media-download",
+      "meta": {
+        "title": "Test Video"
+      },
+      "status": "done",
+      "startedAt": 1796656432525,
+      "finishedAt": 1796656465053,
+      "error": null,
+      "result": {
+        "file": "C:\\Users\\AYxx4\\RadarMedia\\Test Video-360p (1).mp4",
+        "size": 541705,
+        "elapsed": 31
+      },
+      "events": [
+        {
+          "at": 1796656432533,
+          "phase": "start",
+          "message": "准备下载 Test Video"
+        },
+        {
+          "at": 1796656432534,
+          "phase": "resolve",
+          "message": "解析下载地址…"
+        },
+        {
+          "at": 1796656433663,
+          "phase": "download",
+          "percent": 0,
+          "totalBytes": 541705,
+          "message": "开始下载 Test Video-360p (1).mp4"
+        },
+        {
+          "at": 1796656436111,
+          "phase": "download",
+          "percent": 3,
+          "bytes": 16384,
+          "totalBytes": 541705,
+          "speed": 28297,
+          "etaSec": 19,
+          "message": "下载中 16 KB / 529 KB · 28 KB/s · 剩余 19 秒"
+        },
+        {
+          "at": 1796656436975,
+          "phase": "download",
+          "percent": 8,
+          "bytes": 40960,
+          "totalBytes": 541705,
+          "speed": 28341,
+          "etaSec": 18,
+          "message": "下载中 40 KB / 529 KB · 28 KB/s · 剩余 18 秒"
+        },
+        {
+          "at": 1796656437553,
+          "phase": "download",
+          "percent": 12,
+          "bytes": 65536,
+          "totalBytes": 541705,
+          "speed": 32595,
+          "etaSec": 15,
+          "message": "下载中 64 KB / 529 KB · 32 KB/s · 剩余 15 秒"
+        },
+        {
+          "at": 1796656437987,
+          "phase": "download",
+          "percent": 18,
+          "bytes": 98304,
+          "totalBytes": 541705,
+          "speed": 45467,
+          "etaSec": 10,
+          "message": "下载中 96 KB / 529 KB · 44 KB/s · 剩余 10 秒"
+        },
+        {
+          "at": 1796656438426,
+          "phase": "download",
+          "percent": 26,
+          "bytes": 139264,
+          "totalBytes": 541705,
+          "speed": 59818,
+          "etaSec": 7,
+          "message": "下载中 136 KB / 529 KB · 58 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796656439571,
+          "phase": "download",
+          "percent": 30,
+          "bytes": 163840,
+          "totalBytes": 541705,
+          "speed": 48312,
+          "etaSec": 8,
+          "message": "下载中 160 KB / 529 KB · 47 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796656440145,
+          "phase": "download",
+          "percent": 38,
+          "bytes": 204800,
+          "totalBytes": 541705,
+          "speed": 55226,
+          "etaSec": 6,
+          "message": "下载中 200 KB / 529 KB · 54 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796656440988,
+          "phase": "download",
+          "percent": 39,
+          "bytes": 212992,
+          "totalBytes": 541705,
+          "speed": 41573,
+          "etaSec": 8,
+          "message": "下载中 208 KB / 529 KB · 41 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796656441562,
+          "phase": "download",
+          "percent": 42,
+          "bytes": 229376,
+          "totalBytes": 541705,
+          "speed": 37664,
+          "etaSec": 8,
+          "message": "下载中 224 KB / 529 KB · 37 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796656442420,
+          "phase": "download",
+          "percent": 45,
+          "bytes": 245760,
+          "totalBytes": 541705,
+          "speed": 32094,
+          "etaSec": 9,
+          "message": "下载中 240 KB / 529 KB · 31 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796656445815,
+          "phase": "download",
+          "percent": 50,
+          "bytes": 270336,
+          "totalBytes": 541705,
+          "speed": 24637,
+          "etaSec": 11,
+          "message": "下载中 264 KB / 529 KB · 24 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796656447640,
+          "phase": "download",
+          "percent": 51,
+          "bytes": 278528,
+          "totalBytes": 541705,
+          "speed": 18593,
+          "etaSec": 14,
+          "message": "下载中 272 KB / 529 KB · 18 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796656448728,
+          "phase": "download",
+          "percent": 54,
+          "bytes": 294912,
+          "totalBytes": 541705,
+          "speed": 17533,
+          "etaSec": 14,
+          "message": "下载中 288 KB / 529 KB · 17 KB/s · 剩余 14 秒"
+        },
+        {
+          "at": 1796656449358,
+          "phase": "download",
+          "percent": 57,
+          "bytes": 311296,
+          "totalBytes": 541705,
+          "speed": 20075,
+          "etaSec": 11,
+          "message": "下载中 304 KB / 529 KB · 20 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796656451878,
+          "phase": "download",
+          "percent": 60,
+          "bytes": 327680,
+          "totalBytes": 541705,
+          "speed": 16003,
+          "etaSec": 13,
+          "message": "下载中 320 KB / 529 KB · 16 KB/s · 剩余 13 秒"
+        },
+        {
+          "at": 1796656452675,
+          "phase": "download",
+          "percent": 64,
+          "bytes": 344064,
+          "totalBytes": 541705,
+          "speed": 17369,
+          "etaSec": 11,
+          "message": "下载中 336 KB / 529 KB · 17 KB/s · 剩余 11 秒"
+        },
+        {
+          "at": 1796656454795,
+          "phase": "download",
+          "percent": 67,
+          "bytes": 360448,
+          "totalBytes": 541705,
+          "speed": 14478,
+          "etaSec": 13,
+          "message": "下载中 352 KB / 529 KB · 14 KB/s · 剩余 13 秒"
+        },
+        {
+          "at": 1796656455990,
+          "phase": "download",
+          "percent": 70,
+          "bytes": 376832,
+          "totalBytes": 541705,
+          "speed": 14244,
+          "etaSec": 12,
+          "message": "下载中 368 KB / 529 KB · 14 KB/s · 剩余 12 秒"
+        },
+        {
+          "at": 1796656456800,
+          "phase": "download",
+          "percent": 73,
+          "bytes": 393216,
+          "totalBytes": 541705,
+          "speed": 16039,
+          "etaSec": 9,
+          "message": "下载中 384 KB / 529 KB · 16 KB/s · 剩余 9 秒"
+        },
+        {
+          "at": 1796656457933,
+          "phase": "download",
+          "percent": 76,
+          "bytes": 409600,
+          "totalBytes": 541705,
+          "speed": 15566,
+          "etaSec": 8,
+          "message": "下载中 400 KB / 529 KB · 15 KB/s · 剩余 8 秒"
+        },
+        {
+          "at": 1796656459298,
+          "phase": "download",
+          "percent": 80,
+          "bytes": 434176,
+          "totalBytes": 541705,
+          "speed": 16297,
+          "etaSec": 7,
+          "message": "下载中 424 KB / 529 KB · 16 KB/s · 剩余 7 秒"
+        },
+        {
+          "at": 1796656459777,
+          "phase": "download",
+          "percent": 82,
+          "bytes": 442368,
+          "totalBytes": 541705,
+          "speed": 16539,
+          "etaSec": 6,
+          "message": "下载中 432 KB / 529 KB · 16 KB/s · 剩余 6 秒"
+        },
+        {
+          "at": 1796656460936,
+          "phase": "download",
+          "percent": 85,
+          "bytes": 458752,
+          "totalBytes": 541705,
+          "speed": 15818,
+          "etaSec": 5,
+          "message": "下载中 448 KB / 529 KB · 15 KB/s · 剩余 5 秒"
+        },
+        {
+          "at": 1796656461726,
+          "phase": "download",
+          "percent": 88,
+          "bytes": 475136,
+          "totalBytes": 541705,
+          "speed": 17294,
+          "etaSec": 4,
+          "message": "下载中 464 KB / 529 KB · 17 KB/s · 剩余 4 秒"
+        },
+        {
+          "at": 1796656462523,
+          "phase": "download",
+          "percent": 91,
+          "bytes": 491520,
+          "totalBytes": 541705,
+          "speed": 18273,
+          "etaSec": 3,
+          "message": "下载中 480 KB / 529 KB · 18 KB/s · 剩余 3 秒"
+        },
+        {
+          "at": 1796656462922,
+          "phase": "download",
+          "percent": 94,
+          "bytes": 507904,
+          "totalBytes": 541705,
+          "speed": 25141,
+          "etaSec": 1,
+          "message": "下载中 496 KB / 529 KB · 25 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796656465044,
+          "phase": "download",
+          "percent": 97,
+          "bytes": 524288,
+          "totalBytes": 541705,
+          "speed": 19914,
+          "etaSec": 1,
+          "message": "下载中 512 KB / 529 KB · 19 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796656465052,
+          "phase": "done",
+          "percent": 100,
+          "bytes": 541705,
+          "totalBytes": 541705,
+          "message": "已保存到 C:\\Users\\AYxx4\\RadarMedia\\Test Video-360p (1).mp4（529 KB）"
+        }
+      ]
+    },
+    {
       "id": "job-2-mxczdy0m",
       "type": "collect",
+      "status": "cancelled",
+      "startedAt": 1796630458486,
+      "finishedAt": 1796630529924,
+      "error": "用户手动取消采集",
       "meta": {
         "extraQueries": 0,
         "mode": "ai",
         "prompt": "帮我找生活娱乐类的小工具"
       },
-      "status": "cancelled",
-      "startedAt": 1796630458486,
-      "finishedAt": 1796630529924,
-      "error": "用户手动取消采集",
       "result": null,
       "events": [
         {

@@ -5,8 +5,9 @@ import RadarView from './components/RadarView.vue';
 import InstalledView from './components/InstalledView.vue';
 import JobsView from './components/JobsView.vue';
 import SettingsView from './components/SettingsView.vue';
+import MediaView from './components/MediaView.vue';
 
-const VALID_TABS = ['radar', 'installed', 'jobs', 'settings'];
+const VALID_TABS = ['radar', 'media', 'installed', 'jobs', 'settings'];
 function tabFromHash() {
   const h = (location.hash || '').replace(/^#\/?/, '');
   return VALID_TABS.indexOf(h) !== -1 ? h : 'radar';
@@ -14,6 +15,7 @@ function tabFromHash() {
 const tab = ref(tabFromHash());
 const tabs = [
   { id: 'radar', label: '今日雷达' },
+  { id: 'media', label: '媒体资源' },
   { id: 'installed', label: '已安装' },
   { id: 'jobs', label: '任务' },
   { id: 'settings', label: '设置' }
@@ -178,6 +180,7 @@ window.addEventListener('hashchange', function () {
         <RadarView v-show="tab === 'radar'" :refresh-key="refreshKey" />
         <InstalledView v-show="tab === 'installed'" :refresh-key="refreshKey" />
         <JobsView v-show="tab === 'jobs'" :refresh-key="refreshKey" />
+        <MediaView v-show="tab === 'media'" />
         <SettingsView v-show="tab === 'settings'" />
       </div>
 

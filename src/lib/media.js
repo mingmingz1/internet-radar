@@ -1,0 +1,469 @@
+// 媒体资源模块：搜索全网合法公开媒体 → 下载到本地 → 本地播放
+// 设计原则：
+//   1. 只接**明确合法可分发**的源（CC / 公共领域），不碰盗版站
+//   2. 所有网络请求走统一的 fetchText，自动带代理
+//   3. 下载复用 jobs.js 的进度机制，支持取消
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { DATA_DIR, ensureDir, fetchText, log, readJSON, writeJSON } from './util.js';
+
+const LIB_FILE = path.join(DATA_DIR, 'media-library.json');
+const UA = 'internet-radar/2.0 (+local desktop; media module)';
+
+/** 支持的源，全部是公共领域 / CC 授权的公开内容 */
+export const SOURCES = [
+  {
+    id: 'peertube',
+    name: 'PeerTube',
+    kind: 'video',
+    desc: '去中心化视频平台，内容多为 CC 授权',
+    instances: ['https://peertube.tv', 'https://tube.tchncs.de', 'https://framatube.org', 'https://tilvids.com']
+  },
+  {
+    id: 'librivox',
+    name: 'LibriVox',
+    kind: 'audio',
+    desc: '公共领域有声书，全部由志愿者朗读'
+  },
+  {
+    id: 'wikimedia',
+    name: 'Wikimedia Commons',
+    kind: 'mixed',
+    desc: '维基共享资源，图片 / 音频 / 视频'
+  },
+  {
+    id: 'archive',
+    name: 'Internet Archive',
+    kind: 'mixed',
+    desc: '互联网档案馆，海量公共领域影视与音频'
+  }
+];
+
+/* ---------------- 基础 HTTP ---------------- */
+
+async function getJSON(url, timeoutMs) {
+  // 注意：项目里的 fetchText 直接返回字符串（不是 Response），失败会抛异常
+  const text = await fetchText(url, { timeout: timeoutMs || 20000, retries: 1, headers: { accept: 'application/json' } });
+  return JSON.parse(text);
+}
+
+/** PeerTube：先拿实例的搜索接口 */
+async function searchPeerTube(q, limit) {
+  const out = [];
+  for (const base of SOURCES[0].instances) {
+    try {
+      const j = await getJSON(base + '/api/v1/search/videos?search=' + encodeURIComponent(q) + '&count=' + Math.min(limit, 8) + '&nsfw=false', 18000);
+      for (const v of j.data || []) {
+        out.push({
+          source: 'peertube',
+          sourceName: 'PeerTube',
+          id: base + '|' + v.uuid,
+          externalId: v.uuid,
+          instance: base,
+          title: v.name || '',
+          description: String(v.truncatedDescription || v.description || '').slice(0, 300),
+          thumbnail: v.thumbnailPath ? (v.isLocal === false && v.account && v.account.host ? 'https://' + v.account.host + v.thumbnailPath : base + v.thumbnailPath) : '',
+          duration: v.duration || 0,
+          publishedAt: v.publishedAt || '',
+          author: (v.account && (v.account.displayName || v.account.name)) || '',
+          licence: (v.licence && v.licence.label) || 'Unknown',
+          kind: 'video',
+          watchUrl: v.url || '',
+          views: v.views || 0
+        });
+      }
+    } catch (e) {
+      // 单个实例失败不影响其它
+    }
+  }
+  return out;
+}
+
+/** LibriVox：公共领域有声书 */
+async function searchLibriVox(q, limit) {
+  try {
+    const j = await getJSON('https://librivox.org/api/feed/audiobooks/?title=' + encodeURIComponent('^' + q) + '&limit=' + Math.min(limit, 10) + '&format=json&extended=1', 22000);
+    const books = j.books || [];
+    return books.map(function (b) {
+      const sec = (b.sections && b.sections[0]) || null;
+      return {
+        source: 'librivox',
+        sourceName: 'LibriVox',
+        id: 'librivox|' + b.id,
+        externalId: b.id,
+        title: b.title || '',
+        description: String(b.description || '').replace(/<[^>]+>/g, '').slice(0, 300),
+        thumbnail: '',
+        duration: b.totaltimesecs || 0,
+        publishedAt: '',
+        author: (b.authors && b.authors[0] && (b.authors[0].first_name + ' ' + b.authors[0].last_name)) || '',
+        licence: 'Public Domain',
+        kind: 'audio',
+        watchUrl: b.url_librivox || '',
+        zipUrl: b.url_zip_file || '',
+        sections: (b.sections || []).length
+      };
+    });
+  } catch (e) { return []; }
+}
+
+/** Wikimedia Commons：图片/音视频 */
+async function searchWikimedia(q, limit) {
+  try {
+    const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search' +
+      '&gsrsearch=' + encodeURIComponent(q) + '&gsrlimit=' + Math.min(limit, 10) + '&gsrnamespace=6' +
+      '&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=400';
+    const j = await getJSON(url, 22000);
+    const pages = (j.query && j.query.pages) || {};
+    return Object.values(pages).map(function (p) {
+      const ii = (p.imageinfo && p.imageinfo[0]) || {};
+      const meta = ii.extmetadata || {};
+      const mime = ii.mime || '';
+      const kind = mime.indexOf('video') === 0 ? 'video' : (mime.indexOf('audio') === 0 ? 'audio' : 'image');
+      return {
+        source: 'wikimedia',
+        sourceName: 'Wikimedia',
+        id: 'commons|' + p.pageid,
+        externalId: String(p.pageid),
+        title: String(p.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''),
+        description: String((meta.ImageDescription && meta.ImageDescription.value) || '').replace(/<[^>]+>/g, '').slice(0, 300),
+        thumbnail: ii.thumburl || '',
+        duration: 0,
+        publishedAt: '',
+        author: String((meta.Artist && meta.Artist.value) || '').replace(/<[^>]+>/g, '').slice(0, 80),
+        licence: String((meta.LicenseShortName && meta.LicenseShortName.value) || 'See page'),
+        kind: kind,
+        size: ii.size || 0,
+        mime: mime,
+        watchUrl: ii.descriptionurl || ('https://commons.wikimedia.org/wiki/' + p.title),
+        downloadUrl: ii.url || ''
+      };
+    });
+  } catch (e) { return []; }
+}
+
+/** Internet Archive：公共领域影视/音频（可能不可达，超时即跳过） */
+async function searchArchive(q, limit) {
+  try {
+    const q2 = 'collection:(feature_films OR audio_music OR moviesandfilms) AND (' + q + ')';
+    const url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q2) +
+      '&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=year&fl%5B%5D=description&fl%5B%5D=mediatype' +
+      '&rows=' + Math.min(limit, 10) + '&output=json';
+    const j = await getJSON(url, 12000);
+    const docs = (j.response && j.response.docs) || [];
+    return docs.map(function (d) {
+      return {
+        source: 'archive',
+        sourceName: 'Internet Archive',
+        id: 'ia|' + d.identifier,
+        externalId: d.identifier,
+        title: Array.isArray(d.title) ? d.title[0] : (d.title || ''),
+        description: String(Array.isArray(d.description) ? d.description[0] : (d.description || '')).replace(/<[^>]+>/g, '').slice(0, 300),
+        thumbnail: 'https://archive.org/services/img/' + d.identifier,
+        duration: 0,
+        publishedAt: d.year ? String(d.year) : '',
+        author: '',
+        licence: 'See item page',
+        kind: d.mediatype === 'audio' ? 'audio' : 'video',
+        watchUrl: 'https://archive.org/details/' + d.identifier
+      };
+    });
+  } catch (e) { return []; }
+}
+
+/** 汇总搜索 */
+export async function searchMedia(query, opts) {
+  const o = opts || {};
+  const q = String(query || '').trim();
+  if (!q) return { items: [], errors: [], query: '' };
+  const limit = Math.min(Number(o.limit || 6), 10);
+  const want = Array.isArray(o.sources) && o.sources.length ? o.sources : ['peertube', 'wikimedia', 'librivox', 'archive'];
+
+  const tasks = [];
+  if (want.indexOf('peertube') !== -1) tasks.push(searchPeerTube(q, limit).catch(function () { return []; }));
+  if (want.indexOf('wikimedia') !== -1) tasks.push(searchWikimedia(q, limit).catch(function () { return []; }));
+  if (want.indexOf('librivox') !== -1) tasks.push(searchLibriVox(q, limit).catch(function () { return []; }));
+  if (want.indexOf('archive') !== -1) tasks.push(searchArchive(q, limit).catch(function () { return []; }));
+
+  const results = await Promise.all(tasks);
+  let items = [];
+  const errors = [];
+  results.forEach(function (arr) { items = items.concat(arr); });
+
+  // 排序：有缩略图的优先，再按播放量/时长
+  items.sort(function (a, b) {
+    const ta = a.thumbnail ? 1 : 0;
+    const tb = b.thumbnail ? 1 : 0;
+    if (ta !== tb) return tb - ta;
+    return (b.views || 0) - (a.views || 0);
+  });
+
+  return { query: q, items: items.slice(0, Number(o.max || 40)), errors: errors };
+}
+
+/* ---------------- 下载 ---------------- */
+
+function libFile() {
+  return readJSON(LIB_FILE, { items: [] }) || { items: [] };
+}
+
+export function listLibrary() {
+  const lib = libFile();
+  return (lib.items || []).filter(function (it) {
+    try { return fs.existsSync(it.file); } catch (e) { return false; }
+  });
+}
+
+function recordMedia(rec) {
+  const lib = libFile();
+  if (!Array.isArray(lib.items)) lib.items = [];
+  lib.items = lib.items.filter(function (x) { return x.id !== rec.id; });
+  lib.items.unshift(rec);
+  writeJSON(LIB_FILE, lib);
+  return rec;
+}
+
+/** 解析某个媒体条目的真实可下载地址 */
+export async function resolveDownload(item) {
+  const it = item || {};
+  const src = String(it.source || '');
+
+  if (src === 'wikimedia' && it.downloadUrl) {
+    return { url: it.downloadUrl, filename: safeFilename(it.title) + guessExt(it.mime || it.downloadUrl) };
+  }
+
+  if (src === 'peertube') {
+    const base = it.instance || 'https://peertube.tv';
+    const j = await getJSON(base + '/api/v1/videos/' + encodeURIComponent(it.externalId), 20000);
+    const files = j.files || [];
+    // 优先挑最小的 mp4（音频或低分辨率），避免动辄 1GB
+    const video = files.filter(function (f) { return f.fileUrl && /\.mp4(\?|$)/i.test(f.fileUrl); })
+      .sort(function (a, b) { return (a.size || 0) - (b.size || 0); });
+    if (video.length) {
+      return { url: video[0].fileUrl, filename: safeFilename(it.title) + '-' + (video[0].resolution ? video[0].resolution.label : 'sd') + '.mp4', size: video[0].size };
+    }
+    const sp = (j.streamingPlaylists || [])[0];
+    if (sp && sp.files && sp.files.length) {
+      const f = sp.files.slice().sort(function (a, b) { return (a.size || 0) - (b.size || 0); })[0];
+      return { url: f.fileUrl, filename: safeFilename(it.title) + '.mp4', size: f.size };
+    }
+    throw new Error('这个视频没有可直接下载的文件（可能是 HLS 流）');
+  }
+
+  if (src === 'librivox') {
+    const j = await getJSON('https://librivox.org/api/feed/audiobooks/?id=' + encodeURIComponent(it.externalId) + '&format=json&extended=1', 20000);
+    const b = (j.books || [])[0];
+    if (!b) throw new Error('LibriVox 找不到这本书');
+    if (b.url_zip_file) {
+      return { url: b.url_zip_file, filename: safeFilename(it.title) + '.zip', isZip: true };
+    }
+    throw new Error('这本书没有打包下载地址');
+  }
+
+  if (src === 'archive') {
+    const j = await getJSON('https://archive.org/metadata/' + encodeURIComponent(it.externalId), 15000);
+    const files = (j.files || []).filter(function (f) {
+      return /\.(mp4|ogv|mp3|ogg|flac)$/i.test(f.name) && Number(f.size || 0) < 800 * 1024 * 1024;
+    }).sort(function (a, b) { return Number(a.size || 0) - Number(b.size || 0); });
+    if (!files.length) throw new Error('这个条目没有可直接下载的媒体文件');
+    const f = files[0];
+    return {
+      url: 'https://archive.org/download/' + encodeURIComponent(it.externalId) + '/' + encodeURIComponent(f.name),
+      filename: safeFilename(it.title) + path.extname(f.name),
+      size: Number(f.size || 0)
+    };
+  }
+
+  throw new Error('未知的媒体来源：' + src);
+}
+
+function safeFilename(s) {
+  return String(s || 'media')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80) || 'media';
+}
+
+function guessExt(mimeOrUrl) {
+  const m = String(mimeOrUrl || '').toLowerCase();
+  const map = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'audio/mpeg': '.mp3', 'audio/ogg': '.ogg', 'video/mp4': '.mp4', 'video/webm': '.webm' };
+  for (const k of Object.keys(map)) if (m.indexOf(k) !== -1) return map[k];
+  const ext = path.extname(m.split('?')[0]);
+  return ext && ext.length <= 5 ? ext : '.bin';
+}
+
+/** 媒体库根目录（默认用户目录下 RadarMedia） */
+export function mediaRoot() {
+  const cfg = readJSON(path.join(DATA_DIR, '..', 'config', 'install.json'), null) || {};
+  const base = cfg.mediaRoot || path.join(os.homedir(), 'RadarMedia');
+  return base;
+}
+
+export const MEDIA_ROOT_DEFAULT = path.join(os.homedir(), 'RadarMedia');
+
+/* ---------------- 下载执行 ---------------- */
+
+const MIME_EXT = {
+  'video/mp4': '.mp4', 'video/webm': '.webm', 'audio/mpeg': '.mp3',
+  'audio/ogg': '.ogg', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'
+};
+
+/**
+ * 流式下载到本地媒体库。
+ * onEvent({ phase, percent, bytes, totalBytes, speed, etaSec, message })
+ * 返回 { size, file, elapsed }
+ */
+export async function downloadMedia(item, opts) {
+  const o = opts || {};
+  const onEvent = o.onEvent || function () {};
+  const shouldAbort = o.shouldAbort || function () { return false; };
+  const cfg = o.config || {};
+
+  onEvent({ phase: 'resolve', message: '解析下载地址…' });
+  const target = await resolveDownload(item);
+
+  const root = mediaRoot();
+  ensureDir(root);
+  let filename = target.filename;
+  let dest = path.join(root, filename);
+  // 重名时加后缀
+  let n = 1;
+  while (fs.existsSync(dest)) {
+    const ext = path.extname(filename);
+    const base = path.basename(filename, ext);
+    dest = path.join(root, base + ' (' + n + ')' + ext);
+    n++;
+  }
+
+  onEvent({ phase: 'download', percent: 0, totalBytes: target.size || 0, message: '开始下载 ' + path.basename(dest) });
+
+  const ctrl = new AbortController();
+  const timeoutMs = Number(cfg.downloadTimeoutMs || 600000);
+  const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+  const t0 = Date.now();
+  let got = 0;
+  let total = Number(target.size || 0);
+
+  try {
+    const res = await fetch(target.url, {
+      signal: ctrl.signal,
+      headers: { 'user-agent': UA, accept: '*/*' },
+      redirect: 'follow'
+    });
+    if (!res.ok) throw new Error('下载失败：HTTP ' + res.status);
+    if (!total) total = Number(res.headers.get('content-length') || 0);
+
+    ensureDir(path.dirname(dest));
+    const out = fs.createWriteStream(dest);
+    const reader = res.body.getReader();
+    let lastAt = Date.now();
+    let lastBytes = 0;
+    let smooth = 0;
+
+    for (;;) {
+      if (shouldAbort()) {
+        ctrl.abort();
+        out.destroy();
+        try { fs.unlinkSync(dest); } catch (e) {}
+        throw new Error('任务已取消');
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      got += value.length;
+      out.write(Buffer.from(value));
+
+      const now = Date.now();
+      if (now - lastAt >= 300) {
+        const inst = (got - lastBytes) / ((now - lastAt) / 1000);
+        smooth = smooth ? smooth * 0.7 + inst * 0.3 : inst;
+        lastAt = now;
+        lastBytes = got;
+        const pct = total ? Math.round(got / total * 100) : null;
+        const eta = total && smooth > 0 ? (total - got) / smooth : 0;
+        onEvent({
+          phase: 'download', percent: pct, bytes: got, totalBytes: total,
+          speed: Math.round(smooth), etaSec: Math.round(eta) || 0,
+          message: '下载中 ' + fmtSize(got) + (total ? ' / ' + fmtSize(total) : '')
+            + ' · ' + fmtSpeed(smooth) + (eta ? ' · 剩余 ' + fmtEta(eta) : '')
+        });
+      }
+    }
+    await new Promise(function (r) { out.end(r); });
+
+    if (!got) throw new Error('下载内容为空');
+
+    const rec = recordMedia({
+      id: item.id || ('media|' + Date.now()),
+      title: item.title || filename,
+      source: item.source,
+      sourceName: item.sourceName || item.source,
+      kind: item.kind || 'video',
+      author: item.author || '',
+      licence: item.licence || '',
+      watchUrl: item.watchUrl || '',
+      file: dest,
+      size: got,
+      downloadedAt: Date.now()
+    });
+
+    onEvent({ phase: 'done', percent: 100, bytes: got, totalBytes: got, message: '已保存到 ' + dest + '（' + fmtSize(got) + '）' });
+    return { size: got, file: dest, elapsed: Math.round((Date.now() - t0) / 1000), record: rec };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function fmtSize(n) {
+  if (!n) return '0 B';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function fmtSpeed(bps) {
+  if (!bps) return '0 B/s';
+  if (bps < 1024) return bps.toFixed(0) + ' B/s';
+  if (bps < 1048576) return (bps / 1024).toFixed(0) + ' KB/s';
+  return (bps / 1048576).toFixed(1) + ' MB/s';
+}
+function fmtEta(sec) {
+  if (!sec || !isFinite(sec)) return '';
+  const s = Math.round(sec);
+  if (s < 60) return s + ' 秒';
+  return Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒';
+}
+
+/** 删除媒体库里的文件 */
+export function removeMedia(id) {
+  const lib = libFile();
+  const hit = (lib.items || []).find(function (x) { return x.id === id; });
+  if (!hit) return { removed: false };
+  try { fs.unlinkSync(hit.file); } catch (e) { /* 文件可能已不在 */ }
+  lib.items = (lib.items || []).filter(function (x) { return x.id !== id; });
+  writeJSON(LIB_FILE, lib);
+  return { removed: true, file: hit.file };
+}
+
+/** 用系统默认播放器打开 */
+export async function openMedia(id, opts) {
+  const o = opts || {};
+  const lib = libFile();
+  const hit = (lib.items || []).find(function (x) { return x.id === id; });
+  if (!hit) throw new Error('媒体库里没有这个条目');
+  if (!fs.existsSync(hit.file)) throw new Error('文件已不存在：' + hit.file);
+  const { spawn } = await import('node:child_process');
+  if (o.player) {
+    // 用指定播放器（如 mpv.exe）
+    spawn(o.player, [hit.file], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  } else if (process.platform === 'win32') {
+    spawn('cmd', ['/c', 'start', '', hit.file], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } else if (process.platform === 'darwin') {
+    spawn('open', [hit.file], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    spawn('xdg-open', [hit.file], { detached: true, stdio: 'ignore' }).unref();
+  }
+  return { file: hit.file, title: hit.title };
+}

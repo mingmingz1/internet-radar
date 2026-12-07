@@ -35,6 +35,20 @@ export const api = {
   collectStatus: function () { return req('/collect/status'); },
 
   // 本地用户数据（收藏 / 搜索历史 / 关注词）
+  // 媒体资源模块
+  mediaSources: function () { return req('/media/sources'); },
+  mediaSearch: function (q, limit) {
+    return req('/media/search?q=' + encodeURIComponent(q) + (limit ? '&limit=' + limit : ''));
+  },
+  mediaLibrary: function () { return req('/media/library'); },
+  mediaDownload: function (item) { return req('/media/download', { method: 'POST', body: { item: item } }); },
+  mediaRemove: function (id) { return req('/media/remove', { method: 'POST', body: { id: id } }); },
+  mediaPlay: function (id) { return req('/media/play', { method: 'POST', body: { id: id } }); },
+
+  trendsAnalysis: function () { return req('/trends/analysis'); },
+  tags: function (date) { return req('/tags' + (date ? '?date=' + date : '')); },
+  auditFile: function (file) { return req('/media/audit', { method: 'POST', body: { file: file } }); },
+
   getFavorites: function () { return req('/favorites'); },
   addFavorite: function (item) { return req('/favorites', { method: 'POST', body: item }); },
   removeFavorite: function (key) { return req('/favorites?key=' + encodeURIComponent(key), { method: 'DELETE' }); },

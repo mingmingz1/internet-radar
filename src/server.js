@@ -11,6 +11,11 @@ import {
 } from './lib/installer.js';
 import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, cancel, setAbort, isRunning } from './lib/jobs.js';
 import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
+import { auditAsset, auditFile } from './lib/audit.js';
+import {
+  SOURCES as MEDIA_SOURCES, searchMedia, downloadMedia, listLibrary as listMediaLibrary,
+  removeMedia, openMedia, mediaRoot
+} from './lib/media.js';
 import {
   listFavorites, addFavorite, removeFavorite,
   listSearches, recordSearch, clearSearches, topSearches,
@@ -202,7 +207,50 @@ function sse(res, job) {
   res.on('close', function () { off(); clearInterval(ping); });
 }
 
-async function serveStatic(req, res, urlPath) {
+/** 直出媒体文件，支持 Range 请求（浏览器 <video> 拖动进度条必需） */
+function serveMediaFile(req, res, file) {
+  const stat = fs.statSync(file);
+  const total = stat.size;
+  const ext = path.extname(file).toLowerCase();
+  const MIME = {
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg',
+    '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac',
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+    '.webp': 'image/webp', '.gif': 'image/gif', '.zip': 'application/zip'
+  };
+  const type = MIME[ext] || 'application/octet-stream';
+  const range = req.headers.range;
+
+  if (range) {
+    const m = /bytes=(\d*)-(\d*)/.exec(range);
+    if (m) {
+      const start = m[1] ? Number(m[1]) : 0;
+      const end = m[2] ? Number(m[2]) : total - 1;
+      if (start >= total || end >= total || start > end) {
+        res.writeHead(416, { 'content-range': 'bytes */' + total });
+        return res.end();
+      }
+      res.writeHead(206, {
+        'content-type': type,
+        'content-length': end - start + 1,
+        'content-range': 'bytes ' + start + '-' + end + '/' + total,
+        'accept-ranges': 'bytes',
+        'cache-control': 'public, max-age=3600'
+      });
+      return fs.createReadStream(file, { start: start, end: end }).pipe(res);
+    }
+  }
+
+  res.writeHead(200, {
+    'content-type': type,
+    'content-length': total,
+    'accept-ranges': 'bytes',
+    'cache-control': 'public, max-age=3600'
+  });
+  return fs.createReadStream(file).pipe(res);
+}
+
+function serveStatic(req, res, urlPath) {
   let rel = urlPath === '/' ? '/index.html' : urlPath;
   let file = path.join(WEB_DIR, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
   if (!file.startsWith(WEB_DIR)) { sendErr(res, 403, '禁止访问'); return; }
@@ -340,12 +388,28 @@ const server = http.createServer(async function (req, res) {
         const job = runCollectJob(extra, { mode: mode, prompt: prompt });
         return sendJSON(res, 202, { jobId: job.id, mode: mode, extraQueries: extra.length, prompt: prompt });
       }
+      if (method === 'POST' && p === '/api/media/audit') {
+        const body = await readBody(req);
+        if (!body || !body.file) return sendErr(res, 400, '缺少 file', 'INVALID_ARGUMENT');
+        return sendJSON(res, 200, await auditFile(body.file));
+      }
       if (method === 'POST' && p === '/api/install/plan') {
         const body = await readBody(req);
         if (!body.fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
         try {
           const plan = await planInstall({ fullName: body.fullName }, loadConfig());
-          return sendJSON(res, 200, { strategy: plan.strategy, assetName: plan.assetName || '', tag: plan.tag || '', note: plan.note, size: plan.size || 0 });
+          // 附一份安全审计，让用户在点「确认安装」前看到风险提示
+          let audit = null;
+          try {
+            audit = await auditAsset({
+              assetName: plan.assetName, size: plan.size, license: plan.license,
+              pushedAt: plan.pushedAt, stars: plan.stars
+            });
+          } catch (e) { audit = null; }
+          return sendJSON(res, 200, {
+            strategy: plan.strategy, assetName: plan.assetName || '', tag: plan.tag || '',
+            note: plan.note, size: plan.size || 0, audit: audit
+          });
         } catch (e) { return sendErr(res, 400, e.message, 'PLAN_FAILED'); }
       }
       if (method === 'POST' && p === '/api/install') {
@@ -372,6 +436,135 @@ const server = http.createServer(async function (req, res) {
         const { spawn } = await import('node:child_process');
         spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
         return sendJSON(res, 200, { opened: dir });
+      }
+      if (method === 'GET' && p === '/api/tags') {
+        // 二级标签：从标题/摘要/话题里聚类，形成可筛选的标签云
+        const date = url.searchParams.get('date') || '';
+        const ed = loadEdition(date);
+        if (!ed) return sendJSON(res, 200, { tags: [], clusters: [] });
+
+        // 标签权重：topics 权重最高，其次标题，再次摘要
+        const weight = new Map();
+        const bump = function (k, w) {
+          if (!k || k.length < 2 || k.length > 20) return;
+          weight.set(k, (weight.get(k) || 0) + w);
+        };
+        for (const it of ed.items || []) {
+          for (const t of it.topics || []) bump(String(t).toLowerCase(), 3);
+          for (const t of it.tags || []) bump(String(t).toLowerCase(), 2);
+          const title = String(it.titleZh || it.title || '');
+          // 抽取标题里的技术名词（英文词）
+          for (const m of title.matchAll(/[A-Za-z][A-Za-z0-9+#.-]{2,15}/g)) bump(m[0].toLowerCase(), 1);
+        }
+
+        // 过滤低价值标签（出现一次且权重低）
+        const tags = [...weight.entries()]
+          .filter(function (e) { return e[1] >= 2; })
+          .sort(function (a, b) { return b[1] - a[1]; })
+          .slice(0, 60)
+          .map(function (e) { return { tag: e[0], weight: e[1] }; });
+
+        // 二级聚类：按项目所属模块 + 主要标签分组
+        const clusters = [];
+        const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        for (const modKey of (mods.order || [])) {
+          const items = (ed.items || []).filter(function (it) { return it.module === modKey; });
+          if (!items.length) continue;
+          // 该模块内的高频标签
+          const local = new Map();
+          for (const it of items) {
+            for (const t of [...(it.topics || []), ...(it.tags || [])]) {
+              const k = String(t).toLowerCase();
+              if (k.length >= 2) local.set(k, (local.get(k) || 0) + 1);
+            }
+          }
+          clusters.push({
+            module: modKey,
+            name: (mods.modules[modKey] && mods.modules[modKey].name) || modKey,
+            count: items.length,
+            keywords: [...local.entries()].sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6).map(function (x) { return x[0]; })
+          });
+        }
+
+        return sendJSON(res, 200, { date: ed.date, tags: tags, clusters: clusters });
+      }
+      if (method === 'GET' && p === '/api/trends/analysis') {
+        // 历史趋势分析：模块增减、工具生命周期、复用率
+        const eds = listEditions().slice(0, 30).reverse();
+        const days = [];
+        const repoSeen = new Map();   // fullName -> [{date, stars}]
+        const moduleSeries = new Map();
+
+        for (const e of eds) {
+          const d = readJSON(path.join(HISTORY_DIR, e.date + '.json'), null);
+          if (!d) continue;
+          const byModule = {};
+          for (const it of d.items || []) {
+            byModule[it.module] = (byModule[it.module] || 0) + 1;
+            if (it.kind === 'repo' && it.fullName) {
+              if (!repoSeen.has(it.fullName)) repoSeen.set(it.fullName, []);
+              repoSeen.get(it.fullName).push({ date: d.date, stars: it.stars || 0, title: it.title || '' });
+            }
+          }
+          for (const k of Object.keys(byModule)) {
+            if (!moduleSeries.has(k)) moduleSeries.set(k, []);
+            moduleSeries.get(k).push({ date: d.date, count: byModule[k] });
+          }
+          days.push({ date: d.date, total: (d.items || []).length, repos: (d.items || []).filter(function (x) { return x.kind === 'repo'; }).length, articles: (d.items || []).filter(function (x) { return x.kind === 'article'; }).length });
+        }
+
+        // 模块趋势：最近一次 vs 上一次 vs 首日
+        const moduleTrend = [];
+        for (const [mod, series] of moduleSeries) {
+          const last = series[series.length - 1];
+          const prev = series[series.length - 2];
+          const first = series[0];
+          moduleTrend.push({
+            module: mod,
+            current: last ? last.count : 0,
+            prev: prev ? prev.count : 0,
+            first: first ? first.count : 0,
+            deltaPrev: last && prev ? last.count - prev.count : 0,
+            deltaFirst: last && first ? last.count - first.count : 0,
+            series: series
+          });
+        }
+        moduleTrend.sort(function (a, b) { return b.deltaFirst - a.deltaFirst; });
+
+        // 工具生命周期：出现次数、首次/最后、星数增长
+        const lifecycle = [];
+        for (const [fullName, arr] of repoSeen) {
+          if (arr.length < 1) continue;
+          const first = arr[0];
+          const last = arr[arr.length - 1];
+          const starGain = last.stars - first.stars;
+          lifecycle.push({
+            fullName: fullName,
+            title: last.title,
+            appearances: arr.length,
+            firstDate: first.date,
+            lastDate: last.date,
+            starGain: starGain,
+            starGainPerDay: arr.length > 1 ? Math.round(starGain / Math.max(1, (new Date(last.date) - new Date(first.date)) / 86400000)) : 0,
+            stillActive: last.date === (days[days.length - 1] || {}).date
+          });
+        }
+        lifecycle.sort(function (a, b) { return b.starGain - a.starGain; });
+
+        const repeatRate = repoSeen.size ? Math.round(lifecycle.filter(function (x) { return x.appearances > 1; }).length / repoSeen.size * 100) : 0;
+
+        return sendJSON(res, 200, {
+          days: days,
+          moduleTrend: moduleTrend,
+          topMovers: lifecycle.slice(0, 15),
+          fading: lifecycle.filter(function (x) { return !x.stillActive && x.appearances > 1; }).slice(0, 10),
+          stats: {
+            editions: days.length,
+            uniqueRepos: repoSeen.size,
+            repeatRate: repeatRate,
+            avgPerDay: days.length ? Math.round(days.reduce(function (s, d) { return s + d.total; }, 0) / days.length) : 0
+          }
+        });
       }
       if (method === 'GET' && p === '/api/trends') {
         const eds = listEditions().slice().reverse();
@@ -592,6 +785,66 @@ const server = http.createServer(async function (req, res) {
         } catch (e) {
           return sendErr(res, 502, 'AI 调用失败：' + e.message, 'AI_UPSTREAM');
         }
+      }
+      /* ---------- 媒体资源模块 ---------- */
+      if (method === 'GET' && p === '/api/media/sources') {
+        return sendJSON(res, 200, { sources: MEDIA_SOURCES, mediaRoot: mediaRoot() });
+      }
+      if (method === 'GET' && p === '/api/media/search') {
+        const q = url.searchParams.get('q') || '';
+        if (!q.trim()) return sendErr(res, 400, '缺少 q 参数', 'INVALID_ARGUMENT');
+        try {
+          const r = await searchMedia(q, {
+            limit: Number(url.searchParams.get('limit') || 6),
+            max: Number(url.searchParams.get('max') || 40)
+          });
+          return sendJSON(res, 200, r);
+        } catch (e) {
+          return sendErr(res, 502, '搜索失败：' + e.message, 'UPSTREAM');
+        }
+      }
+      if (method === 'GET' && p === '/api/media/library') {
+        return sendJSON(res, 200, { items: listMediaLibrary(), mediaRoot: mediaRoot() });
+      }
+      if (method === 'POST' && p === '/api/media/download') {
+        const body = await readBody(req);
+        if (!body || !body.item) return sendErr(res, 400, '缺少 item', 'INVALID_ARGUMENT');
+        const job = createJob('media-download', { title: body.item.title || '' });
+        (async function () {
+          try {
+            emit(job, { phase: 'start', message: '准备下载 ' + (body.item.title || '') });
+            const res2 = await downloadMedia(body.item, {
+              shouldAbort: function () { return job.status === 'cancelled'; },
+              onEvent: function (e) { emit(job, e); },
+              config: loadConfig()
+            });
+            finish(job, { file: res2.file, size: res2.size, elapsed: res2.elapsed });
+          } catch (e) {
+            fail(job, e);
+          }
+        })();
+        return sendJSON(res, 202, { jobId: job.id });
+      }
+      if (method === 'POST' && p === '/api/media/remove') {
+        const body = await readBody(req);
+        if (!body || !body.id) return sendErr(res, 400, '缺少 id', 'INVALID_ARGUMENT');
+        try { return sendJSON(res, 200, removeMedia(body.id)); }
+        catch (e) { return sendErr(res, 500, e.message, 'REMOVE_FAILED'); }
+      }
+      if (method === 'POST' && p === '/api/media/play') {
+        const body = await readBody(req);
+        if (!body || !body.id) return sendErr(res, 400, '缺少 id', 'INVALID_ARGUMENT');
+        try { return sendJSON(res, 200, await openMedia(body.id, { player: body.player || '' })); }
+        catch (e) { return sendErr(res, 400, e.message, 'PLAY_FAILED'); }
+      }
+      if (method === 'GET' && p === '/api/media/file') {
+        // 直出媒体文件给浏览器播放（支持 Range）
+        const id = url.searchParams.get('id') || '';
+        const lib = listMediaLibrary();
+        const hit = lib.find(function (x) { return x.id === id; });
+        if (!hit) return sendErr(res, 404, '媒体库里没有这个条目', 'NOT_FOUND');
+        if (!fs.existsSync(hit.file)) return sendErr(res, 410, '文件已不存在', 'GONE');
+        return serveMediaFile(req, res, hit.file);
       }
       if (p === '/api/favorites') {
         if (method === 'GET') return sendJSON(res, 200, { favorites: listFavorites() });

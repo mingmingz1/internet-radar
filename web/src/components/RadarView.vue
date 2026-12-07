@@ -5,6 +5,7 @@ import { useFavorites } from '../composables/useFavorites.js';
 import { moduleColor, moduleGrad } from '../theme.js';
 import StatsBar from './StatsBar.vue';
 import AiHotTimeline from './AiHotTimeline.vue';
+import TrendAnalysis from './TrendAnalysis.vue';
 
 const props = defineProps({ refreshKey: { type: Number, default: 0 } });
 const toast = inject('toast');
@@ -503,9 +504,11 @@ onUnmounted(function () {
     <div class="view-switch">
       <button class="chip" :class="{ on: viewMode === 'list' }" @click="viewMode = 'list'">📋 本地收录</button>
       <button class="chip" :class="{ on: viewMode === 'aihot' }" @click="viewMode = 'aihot'">🔥 AI 热点时间线</button>
+      <button class="chip" :class="{ on: viewMode === 'trend' }" @click="viewMode = 'trend'">📈 趋势分析</button>
     </div>
 
     <AiHotTimeline v-if="viewMode === 'aihot'" />
+    <TrendAnalysis v-if="viewMode === 'trend'" />
 
     <div v-if="watchHits.length" class="watch-bar">
       <span class="wb-icon">🔔</span>

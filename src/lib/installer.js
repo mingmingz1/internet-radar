@@ -128,10 +128,17 @@ export function parseRepo(item) {
 export async function planInstall(item, cfg) {
   const c = cfg || loadConfig();
   const r = parseRepo(item);
+  // 仓库元数据：安全审计要用到 license / stars / 最近更新
+  const meta = await ghGet(c, '/repos/' + r.owner + '/' + r.repo).catch(function () { return null; });
   const rel = await ghGet(c, '/repos/' + r.owner + '/' + r.repo + '/releases/latest').catch(function () { return null; });
   const asset = rel ? pickAsset(rel.assets) : null;
+  const metaOut = {
+    license: (meta && meta.license && meta.license.spdx_id) || '',
+    stars: (meta && meta.stargazers_count) || 0,
+    pushedAt: (meta && meta.pushed_at) || ''
+  };
   if (asset) {
-    return {
+    return Object.assign({
       strategy: 'release',
       fullName: r.fullName,
       repoName: r.repo,
@@ -140,19 +147,18 @@ export async function planInstall(item, cfg) {
       size: asset.size,
       tag: rel.tag_name || '',
       note: '从 Release 下载二进制包 ' + asset.name
-    };
+    }, metaOut);
   }
-  const meta = await ghGet(c, '/repos/' + r.owner + '/' + r.repo);
   if (!meta) throw new Error('仓库不存在或无权访问: ' + r.fullName);
-  return {
+  return Object.assign({
     strategy: 'git',
     fullName: r.fullName,
     repoName: r.repo,
     url: 'https://github.com/' + r.fullName + '.git',
-    branch: meta.default_branch || 'main',
-    language: meta.language || '',
+    branch: (meta && meta.default_branch) || 'main',
+    language: (meta && meta.language) || '',
     note: '没有可用的 Release 二进制包，改为 git clone 源码'
-  };
+  }, metaOut);
 }
 
 async function downloadTo(url, dest, cfg, onEvent, shouldAbort) {

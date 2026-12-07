@@ -11,6 +11,8 @@ import { buildQuery, discoverByKeywords, keywordContext } from './lib/discover.j
 import { ROOT } from './lib/util.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import { loadAiConfig, publicAiConfig, isAiReady } from './lib/ai.js';
+import { loadConfig } from './lib/installer.js';
+import { searchMedia, downloadMedia, listLibrary as listMediaLib, removeMedia, openMedia, mediaRoot, resolveDownload } from './lib/media.js';
 import {
   listFavorites, addFavorite, removeFavorite,
   listSearches, clearSearches, topSearches,
@@ -316,8 +318,57 @@ const TOOLS = [
         action: { type: 'string', enum: ['list', 'clear'], description: '默认 list' }
       }
     }
+  },
+  {
+    name: 'radar_media_search',
+    description:
+      '**搜索公开版权的影视 / 音乐 / 图片**。用户说"找个电影看"、"想听点古典乐"、"有没有免费素材"时用。' +
+      '只索引公共领域和 CC 授权的公开资源（PeerTube / LibriVox / Wikimedia / Internet Archive），**不含盗版内容**。' +
+      '返回结果里有 licence 字段标明授权方式。搜到后可以用 radar_media_download 下载到本地。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '搜索词，中英文都行' },
+        limit: { type: 'number', description: '每个源取多少条，默认 5，最大 10' }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'radar_media_download',
+    description:
+      '**把媒体下载到本地**。传入 radar_media_search 返回的某一条 item（整个对象），会异步下载到用户的媒体库。' +
+      '立即返回 jobId；大文件需要时间，告诉用户稍等，之后用 radar_media_library 查看结果。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item: { type: 'object', description: 'radar_media_search 返回的单个 item 对象' }
+      },
+      required: ['item']
+    }
+  },
+  {
+    name: 'radar_media_library',
+    description:
+      '**查看本地媒体库**。用户问"我下载了什么"、"本地有哪些片子"时用。' +
+      'action=list 列出（默认）；action=play 用系统播放器播放；action=remove 删除。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'play', 'remove'], description: '默认 list' },
+        id: { type: 'string', description: 'play / remove 时的媒体 id' }
+      }
+    }
   }
 ];
+
+/* ---------- 在途请求计数：stdin 关闭后要等它们跑完 ---------- */
+let pending = 0;
+function pendingCount() { return pending; }
+async function track(promise) {
+  pending++;
+  try { return await promise; } finally { pending--; }
+}
 
 function write(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 function ok(id, payload) { write({ jsonrpc: '2.0', id: id, result: payload }); }
@@ -435,6 +486,54 @@ async function handle(msg) {
       if (name === 'radar_freshness') {
         return text(id, Object.assign({}, editionStatus(), { collecting: collectingNow() }));
       }
+      if (name === 'radar_media_search') {
+        const q = String((args && args.query) || '').trim();
+        if (!q) return err(id, -32602, '缺少 query');
+        const r = await searchMedia(q, { limit: args.limit || 5, max: 40 });
+        return text(id, {
+          query: r.query,
+          total: r.items.length,
+          mediaRoot: mediaRoot(),
+          hint: '选一条传给 radar_media_download 即可下载到本地',
+          items: r.items
+        });
+      }
+      if (name === 'radar_media_download') {
+        const item = args && args.item;
+        if (!item || !item.source) return err(id, -32602, '缺少 item（请传 radar_media_search 返回的完整对象）');
+        const target = await resolveDownload(item);
+        // MCP 是 stdio 无状态，直接同步下载（大文件会等，提前告知用户）
+        const res2 = await downloadMedia(item, {
+          onEvent: function () {},
+          config: loadConfig()
+        });
+        return text(id, {
+          ok: true,
+          file: res2.file,
+          size: res2.size,
+          sizeText: Math.round(res2.size / 1024) + ' KB',
+          elapsed: res2.elapsed,
+          message: '已下载到本地，可用 radar_media_library 播放'
+        });
+      }
+      if (name === 'radar_media_library') {
+        const act = (args && args.action) || 'list';
+        if (act === 'play') {
+          const r = await openMedia(args.id || '');
+          return text(id, { ok: true, playing: r.file, title: r.title });
+        }
+        if (act === 'remove') {
+          return text(id, removeMedia(args.id || ''));
+        }
+        const items = listMediaLib();
+        return text(id, {
+          total: items.length,
+          mediaRoot: mediaRoot(),
+          items: items.map(function (x) {
+            return { id: x.id, title: x.title, source: x.sourceName, kind: x.kind, size: x.size, licence: x.licence, downloadedAt: x.downloadedAt };
+          })
+        });
+      }
       if (name === 'radar_favorites') {
         const act = (args && args.action) || 'list';
         if (act === 'add') {
@@ -502,7 +601,22 @@ process.stdin.on('data', function (chunk) {
     const line = buf.slice(0, idx).trim();
     buf = buf.slice(idx + 1);
     if (!line) continue;
-    try { handle(JSON.parse(line)); } catch (e) { /* 忽略坏行 */ }
+    try { track(handle(JSON.parse(line))); } catch (e) { /* 忽略坏行 */ }
   }
 });
-process.stdin.on('end', function () { process.exit(0); });
+/**
+ * stdin 关闭后不要立刻退出。
+ * 原因：radar_media_search / radar_collect 这类是异步的，如果 stdin 一关就 exit，
+ * 正在跑的请求会被截断，外部看不到任何回复（这个坑很隐蔽）。
+ * 改成：等所有 in-flight 请求结束再退出，最多等 150 秒兜底。
+ */
+process.stdin.on('end', function () {
+  const started = Date.now();
+  const timer = setInterval(function () {
+    const busy = typeof pendingCount === 'function' ? pendingCount() : 0;
+    if (busy === 0 || Date.now() - started > 150000) {
+      clearInterval(timer);
+      process.exit(0);
+    }
+  }, 200);
+});
