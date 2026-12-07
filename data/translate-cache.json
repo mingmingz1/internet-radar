@@ -440,5 +440,6 @@
   "Your GeForce runs AI at half speed. This fixes it for 20/30/40 series cards. Up to 2× FP16 / BF16 / TF32 tensor throughput": "您的 GeForce 以半速运行 AI。此工具可为 20/30/40 系列显卡解决此问题。FP16/BF16/TF32 张量吞吐量最高可达 2 倍",
   "The Official Unofficial NVIDIA Windows Driver — 100% Rust, clean-room, open-source driver for CUDA, Desktop & Gaming built on nvdriver": "官方非官方 NVIDIA Windows 驱动程序 — 100% Rust 编写、无污染、开源的驱动程序，适用于 CUDA、桌面和游戏，基于 nvdriver 构建",
   "The full source code for Portal 2, including some leftovers from Half-Life 2: Episode Three and other games from Source engine.": "《传送门2》的完整源代码，包括《半条命2：第三章》和Source引擎其他游戏的遗留内容。",
-  "Agent Native, Rust based, high performance way to build apps on web, iOS, macOS, Android, Linux and other platforms.": "Agent Native 是一种基于 Rust 的高性能方式，用于在 Web、iOS、macOS、Android、Linux 和其他平台上构建应用。"
+  "Agent Native, Rust based, high performance way to build apps on web, iOS, macOS, Android, Linux and other platforms.": "Agent Native 是一种基于 Rust 的高性能方式，用于在 Web、iOS、macOS、Android、Linux 和其他平台上构建应用。",
+  "Microsoft 365 - productivity suite for document editing, email and calendar management and cloud collaboration on Windows 10/11": "Microsoft 365 - 用于文档编辑、电子邮件和日历管理以及 Windows 10/11 云协作的办公套件"
 }

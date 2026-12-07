@@ -1,11 +1,11 @@
 {
   "date": "2026-12-07",
-  "generatedAt": "2026-12-07T01:36:56.918Z",
+  "generatedAt": "2026-12-07T02:36:31.438Z",
   "stats": {
-    "total": 110,
-    "repos": 50,
+    "total": 111,
+    "repos": 51,
     "articles": 60,
-    "newToday": 71,
+    "newToday": 74,
     "byModule": {
       "hot": 16,
       "ai": 18,
@@ -13,7 +13,7 @@
       "devtools": 16,
       "ppt": 7,
       "office": 16,
-      "javaweb": 5,
+      "javaweb": 6,
       "tech": 16
     },
     "sources": [
@@ -24,7 +24,6 @@
       "公众号：数字生命卡兹克",
       "IT之家·人工智能",
       "掘金",
-      "OpenRouter：Announcements（RSS）",
       "GitHub",
       "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)",
       "量子位",
@@ -35,5 +34,7 @@
     ],
     "aiSummarized": 0
   },
-  "errors": []
+  "errors": [
+    "rss:Google AI Blog: fetch failed"
+  ]
 }

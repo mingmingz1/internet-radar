@@ -72,8 +72,12 @@ async function runOnce(started, date) {
 
   // AI 关键词策划（可选）：读历史标题避免撞车，让模型现场想几个新角度。
   // 没配 Key / 调用失败 → 安静跳过，继续用内置 18 组查询，绝不影响采集。
+  // RADAR_NO_AI=1 时跳过所有本机 AI 调用（不消耗 config/ai.json 里的 Key）。
+  // 场景：让 Agent 自己出关键词（radar_collect 的 keywords 参数），本机不再重复花 token。
+  const noAi = process.env.RADAR_NO_AI === '1';
+  if (noAi) log('  已跳过本机 AI（RADAR_NO_AI=1），关键词由调用方提供');
   const aiCfg = loadAiConfig();
-  if (isAiReady(aiCfg) && aiCfg.features.keywords) {
+  if (!noAi && isAiReady(aiCfg) && aiCfg.features.keywords) {
     try {
       const recentTitles = [];
       const prevFiles = fs.readdirSync(HISTORY_DIR).filter((x) => /^\d{4}-\d{2}-\d{2}\.json$/.test(x)).sort().reverse().slice(0, 3);
@@ -143,7 +147,7 @@ async function runOnce(started, date) {
   // AI 速览（可选）：替换掉机翻味的伪简介。机翻先跑完，AI 只做「提质」这一步，
   // 失败就保留机翻/结构化结果，不会出现空白简介。
   const aiSummary = { enabled: false, requested: 0, applied: 0, error: '' };
-  if (isAiReady(aiCfg) && aiCfg.features.summarize && toTranslate.length) {
+  if (!noAi && isAiReady(aiCfg) && aiCfg.features.summarize && toTranslate.length) {
     aiSummary.enabled = true;
     const pick = toTranslate.slice(0, aiCfg.summarizeBudget);
     aiSummary.requested = pick.length;

@@ -56,6 +56,8 @@ async function startCollect(args) {
       windowsHide: true,
       env: Object.assign({}, process.env, {
         FORCE_COLOR: '0',
+        // noAi=true：调用方（Agent）自己出关键词，本机不再花 Key 的钱
+        ...(a.noAi ? { RADAR_NO_AI: '1' } : {}),
         // 用和 radar_discover 同一套拼法：多词加引号 + 时间窗 + 星数门槛，
         // 否则「pdf converter」会被 GitHub 当成 pdf AND converter，命中一堆无关仓库
         RADAR_EXTRA_QUERIES: keywords.length
@@ -235,7 +237,9 @@ const TOOLS = [
       '本工具是**异步**的：立刻返回「已开始」，不会阻塞等待；采集完成后再调 radar_freshness 确认，然后重新 radar_search。' +
       'keywords 可选：如果用户提到了具体想找的方向（如「最近有什么 PDF 工具」），把想找的方向写成 2-6 个英文关键词传进来，' +
       '这些关键词会临时追加到本次采集的 GitHub 搜索里，只对这一次生效、不会写进配置。' +
-      '不传则完全依赖雷达自己的内置查询 + AI 策划的关键词。',
+      '不传则完全依赖雷达自己的内置查询 + AI 策划的关键词。' +
+      '**noAi=true**：跳过本机配置的 AI（不消耗用户的 API Key），关键词完全由你（当前 Agent）负责。' +
+      '当你想省钱、或你已经自己想好关键词时用它。',
     inputSchema: {
       type: 'object',
       properties: {

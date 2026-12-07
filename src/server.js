@@ -84,9 +84,10 @@ function loadEdition(date) {
 }
 
 /** 用子进程跑采集，实时把 stdout 转成任务事件 */
-function runCollectJob(extraQueries) {
+function runCollectJob(extraQueries, opts) {
   const extra = Array.isArray(extraQueries) ? extraQueries : [];
-  const job = createJob('collect', { extraQueries: extra.length });
+  const noAi = !!(opts && opts.noAi);
+  const job = createJob('collect', { extraQueries: extra.length, noAi: noAi });
   (async function () {
     try {
       const { spawn } = await import('node:child_process');
@@ -94,6 +95,8 @@ function runCollectJob(extraQueries) {
       const env = Object.assign({}, process.env, { FORCE_COLOR: '0' });
       // 临时关键词通过环境变量传给子进程，避免多进程同时写 keywords.json 打架
       if (extra.length) env.RADAR_EXTRA_QUERIES = JSON.stringify(extra);
+      // noAi：跳过本机 AI（不花用户 Key），关键词由调用方提供
+      if (noAi) env.RADAR_NO_AI = '1';
       // spawn 之前先占位，堵住「点了按钮但子进程还没起来」的并发窗口
       const slot = tryAcquirePending();
       if (!slot.ok) {
@@ -319,11 +322,12 @@ const server = http.createServer(async function (req, res) {
       }
       if (method === 'POST' && p === '/api/collect') {
         // 可选：随请求带一批临时关键词（界面「AI 策划一次」用），
-        // 不写盘，只对这一次采集生效。
+        // 不写盘，只对这一次采集生效。noAi=true 时跳过本机 AI。
         const body = await readBody(req).catch(function () { return {}; });
         const extra = Array.isArray(body && body.queries) ? body.queries : [];
-        const job = runCollectJob(extra);
-        return sendJSON(res, 202, { jobId: job.id, extraQueries: extra.length });
+        const noAi = !!(body && body.noAi);
+        const job = runCollectJob(extra, { noAi: noAi });
+        return sendJSON(res, 202, { jobId: job.id, extraQueries: extra.length, noAi: noAi });
       }
       if (method === 'POST' && p === '/api/install/plan') {
         const body = await readBody(req);
