@@ -1,15 +1,88 @@
 {
   "jobs": [
     {
-      "id": "job-1-mxdeunpp",
+      "id": "job-1-mxdg6xvv",
       "type": "media-download",
       "meta": {
-        "title": "Test Video"
+        "title": "Particle Info node test"
       },
+      "status": "done",
+      "startedAt": 1796658685195,
+      "finishedAt": 1796658688099,
+      "error": null,
+      "result": {
+        "file": "C:\\Users\\AYxx4\\RadarMedia\\Particle Info node test-240p.mp4",
+        "size": 413392,
+        "elapsed": 2
+      },
+      "events": [
+        {
+          "at": 1796658685207,
+          "phase": "start",
+          "message": "准备下载 Particle Info node test"
+        },
+        {
+          "at": 1796658685208,
+          "phase": "resolve",
+          "message": "解析下载地址…"
+        },
+        {
+          "at": 1796658686460,
+          "phase": "download",
+          "percent": 0,
+          "totalBytes": 413392,
+          "message": "开始下载 Particle Info node test-240p.mp4"
+        },
+        {
+          "at": 1796658687271,
+          "phase": "download",
+          "percent": 13,
+          "bytes": 52881,
+          "totalBytes": 413392,
+          "speed": 173951,
+          "etaSec": 2,
+          "message": "下载中 52 KB / 404 KB · 170 KB/s · 剩余 2 秒"
+        },
+        {
+          "at": 1796658687683,
+          "phase": "download",
+          "percent": 60,
+          "bytes": 249489,
+          "totalBytes": 413392,
+          "speed": 264580,
+          "etaSec": 1,
+          "message": "下载中 244 KB / 404 KB · 258 KB/s · 剩余 1 秒"
+        },
+        {
+          "at": 1796658688082,
+          "phase": "download",
+          "percent": 94,
+          "bytes": 388753,
+          "totalBytes": 413392,
+          "speed": 289916,
+          "etaSec": 0,
+          "message": "下载中 380 KB / 404 KB · 283 KB/s · 剩余 0 秒"
+        },
+        {
+          "at": 1796658688098,
+          "phase": "done",
+          "percent": 100,
+          "bytes": 413392,
+          "totalBytes": 413392,
+          "message": "已保存到 C:\\Users\\AYxx4\\RadarMedia\\Particle Info node test-240p.mp4（404 KB）"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxdeunpp",
+      "type": "media-download",
       "status": "done",
       "startedAt": 1796656432525,
       "finishedAt": 1796656465053,
       "error": null,
+      "meta": {
+        "title": "Test Video"
+      },
       "result": {
         "file": "C:\\Users\\AYxx4\\RadarMedia\\Test Video-360p (1).mp4",
         "size": 541705,
