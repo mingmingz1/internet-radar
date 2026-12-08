@@ -1,20 +1,20 @@
 {
-  "date": "2026-12-07",
-  "generatedAt": "2026-12-07T02:36:31.438Z",
+  "date": "2026-12-08",
+  "generatedAt": "2026-12-08T01:40:27.749Z",
   "stats": {
-    "total": 115,
-    "repos": 55,
-    "articles": 60,
-    "newToday": 74,
+    "total": 108,
+    "repos": 52,
+    "articles": 56,
+    "newToday": 77,
     "byModule": {
       "hot": 16,
       "ai": 18,
       "dsh": 16,
-      "devtools": 20,
-      "ppt": 7,
+      "devtools": 16,
+      "ppt": 6,
       "office": 16,
-      "javaweb": 6,
-      "tech": 16
+      "javaweb": 5,
+      "tech": 15
     },
     "sources": [
       "Hacker News",
@@ -22,25 +22,15 @@
       "IT之家",
       "TechCrunch",
       "公众号：数字生命卡兹克",
-      "IT之家·人工智能",
-      "掘金",
       "GitHub",
-      "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)",
-      "量子位",
       "InfoQ 中文",
-      "Simon Willison",
       "OSCHINA",
+      "掘金",
+      "X：Lauren Tan（SpaceXSI，Grok Bot 工程负责人） (@poteto)",
+      "Simon Willison",
       "Product Hunt"
     ],
-    "aiSummarized": 0,
-    "aiSummary": {
-      "enabled": true,
-      "requested": 111,
-      "applied": 109,
-      "error": ""
-    }
+    "aiSummarized": 0
   },
-  "errors": [
-    "rss:Google AI Blog: fetch failed"
-  ]
+  "errors": []
 }

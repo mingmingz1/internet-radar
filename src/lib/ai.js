@@ -60,13 +60,17 @@ export function resolveCollectMode(channel) {
   if (ch === 'mcp') return 'mcp';
   const env = process.env.RADAR_COLLECT_MODE;
   if (env === 'ai' || env === 'local') return env;
-  return 'local';
+  // 没显式指定（定时任务 / 命令行直跑）时用 auto：有 Key 就用，没 Key 就跳过。
+  // 界面上「本地化采集」按钮会显式传 local，不会走到这里。
+  return 'auto';
 }
 
 /** 本机是否应该真的调用 AI */
 export function shouldUseLocalAi(cfg, channel) {
   const c = cfg || loadAiConfig();
   const mode = resolveCollectMode(channel);
+  // auto = 有 Key 就用
+  if (mode === 'auto') return c.enabled && isAiReady(c);
   if (mode !== 'ai') return false;
   if (!c.enabled) return false;
   return isAiReady(c);
