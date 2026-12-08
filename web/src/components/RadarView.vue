@@ -16,6 +16,7 @@ const editions = ref([]);
 const date = ref('');
 const data = ref(null);
 const loading = ref(false);
+const loadError = ref('');
 const keyword = ref('');
 const searchHistory = ref([]);
 const showHistory = ref(false);
@@ -214,6 +215,15 @@ const items = computed(function () {
   return allItems.value.slice(0, renderLimit.value);
 });
 
+// 整期几乎全是新条目时，「新」标签就没有信息量了，隐藏掉
+const allNewToday = computed(function () {
+  const n = allItems.value.length;
+  if (!n) return false;
+  let fresh = 0;
+  for (const it of allItems.value) if (it.isNewToday) fresh++;
+  return fresh / n > 0.7;
+});
+
 const hasMore = computed(function () {
   return renderLimit.value < allItems.value.length;
 });
@@ -296,10 +306,12 @@ async function loadEditions() {
 
 async function loadEdition() {
   loading.value = true;
+  loadError.value = '';
   try {
     data.value = await api.edition(date.value || '');
   } catch (e) {
-    toast(e.message, 'err');
+    loadError.value = (e && e.message) || '请求失败';
+    toast(loadError.value, 'err');
     data.value = null;
   } finally {
     loading.value = false;
@@ -499,12 +511,13 @@ onUnmounted(function () {
 
 <template>
   <section :class="{ dense: density === 'dense' }">
+    <h1 class="sr-only">互联网雷达 · 今日收录</h1>
     <StatsBar />
 
     <div class="view-switch">
-      <button class="chip" :class="{ on: viewMode === 'list' }" @click="viewMode = 'list'">📋 本地收录</button>
-      <button class="chip" :class="{ on: viewMode === 'aihot' }" @click="viewMode = 'aihot'">🔥 AI 热点时间线</button>
-      <button class="chip" :class="{ on: viewMode === 'trend' }" @click="viewMode = 'trend'">📈 趋势分析</button>
+      <button class="chip" :class="{ on: viewMode === 'list' }" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">本地收录</button>
+      <button class="chip" :class="{ on: viewMode === 'aihot' }" @click="viewMode = 'aihot'">AI 热点时间线</button>
+      <button class="chip" :class="{ on: viewMode === 'trend' }" @click="viewMode = 'trend'">趋势分析</button>
     </div>
 
     <AiHotTimeline v-if="viewMode === 'aihot'" />
@@ -550,7 +563,8 @@ onUnmounted(function () {
         <input
           ref="searchInput"
           v-model="keyword"
-          placeholder="搜索标题、摘要、标签、仓库名…   按 / 聚焦"
+          aria-label="搜索标题、摘要、标签、仓库名"
+          placeholder="搜索标题、摘要、标签、仓库名"
           @focus="showHistory = true"
           @blur="onSearchBlur"
         />
@@ -582,7 +596,7 @@ onUnmounted(function () {
       </button>
 
       <button class="chip" :class="{ on: watches.length }" @click="openWatches" :title="watches.length ? '关注词：' + watches.join('、') : '设置关注词'">
-        🔔 关注 {{ watches.length || '' }}
+        关注 {{ watches.length || '' }}
       </button>
 
       <button class="chip icon-btn" :title="density === 'dense' ? '切换宽松视图' : '切换紧凑视图'" @click="density = density === 'dense' ? 'normal' : 'dense'">
@@ -631,6 +645,15 @@ onUnmounted(function () {
       </div>
     </div>
 
+    <div v-else-if="loadError" class="empty">
+      <div class="empty-icon">!</div>
+      <div class="empty-title">这一期没取到数据</div>
+      <div class="empty-sub">
+        {{ loadError }}
+        <button class="sm ghost" style="margin-left:8px" @click="loadEdition">重试</button>
+      </div>
+    </div>
+
     <div v-else-if="!editions.length" class="empty">
       <div class="empty-icon">◉</div>
       <div class="empty-title">还没有任何数据</div>
@@ -651,16 +674,19 @@ onUnmounted(function () {
         :key="itemKey(it)"
         class="card"
         tabindex="0"
+        role="button"
+        :aria-label="titleOf(it)"
         :style="{ '--mod-color': moduleColor(it.module), '--delay': Math.min(idx, 12) * 22 + 'ms' }"
         @click="openDetail(it)"
         @keydown.enter.prevent="openDetail(it)"
+        @keydown.space.prevent="openDetail(it)"
       >
         <div class="card-top">
-          <span class="mod-badge" :style="{ background: moduleGrad(it.module) }">
+          <span class="mod-badge" :style="{ borderLeftColor: moduleColor(it.module) }">
             {{ moduleIcon(it.module) }} {{ moduleName(it.module) }}
           </span>
           <span class="badge" :class="it.kind === 'repo' ? 'ok' : ''">{{ it.kind === 'repo' ? '开源' : '文章' }}</span>
-          <span v-if="it.isNewToday" class="badge warn">新</span>
+          <span v-if="it.isNewToday && !allNewToday" class="badge warn">新</span>
           <span v-if="isInstalled(it)" class="badge installed-badge" title="已安装到本地">✓ 已装</span>
           <span class="spacer-sm"></span>
           <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'" @click.stop="toggleFav(it)">★</button>
@@ -709,7 +735,7 @@ onUnmounted(function () {
         <h3>关注词</h3>
         <p class="hint" style="margin:0 0 14px">雷达每天采集时，命中这些词的条目会在顶部提示。</p>
         <div class="row" style="gap:8px;margin-bottom:14px">
-          <input v-model="newWatch" placeholder="例如 mpv、Rust、MCP" @keydown.enter="addWatchWord" />
+          <input v-model="newWatch" aria-label="要关注的关键词" placeholder="例如 mpv、Rust、MCP" @keydown.enter="addWatchWord" />
           <button class="primary" @click="addWatchWord">添加</button>
         </div>
         <div v-if="watches.length" class="watch-list">
@@ -728,7 +754,7 @@ onUnmounted(function () {
     <div v-if="detail" class="drawer-mask" @click.self="detail = null">
       <aside class="drawer">
         <header class="drawer-head">
-          <span class="mod-badge" :style="{ background: moduleGrad(detail.module) }">
+          <span class="mod-badge" :style="{ borderLeftColor: moduleColor(detail.module) }">
             {{ moduleIcon(detail.module) }} {{ moduleName(detail.module) }}
           </span>
           <span class="badge" :class="detail.kind === 'repo' ? 'ok' : ''">{{ detail.kind === 'repo' ? '开源项目' : '文章' }}</span>
@@ -789,7 +815,7 @@ onUnmounted(function () {
           <div class="already-path">{{ modal.installedInfo ? modal.installedInfo.dir : '' }}</div>
           <div class="already-hint">
             继续安装会覆盖同名目录。
-            <a href="#installed" @click="modal = null">去「已安装」页面运行它 →</a>
+            <a href="#installed" @click="modal = null">去「已安装」页面运行它</a>
           </div>
         </div>
         <div v-if="modal.error" class="badge err" style="display:block;padding:10px">{{ modal.error }}</div>

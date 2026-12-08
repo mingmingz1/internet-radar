@@ -85,7 +85,7 @@ onMounted(load);
     </div>
 
     <div v-else class="task-list">
-      <div v-for="j in filtered" :key="j.id" class="task-row" @click="open(j)">
+      <button v-for="j in filtered" :key="j.id" type="button" class="task-row" :aria-label="'任务 ' + (LABEL[j.type] || j.type)" @click="open(j)">
         <div class="task-icon" :class="j.status">{{ ICON[j.type] || '•' }}</div>
         <div class="task-main">
           <div class="task-title">
@@ -101,10 +101,10 @@ onMounted(load);
           {{ statusOf(j.status).label }}
         </span>
         <span class="task-dur">{{ duration(j) }}</span>
-      </div>
+      </button>
     </div>
 
-    <div v-if="detail" class="modal-mask" @click.self="detail = null">
+    <div v-if="detail" class="modal-mask" role="dialog" aria-modal="true" @click.self="detail = null">
       <div class="modal" style="max-width:660px">
         <h3>任务详情</h3>
         <dl class="kv">

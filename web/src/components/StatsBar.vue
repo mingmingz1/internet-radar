@@ -69,13 +69,7 @@ onMounted(load);
       </div>
 
       <svg v-if="spark" class="sb-spark" viewBox="0 0 76 22" preserveAspectRatio="none">
-        <path :d="spark" fill="none" stroke="url(#sbGrad)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-        <defs>
-          <linearGradient id="sbGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#4d8dff" stop-opacity=".5" />
-            <stop offset="100%" stop-color="#8b5cf6" />
-          </linearGradient>
-        </defs>
+        <path :d="spark" fill="none" stroke="var(--ink-4)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
       </svg>
 
       <div class="sb-sources">

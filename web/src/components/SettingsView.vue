@@ -5,6 +5,7 @@ import { api } from '../api.js';
 const toast = inject('toast');
 const form = ref({
   installRoot: '',
+  mediaRoot: '',
   allowedRootsText: '',
   autoInstallDeps: false,
   githubToken: '',
@@ -126,6 +127,7 @@ async function load() {
   try {
     const c = await api.getConfig();
     form.value.installRoot = c.installRoot || '';
+    form.value.mediaRoot = c.mediaRoot || '';
     form.value.allowedRootsText = (c.allowedRoots || []).join('\n');
     form.value.autoInstallDeps = !!c.autoInstallDeps;
     form.value.githubToken = c.githubToken || '';
@@ -147,6 +149,7 @@ async function save() {
       : form.value.allowedRootsText.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     await api.saveConfig({
       installRoot: form.value.installRoot.trim(),
+      mediaRoot: form.value.mediaRoot.trim(),
       allowedRoots: roots,
       autoInstallDeps: form.value.autoInstallDeps,
       githubToken: form.value.githubToken.trim(),
@@ -167,8 +170,14 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field">
         <label>安装根目录</label>
-        <input v-model="form.installRoot" placeholder="D:\Programs\RadarApps" />
+        <input v-model="form.installRoot" aria-label="安装根目录" placeholder="D:\Programs\RadarApps" />
         <div class="hint">每个工具会安装到这个目录下以仓库名命名的子目录里。</div>
+      </div>
+
+      <div class="field">
+        <label>媒体库目录</label>
+        <input v-model="form.mediaRoot" aria-label="媒体库目录" placeholder="D:\Media" />
+        <div class="hint">「媒体资源」页下载的影视/音乐存到这里。留空则用 ~/RadarMedia。</div>
       </div>
 
       <div class="field">
@@ -185,7 +194,7 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field" v-if="!lockRoot">
         <label>允许写入的根目录（每行一个）</label>
-        <textarea v-model="form.allowedRootsText" rows="3" placeholder="D:\Programs"></textarea>
+        <textarea v-model="form.allowedRootsText" rows="3" aria-label="允许写入的根目录，每行一个" placeholder="D:\Programs"></textarea>
         <div class="hint">安全边界：安装目录必须落在这里面，否则拒绝写入。</div>
       </div>
 
@@ -204,7 +213,7 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field">
         <label>GitHub Token（可选）</label>
-        <input v-model="form.githubToken" type="password" placeholder="ghp_..." />
+        <input v-model="form.githubToken" type="password" aria-label="GitHub Token" placeholder="ghp_..." />
         <div class="hint">填入后 GitHub API 限流额度更高，安装更快。</div>
       </div>
 
@@ -238,7 +247,7 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field">
         <label>自定义关键词（每行一个，最多 20 条）</label>
-        <textarea v-model="kwText" rows="6" placeholder="pdf converter&#10;markdown editor&#10;topic:cli stars:>500"></textarea>
+        <textarea v-model="kwText" rows="6" aria-label="自定义采集关键词，每行一个" placeholder="pdf converter&#10;markdown editor&#10;topic:cli stars:>500"></textarea>
         <div class="hint">当前已保存 {{ kw.custom.length }} 条</div>
       </div>
 
@@ -277,7 +286,7 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field">
         <label>API Key</label>
-        <input v-model="ai.apiKey" type="password"
+        <input v-model="ai.apiKey" type="password" aria-label="AI API Key"
           :placeholder="ai.hasKey ? '已保存（留空则不修改）' : 'sk-...'" />
         <div class="hint" v-if="ai.keyFromEnv">当前 Key 来自环境变量，界面里改不动它。</div>
         <div class="hint" v-else>只存在本机 config/ai.json，不会上传到任何地方。</div>
@@ -285,12 +294,12 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
 
       <div class="field">
         <label>模型</label>
-        <input v-model="ai.model" placeholder="deepseek-chat" />
+        <input v-model="ai.model" aria-label="AI 模型名" placeholder="deepseek-chat" />
       </div>
 
       <div class="field">
         <label>接入地址（留空用默认）</label>
-        <input v-model="ai.baseUrl" placeholder="https://api.deepseek.com/v1" />
+        <input v-model="ai.baseUrl" aria-label="AI 接入地址" placeholder="https://api.deepseek.com/v1" />
         <div class="hint">填到 /v1 这一层即可，程序自己拼 /chat/completions。</div>
       </div>
 

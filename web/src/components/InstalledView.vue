@@ -76,7 +76,7 @@ onMounted(load);
     <div class="toolbar">
       <h2 style="margin:0;font-size:16px">已安装工具</h2>
       <span class="badge ok">{{ rows.length }} 个</span>
-      <div class="grow"><input v-model="keyword" placeholder="搜索已安装的工具…" /></div>
+      <div class="grow"><input v-model="keyword" aria-label="搜索已安装的工具" placeholder="搜索已安装的工具…" /></div>
       <button @click="load">刷新</button>
     </div>
 
@@ -131,9 +131,9 @@ onMounted(load);
       </div>
     </div>
 
-    <div v-if="pending" class="modal-mask" @click.self="pending = null">
+    <div v-if="pending" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="uninstall-title" @click.self="pending = null">
       <div class="modal">
-        <h3>确认卸载</h3>
+        <h3 id="uninstall-title">确认卸载</h3>
         <p style="color:var(--muted);font-size:13px">
           将删除目录：<br />
           <span style="font-family:ui-monospace;word-break:break-all">{{ pending.dir }}</span>

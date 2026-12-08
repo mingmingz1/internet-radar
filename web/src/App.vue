@@ -195,15 +195,15 @@ window.addEventListener('hashchange', function () {
       </div>
     </main>
 
-    <div v-if="showAiDialog" class="modal-mask" @click.self="showAiDialog = false">
+    <div v-if="showAiDialog" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="ai-dialog-title" @click.self="showAiDialog = false" @keydown.esc="showAiDialog = false">
       <div class="modal" style="max-width:560px">
-        <h3>AI 智能采集</h3>
+        <h3 id="ai-dialog-title">AI 智能采集</h3>
         <p class="hint" style="margin:0 0 14px">
           会先用你配置的 API Key 让模型策划搜索关键词，采集后再重写中文摘要。
         </p>
         <div class="field">
           <label>想重点找什么？（可选）</label>
-          <textarea v-model="aiPrompt" rows="3" placeholder="例如：帮用户找能替代 Acrobat 的 PDF 工具；或者 生活娱乐类的小工具"></textarea>
+          <textarea v-model="aiPrompt" rows="3" aria-label="本次采集想重点找的方向" placeholder="例如：帮用户找能替代 Acrobat 的 PDF 工具；或者 生活娱乐类的小工具"></textarea>
           <div class="hint">留空则完全由模型自由发挥。写一句方向提示，检索会更有针对性。</div>
         </div>
         <div class="actions">
