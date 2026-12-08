@@ -1,36 +1,38 @@
 {
   "date": "2026-12-08",
-  "generatedAt": "2026-12-08T01:40:27.749Z",
+  "generatedAt": "2026-12-08T06:50:51.547Z",
   "stats": {
-    "total": 108,
-    "repos": 52,
-    "articles": 56,
-    "newToday": 77,
+    "total": 111,
+    "repos": 53,
+    "articles": 58,
+    "newToday": 84,
     "byModule": {
       "hot": 16,
       "ai": 18,
       "dsh": 16,
-      "devtools": 16,
-      "ppt": 6,
+      "devtools": 15,
+      "ppt": 7,
       "office": 16,
-      "javaweb": 5,
-      "tech": 15
+      "javaweb": 7,
+      "tech": 16
     },
     "sources": [
-      "Hacker News",
       "少数派",
+      "量子位",
+      "Hacker News",
       "IT之家",
-      "TechCrunch",
-      "公众号：数字生命卡兹克",
-      "GitHub",
-      "InfoQ 中文",
       "OSCHINA",
+      "GitHub",
       "掘金",
       "X：Lauren Tan（SpaceXSI，Grok Bot 工程负责人） (@poteto)",
+      "TechCrunch",
       "Simon Willison",
-      "Product Hunt"
+      "Product Hunt",
+      "InfoQ 中文"
     ],
     "aiSummarized": 0
   },
-  "errors": []
+  "errors": [
+    "rss:阮一峰的网络日志: This operation was aborted"
+  ]
 }

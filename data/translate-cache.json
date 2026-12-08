@@ -488,5 +488,15 @@
   "The reverse engineering engine built for AI agents. Decompile whole binaries in seconds; every answer is backed by the original bytes.": "专为 AI Agent构建的反向工程引擎。在几秒钟内反编译整个二进制文件；每个答案都以原始字节为依据。",
   "Cut CPU usage by up to 82%-84% (5.6x-6.4x faster) and model size by 67% for Ceva-IP/DPDFNet real-time speech enhancement": "对于 Ceva-IP/DPDFNet 实时语音增强，CPU 使用率最多可降低 82%-84%（速度提升 5.6 倍至 6.4 倍），模型大小可缩小 67%",
   "A native macOS project management tool": "原生 macOS 项目管理工具",
-  "0.5 MB native remote desktop host for macOS & Windows over Tailscale, LAN, or WireGuard. View in any browser, no client app.": "适用于 macOS 和 Windows 的 0.5 MB 原生远程桌面主机，通过 Tailscale、局域网或 WireGuard 连接。在任何浏览器中查看，无需客户端应用程序。"
+  "0.5 MB native remote desktop host for macOS & Windows over Tailscale, LAN, or WireGuard. View in any browser, no client app.": "适用于 macOS 和 Windows 的 0.5 MB 原生远程桌面主机，通过 Tailscale、局域网或 WireGuard 连接。在任何浏览器中查看，无需客户端应用程序。",
+  "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it": "Show HN：我在一件3美元的T恤上发现了一个失效的微软网址，并将其注册了",
+  "Alpöge claims proofs for ABC, Vojta, and other major number theory conjectures": "Alpöge声称已证明ABC猜想、Vojta猜想和其他主要数论猜想",
+  "Neural Deformable Optimizer: a learned iterative solver for cloth simulation": "神经可变形优化器：用于布料仿真的学习型迭代求解器",
+  "Finding a zero-day RCE in Zoom's custom video codec": "在Zoom的自定义视频编解码器中发现零日RCE漏洞",
+  "The open-source repository for Vidu S3: Real-Time Interaction, Editing, and Code-Driven Gaming.": "Vidu S3 的开源代码仓库：实时互动、编辑和代码驱动的游戏。",
+  "Free AI for Blender that edits only what you select: draw a region, pick faces or click an object to retexture, restyle, sculpt or swap it. No API key needed.": "适用于 Blender 的免费 AI，仅编辑您所选的内容：绘制区域、选择面或点击对象，即可重新贴图、重新造型、雕刻或替换。无需 API 密钥。",
+  "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Biomewright banner\" width=\"100%\"</p": "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Biomewright 横幅\" width=\"100%\"</p",
+  "Capture it. Copy it. Hang it all out to dry. A tiny native macOS app that hangs every screenshot, and anything you copy, on a line at the top of your screen, and finds any word on it.": "截取它。复制它。把它们都挂起来晾干。一款小巧的 macOS 原生应用，它会将每个屏幕截图以及您复制的任何内容挂在屏幕顶部的横线上，并能从中找到任何单词。",
+  "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Commonvault banner\" width=\"100%\"</p": "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Commonvault 横幅\" width=\"100%\"</p",
+  "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Quadsmith banner\" width=\"100%\"</p": "<p align=\"center\"<img src=\"docs/banner.png\" alt=\"Quadsmith 横幅\" width=\"100%\"</p"
 }

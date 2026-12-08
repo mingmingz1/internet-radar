@@ -1,15 +1,456 @@
 {
   "jobs": [
     {
+      "id": "job-5-mxedbve6",
+      "type": "install",
+      "meta": {
+        "fullName": "erkamyaman/unslop-anything"
+      },
+      "status": "failed",
+      "startedAt": 1796714342574,
+      "finishedAt": 1796714344424,
+      "error": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nfatal: destination path 'D:\\Programs\\RadarApps\\unslop-anything' already exists and is not an empty directory.\n",
+      "result": null,
+      "events": [
+        {
+          "at": 1796714342580,
+          "phase": "start",
+          "message": "准备安装 erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714344007,
+          "phase": "plan",
+          "message": "没有可用的 Release 二进制包，改为 git clone 源码"
+        },
+        {
+          "at": 1796714344009,
+          "phase": "clone",
+          "message": "git clone erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714344424,
+          "phase": "error",
+          "message": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nfatal: destination path 'D:\\Programs\\RadarApps\\unslop-anything' already exists and is not an empty directory.\n"
+        }
+      ]
+    },
+    {
+      "id": "job-4-mxedbp13",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796714334327,
+      "finishedAt": 1796714336116,
+      "error": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nfatal: destination path 'D:\\Programs\\RadarApps\\unslop-anything' already exists and is not an empty directory.\n",
+      "meta": {
+        "fullName": "erkamyaman/unslop-anything"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796714334333,
+          "phase": "start",
+          "message": "准备安装 erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714335638,
+          "phase": "plan",
+          "message": "没有可用的 Release 二进制包，改为 git clone 源码"
+        },
+        {
+          "at": 1796714335642,
+          "phase": "clone",
+          "message": "git clone erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714336116,
+          "phase": "error",
+          "message": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nfatal: destination path 'D:\\Programs\\RadarApps\\unslop-anything' already exists and is not an empty directory.\n"
+        }
+      ]
+    },
+    {
+      "id": "job-3-mxedb848",
+      "type": "install",
+      "status": "cancelled",
+      "startedAt": 1796714312408,
+      "finishedAt": 1796714333198,
+      "error": "用户手动取消",
+      "meta": {
+        "fullName": "erkamyaman/unslop-anything"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796714312414,
+          "phase": "start",
+          "message": "准备安装 erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714314280,
+          "phase": "plan",
+          "message": "没有可用的 Release 二进制包，改为 git clone 源码"
+        },
+        {
+          "at": 1796714314282,
+          "phase": "clone",
+          "message": "git clone erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714333198,
+          "phase": "error",
+          "message": "用户手动取消"
+        }
+      ]
+    },
+    {
+      "id": "job-2-mxeda5qj",
+      "type": "install",
+      "status": "failed",
+      "startedAt": 1796714262668,
+      "finishedAt": 1796714287449,
+      "error": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nCloning into 'D:\\Programs\\RadarApps\\unslop-anything'...\nfatal: unable to access 'https://github.com/erkamyaman/unslop-anything.git/': Failed to connect to github.com port 443 after 21184 ms: Could not connect to server\n",
+      "meta": {
+        "fullName": "erkamyaman/unslop-anything"
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796714262677,
+          "phase": "start",
+          "message": "准备安装 erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714264880,
+          "phase": "plan",
+          "message": "没有可用的 Release 二进制包，改为 git clone 源码"
+        },
+        {
+          "at": 1796714264891,
+          "phase": "clone",
+          "message": "git clone erkamyaman/unslop-anything"
+        },
+        {
+          "at": 1796714287449,
+          "phase": "error",
+          "message": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nCloning into 'D:\\Programs\\RadarApps\\unslop-anything'...\nfatal: unable to access 'https://github.com/erkamyaman/unslop-anything.git/': Failed to connect to github.com port 443 after 21184 ms: Could not connect to server\n"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxec62o8",
+      "type": "collect",
+      "status": "done",
+      "startedAt": 1796712392457,
+      "finishedAt": 1796712651737,
+      "error": null,
+      "meta": {
+        "extraQueries": 0,
+        "mode": "local",
+        "prompt": ""
+      },
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796712392475,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796712392931,
+          "phase": "log",
+          "message": "开始更新 2026-12-08 的雷达数据",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712392932,
+          "phase": "log",
+          "message": "追加自定义关键词 1 组",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712392933,
+          "phase": "log",
+          "message": "采集方式：本地化（零 AI 成本） | 只用内置查询 + 机翻",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393311,
+          "phase": "log",
+          "message": "AIHOT 精选 → 13 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393325,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393347,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393388,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393441,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393536,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712393548,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712394323,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712394348,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712394896,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 7 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712395560,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 7 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712396241,
+          "phase": "log",
+          "message": "RSS DeepMind → 3 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712396322,
+          "phase": "log",
+          "message": "GitHub «Domain Drive Design» → 14 个",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712396463,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712397838,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712398370,
+          "phase": "log",
+          "message": "Hacker News → 65 条",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712405220,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712413587,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "14:46"
+        },
+        {
+          "at": 1796712422382,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 15 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712429972,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 失败：This operation was aborted",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712430703,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712439231,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712447647,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» → 13 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712456193,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712464981,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712474458,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "14:47"
+        },
+        {
+          "at": 1796712541026,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712549175,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712557743,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 10 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712566621,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 25 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712575191,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712583640,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712592417,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "14:49"
+        },
+        {
+          "at": 1796712600713,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712609291,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712617702,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712627343,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-12-01 stars:>=200» → 37 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712636384,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-08 stars:>=200» → 11 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712645168,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-09 stars:>=200» → 12 个",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712645169,
+          "phase": "log",
+          "message": "采集完成：GitHub 335 / RSS 212 / HN 65",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712645170,
+          "phase": "log",
+          "message": "! rss:阮一峰的网络日志: This operation was aborted",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712647011,
+          "phase": "log",
+          "message": "入选 111 条，准备中文速览（预算 130 条，需补 47 条）",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712651668,
+          "phase": "log",
+          "message": "完成：111 条（仓库 53 / 文章 58），用时 258.8s",
+          "time": "14:50"
+        },
+        {
+          "at": 1796712651668,
+          "phase": "log",
+          "message": "有 1 个源失败（不影响其它源）",
+          "time": "14:50"
+        }
+      ]
+    },
+    {
       "id": "job-1-mxdgyj57",
       "type": "media-download",
-      "meta": {
-        "title": "Testament van mevrouw De Tonnette"
-      },
       "status": "failed",
       "startedAt": 1796659972459,
       "finishedAt": 1796660011617,
       "error": "下载失败：fetch failed",
+      "meta": {
+        "title": "Testament van mevrouw De Tonnette"
+      },
       "result": null,
       "events": [
         {
