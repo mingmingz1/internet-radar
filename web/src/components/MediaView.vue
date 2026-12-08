@@ -1,10 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, inject } from 'vue';
 import { api, watchJob } from '../api.js';
+import MovieView from './MovieView.vue';
 
 const toast = inject('toast');
 const bump = inject('bump');
 
+// media = 综合搜索（PeerTube/音频/图片）；movie = 影视专区（公共领域长片）
+const mode = ref('media');
 const kw = ref('');
 const searching = ref(false);
 const results = ref([]);
@@ -146,10 +149,19 @@ onMounted(function () {
 
 <template>
   <section>
+    <div class="view-switch" style="margin-bottom:14px">
+      <button class="chip" :class="{ on: mode === 'media' }" @click="mode = 'media'">综合搜索</button>
+      <button class="chip" :class="{ on: mode === 'movie' }" @click="mode = 'movie'">影视专区</button>
+    </div>
+
+    <MovieView v-if="mode === 'movie'" />
+
+    <template v-if="mode === 'media'">
     <div class="media-search">
       <input
         v-model="kw"
         class="media-input"
+        aria-label="搜索公开版权影视、音乐、图片"
         placeholder="搜索公开版权影视 / 音乐 / 图片… 例如 卓别林、古典乐、NASA"
         @keydown.enter="doSearch"
       />
@@ -167,6 +179,7 @@ onMounted(function () {
         v-if="useAi"
         v-model="wants"
         class="wants-input"
+        aria-label="想要什么样的内容"
         placeholder="想要什么样的？（可选）例如：想看高质量自然纪录片，不要教程"
         @keydown.enter="doSearch"
       />
@@ -215,7 +228,7 @@ onMounted(function () {
       <div class="media-grid">
         <div v-for="item in filtered" :key="item.id" class="media-card">
           <div class="mc-thumb">
-            <img v-if="item.thumbnail" :src="item.thumbnail" loading="lazy" @error="$event.target.style.display='none'" />
+            <img v-if="item.thumbnail" :src="item.thumbnail" :alt="item.title || '缩略图'" loading="lazy" @error="$event.target.style.display='none'" />
             <span v-else class="mc-ph">{{ item.kind === 'audio' ? '🎵' : (item.kind === 'image' ? '🖼' : '🎬') }}</span>
             <span v-if="item.duration" class="mc-dur">{{ fmtDur(item.duration) }}</span>
           </div>
@@ -290,5 +303,6 @@ onMounted(function () {
         </div>
       </div>
     </div>
+    </template>
   </section>
 </template>

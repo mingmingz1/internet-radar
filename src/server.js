@@ -13,6 +13,7 @@ import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, canc
 import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
 import { auditAsset, auditFile } from './lib/audit.js';
 import { reviewMedia, describeMedia } from './lib/media-ai.js';
+import { searchMovies, movieFiles, collectionStats, ARCHIVE_COLLECTIONS } from './lib/movies.js';
 import {
   SOURCES as MEDIA_SOURCES, searchMedia, downloadMedia, listLibrary as listMediaLibrary,
   removeMedia, openMedia, mediaRoot
@@ -828,6 +829,33 @@ const server = http.createServer(async function (req, res) {
         } catch (e) {
           return sendErr(res, 502, '搜索失败：' + e.message, 'UPSTREAM');
         }
+      }
+      /* ---------- 影视资源（公共领域长片/电视剧） ---------- */
+      if (method === 'GET' && p === '/api/media/movies') {
+        const q = url.searchParams.get('q') || '';
+        try {
+          const r = await searchMovies(q, {
+            limit: Number(url.searchParams.get('limit') || 12),
+            sort: url.searchParams.get('sort') || 'popular',
+            collections: url.searchParams.get('collections')
+              ? url.searchParams.get('collections').split(',')
+              : null
+          });
+          r.collections = ARCHIVE_COLLECTIONS;
+          return sendJSON(res, 200, r);
+        } catch (e) {
+          return sendErr(res, 502, '影视检索失败：' + e.message, 'UPSTREAM');
+        }
+      }
+      if (method === 'GET' && p === '/api/media/movie-files') {
+        const id = url.searchParams.get('id') || '';
+        if (!id) return sendErr(res, 400, '缺少 id', 'INVALID_ARGUMENT');
+        try { return sendJSON(res, 200, await movieFiles(id)); }
+        catch (e) { return sendErr(res, 502, '取文件清单失败：' + e.message, 'UPSTREAM'); }
+      }
+      if (method === 'GET' && p === '/api/media/collections') {
+        try { return sendJSON(res, 200, { collections: await collectionStats() }); }
+        catch (e) { return sendJSON(res, 200, { collections: ARCHIVE_COLLECTIONS }); }
       }
       if (method === 'GET' && p === '/api/media/library') {
         return sendJSON(res, 200, { items: listMediaLibrary(), mediaRoot: mediaRoot() });

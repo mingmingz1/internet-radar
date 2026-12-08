@@ -312,6 +312,22 @@ export async function resolveDownload(item) {
     throw new Error('这本书没有打包下载地址');
   }
 
+  if (src === 'archive-films') {
+    // 影视条目：调 movies.movieFiles 挑最佳画质，或按用户指定
+    const { movieFiles } = await import('./movies.js');
+    const info = await movieFiles(it.externalId);
+    if (!info.files.length) throw new Error('这个条目没有可直接下载的视频文件');
+    let pick = info.best;
+    if (it.preferFile) {
+      const hit = info.files.find(function (f) { return f.name === it.preferFile; });
+      if (hit) pick = hit;
+    }
+    return {
+      url: pick.url,
+      filename: safeFilename(it.title) + ' [' + pick.quality + ']' + path.extname(pick.name),
+      size: pick.size
+    };
+  }
   if (src === 'archive') {
     const j = await getJSON('https://archive.org/metadata/' + encodeURIComponent(it.externalId), 15000);
     const files = (j.files || []).filter(function (f) {

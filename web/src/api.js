@@ -46,6 +46,19 @@ export const api = {
     return req(u);
   },
   mediaDescribe: function (item) { return req('/media/describe', { method: 'POST', body: { item: item } }); },
+
+  // 影视资源（公共领域）
+  movieSearch: function (q, opts) {
+    const o = opts || {};
+    let u = '/media/movies?q=' + encodeURIComponent(q || '');
+    if (o.limit) u += '&limit=' + o.limit;
+    if (o.sort) u += '&sort=' + o.sort;
+    if (o.collections) u += '&collections=' + encodeURIComponent(o.collections);
+    return req(u);
+  },
+  movieFiles: function (id) { return req('/media/movie-files?id=' + encodeURIComponent(id)); },
+  movieCollections: function () { return req('/media/collections'); },
+  jobDetail: function (id) { return req('/jobs/' + encodeURIComponent(id)); },
   mediaLibrary: function () { return req('/media/library'); },
   mediaDownload: function (item) { return req('/media/download', { method: 'POST', body: { item: item } }); },
   mediaRemove: function (id) { return req('/media/remove', { method: 'POST', body: { id: id } }); },

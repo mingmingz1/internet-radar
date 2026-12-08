@@ -20,6 +20,8 @@ export const DEFAULT_CONFIG = {
   installRoot: HOME_APPS,
   // 安装目录本身即可写范围：所有工具都装在这一个文件夹下，便于管理
   allowedRoots: [HOME_APPS],
+  // 媒体资源库目录（搜索到的影视/音乐下载到这里）
+  mediaRoot: path.join(os.homedir(), 'RadarMedia'),
   autoInstallDeps: false,
   githubToken: '',
   downloadTimeoutMs: 300000
