@@ -23,3 +23,12 @@ dist-package/internet-radar/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# unslop-anything 审查产物（报告留档，其余是本机临时文件）
+.unslop-anything/edge-cdp/
+.unslop-anything/edge-profile/
+.unslop-anything/probe*.mjs
+.unslop-anything/probe*.json
+.unslop-anything/final*.mjs
+.unslop-anything/shots-after.mjs
+.unslop-anything/shots/
