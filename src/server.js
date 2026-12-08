@@ -12,6 +12,7 @@ import {
 import { createJob, emit, finish, fail, getJob, listJobs, subscribe, prune, cancel, setAbort, isRunning } from './lib/jobs.js';
 import { publicAiConfig, saveAiConfig, testAi, loadAiConfig, isAiReady } from './lib/ai.js';
 import { auditAsset, auditFile } from './lib/audit.js';
+import { reviewMedia, describeMedia } from './lib/media-ai.js';
 import {
   SOURCES as MEDIA_SOURCES, searchMedia, downloadMedia, listLibrary as listMediaLibrary,
   removeMedia, openMedia, mediaRoot
@@ -798,6 +799,31 @@ const server = http.createServer(async function (req, res) {
             limit: Number(url.searchParams.get('limit') || 6),
             max: Number(url.searchParams.get('max') || 40)
           });
+          // 可选：让云端模型审一遍，标出真正值得看的（AI 不可用时安静跳过）
+          const wantAI = url.searchParams.get('ai') !== '0';
+          if (wantAI && r.items.length) {
+            try {
+              const rev = await reviewMedia(r.items, { query: q, wants: url.searchParams.get('wants') || '' });
+              if (rev) {
+                r.aiReview = rev;
+                // 按模型评分重排：有评分的排前面，保持原顺序兜底
+                const scoreOf = new Map();
+                rev.ranked.forEach(function (x) { scoreOf.set(x.i, x); });
+                r.items = r.items.map(function (it, i) { return { it: it, s: scoreOf.get(i) }; })
+                  .sort(function (a, b) {
+                    const sa = a.s ? a.s.score : -1;
+                    const sb = b.s ? b.s.score : -1;
+                    return sb - sa;
+                  })
+                  .map(function (x) {
+                    if (x.s) { x.it.aiScore = x.s.score; x.it.aiWhy = x.s.why; }
+                    return x.it;
+                  });
+              }
+            } catch (e) {
+              r.aiReviewError = e.message;
+            }
+          }
           return sendJSON(res, 200, r);
         } catch (e) {
           return sendErr(res, 502, '搜索失败：' + e.message, 'UPSTREAM');
@@ -805,6 +831,12 @@ const server = http.createServer(async function (req, res) {
       }
       if (method === 'GET' && p === '/api/media/library') {
         return sendJSON(res, 200, { items: listMediaLibrary(), mediaRoot: mediaRoot() });
+      }
+      if (method === 'POST' && p === '/api/media/describe') {
+        const body = await readBody(req);
+        if (!body || !body.item) return sendErr(res, 400, '缺少 item', 'INVALID_ARGUMENT');
+        const d = await describeMedia(body.item);
+        return sendJSON(res, 200, d || { text: '', unavailable: true });
       }
       if (method === 'POST' && p === '/api/media/download') {
         const body = await readBody(req);

@@ -11,6 +11,9 @@ const results = ref([]);
 const searched = ref(false);
 const sourceHint = ref('');
 const okSources = ref([]);
+const aiReview = ref(null);
+const wants = ref('');
+const useAi = ref(true);
 const library = ref([]);
 const mediaRoot = ref('');
 const sources = ref([]);
@@ -58,10 +61,11 @@ async function doSearch() {
   searched.value = true;
   results.value = [];
   try {
-    const r = await api.mediaSearch(q);
+    const r = await api.mediaSearch(q, { wants: wants.value.trim(), noAi: !useAi.value });
     results.value = r.items || [];
     sourceHint.value = r.hint || '';
     okSources.value = r.okSources || [];
+    aiReview.value = r.aiReview || null;
     if (!results.value.length) toast('没有找到相关媒体，换个词试试', 'err');
   } catch (e) {
     toast('搜索失败：' + e.message, 'err');
@@ -154,6 +158,20 @@ onMounted(function () {
       </button>
     </div>
 
+    <div class="media-extra">
+      <label class="ai-toggle">
+        <input type="checkbox" v-model="useAi" />
+        <span>让云端模型帮我审一遍</span>
+      </label>
+      <input
+        v-if="useAi"
+        v-model="wants"
+        class="wants-input"
+        placeholder="想要什么样的？（可选）例如：想看高质量自然纪录片，不要教程"
+        @keydown.enter="doSearch"
+      />
+    </div>
+
     <div class="media-hint">
       只索引 <b>公共领域 / CC 授权</b> 的公开资源，不含盗版内容。
       来源：
@@ -165,6 +183,13 @@ onMounted(function () {
     </div>
 
     <div v-else-if="sourceHint" class="source-hint">{{ sourceHint }}</div>
+
+    <div v-if="aiReview" class="ai-review">
+      <div class="ar-head">
+        <span class="ar-badge">AI 审核</span>
+        <span class="ar-summary">{{ aiReview.summary }}</span>
+      </div>
+    </div>
 
     <template v-else-if="searched">
       <div class="chips" style="margin-bottom:14px">
@@ -201,6 +226,9 @@ onMounted(function () {
               <span class="tag">{{ item.sourceName }}</span>
               <span v-if="item.licence" class="tag">{{ item.licence }}</span>
               <span v-if="item.author" class="mc-author">{{ item.author }}</span>
+            </div>
+            <div v-if="item.aiWhy" class="mc-why">
+              <span class="mc-score">{{ item.aiScore }}</span>{{ item.aiWhy }}
             </div>
             <div class="mc-actions">
               <button class="sm primary" :disabled="!!downloading" @click="startDownload(item)">

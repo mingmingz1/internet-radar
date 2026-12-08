@@ -13,6 +13,7 @@ import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import { loadAiConfig, publicAiConfig, isAiReady } from './lib/ai.js';
 import { loadConfig } from './lib/installer.js';
 import { searchMedia, downloadMedia, listLibrary as listMediaLib, removeMedia, openMedia, mediaRoot, resolveDownload } from './lib/media.js';
+import { reviewMedia, describeMedia } from './lib/media-ai.js';
 import {
   listFavorites, addFavorite, removeFavorite,
   listSearches, clearSearches, topSearches,
@@ -328,10 +329,25 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '搜索词，中英文都行' },
-        limit: { type: 'number', description: '每个源取多少条，默认 5，最大 10' }
+        query: { type: 'string', description: '搜索词。中文命中率低，建议用英文（music / history / nature / jazz）' },
+        limit: { type: 'number', description: '每个源取多少条，默认 5，最大 10' },
+        wantsReview: { type: 'boolean', description: '是否用本机模型审一遍并给出推荐分（会消耗用户的 API Key，默认 false）' },
+        wants: { type: 'string', description: '配合 wantsReview：描述用户想看什么，如"高质量自然纪录片，不要教程"' }
       },
       required: ['query']
+    }
+  },
+  {
+    name: 'radar_media_describe',
+    description:
+      '**给某条媒体写一段中文介绍**。用户问"这个是讲什么的"、或你想帮他判断值不值得看时用。' +
+      '传入 radar_media_search 返回的一条 item，返回 40-70 字的中文简介。会消耗用户的 API Key。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item: { type: 'object', description: 'radar_media_search 返回的单个 item' }
+      },
+      required: ['item']
     }
   },
   {
@@ -490,11 +506,21 @@ async function handle(msg) {
         const q = String((args && args.query) || '').trim();
         if (!q) return err(id, -32602, '缺少 query');
         const r = await searchMedia(q, { limit: args.limit || 5, max: 40 });
+        // MCP 渠道下 AI 由调用方负责，默认不做本机审核；
+        // 传 wantsReview=true 时才用本机 Key 审一遍（消耗用户 token，需明确要求）
+        let review = null;
+        if (args && args.wantsReview && r.items.length) {
+          review = await reviewMedia(r.items, { query: q, wants: args.wants || '' });
+        }
         return text(id, {
           query: r.query,
           total: r.items.length,
+          okSources: r.okSources,
           mediaRoot: mediaRoot(),
-          hint: '选一条传给 radar_media_download 即可下载到本地',
+          aiReview: review,
+          hint: review
+            ? '已用本机模型审过，aiScore/aiWhy 是推荐理由；选一条传给 radar_media_download'
+            : '选一条传给 radar_media_download 即可下载。你也可以自己读摘要判断哪条最合适',
           items: r.items
         });
       }
@@ -533,6 +559,12 @@ async function handle(msg) {
             return { id: x.id, title: x.title, source: x.sourceName, kind: x.kind, size: x.size, licence: x.licence, downloadedAt: x.downloadedAt };
           })
         });
+      }
+      if (name === 'radar_media_describe') {
+        const item = args && args.item;
+        if (!item) return err(id, -32602, '缺少 item');
+        const d = await describeMedia(item);
+        return text(id, d ? { describe: d.text, model: d.model } : { describe: '', unavailable: true, hint: '本机未配置 AI，你可以直接根据标题和摘要自己介绍' });
       }
       if (name === 'radar_favorites') {
         const act = (args && args.action) || 'list';

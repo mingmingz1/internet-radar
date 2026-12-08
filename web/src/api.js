@@ -37,9 +37,15 @@ export const api = {
   // 本地用户数据（收藏 / 搜索历史 / 关注词）
   // 媒体资源模块
   mediaSources: function () { return req('/media/sources'); },
-  mediaSearch: function (q, limit) {
-    return req('/media/search?q=' + encodeURIComponent(q) + (limit ? '&limit=' + limit : ''));
+  mediaSearch: function (q, opts) {
+    const o = opts || {};
+    let u = '/media/search?q=' + encodeURIComponent(q);
+    if (o.limit) u += '&limit=' + o.limit;
+    if (o.wants) u += '&wants=' + encodeURIComponent(o.wants);
+    if (o.noAi) u += '&ai=0';
+    return req(u);
   },
+  mediaDescribe: function (item) { return req('/media/describe', { method: 'POST', body: { item: item } }); },
   mediaLibrary: function () { return req('/media/library'); },
   mediaDownload: function (item) { return req('/media/download', { method: 'POST', body: { item: item } }); },
   mediaRemove: function (id) { return req('/media/remove', { method: 'POST', body: { id: id } }); },

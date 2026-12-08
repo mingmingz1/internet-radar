@@ -31,6 +31,62 @@ function probe(port, timeoutMs) {
   });
 }
 
+/**
+ * 统一的「带代理抓文本」入口。
+ * 设计原则：**网络问题由用户自己的代理解决，我们不内置任何翻墙能力**，
+ * 只是复用本机已经开着的代理（Clash / V2Ray / 系统代理）。
+ *
+ * 用法：const txt = await fetchTextProxied(url, { timeout, headers })
+ * 失败时会回退直连再试一次，两边都失败才抛错。
+ */
+export async function fetchTextProxied(url, opts) {
+  const o = opts || {};
+  const timeout = Number(o.timeout || 15000);
+  const headers = o.headers || {};
+  const ua = o.userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36 radar/2.0';
+
+  const proxy = await detectProxy();
+  if (proxy) {
+    try {
+      const tunnel = await openViaProxy(proxy.url, url, timeout);
+      const body = await readAll(tunnel.response, o.maxBytes);
+      return { ok: true, text: body, status: tunnel.response.statusCode || 200, via: proxy.source || 'proxy' };
+    } catch (e) {
+      // 代理这条不通，落到下面直连
+    }
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, timeout);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      redirect: 'follow',
+      headers: Object.assign({ 'user-agent': ua, 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' }, headers)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    return { ok: true, text: text, status: res.status, via: 'direct' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readAll(response, maxBytes) {
+  return new Promise(function (resolve, reject) {
+    let chunks = [];
+    let size = 0;
+    const cap = Number(maxBytes || 12 * 1024 * 1024);
+    response.on('data', function (c) {
+      size += c.length;
+      if (size > cap) { response.destroy(); return resolve(Buffer.concat(chunks).toString('utf8')); }
+      chunks.push(c);
+    });
+    response.once('end', function () { resolve(Buffer.concat(chunks).toString('utf8')); });
+    response.once('error', reject);
+  });
+}
+
 /** 探测本地可用代理，返回 { url, port } 或 null */
 export async function detectProxy(force) {
   if (!force && cached !== undefined && Date.now() - cachedAt < TTL) return cached;

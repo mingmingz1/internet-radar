@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { DATA_DIR, ensureDir, fetchText, log, readJSON, writeJSON } from './util.js';
+import { DATA_DIR, ensureDir, log, readJSON, writeJSON } from './util.js';
+import { fetchTextProxied } from './proxy.js';
 
 const LIB_FILE = path.join(DATA_DIR, 'media-library.json');
 const UA = 'internet-radar/2.0 (+local desktop; media module)';
@@ -19,7 +20,13 @@ export const SOURCES = [
     name: 'PeerTube',
     kind: 'video',
     desc: '去中心化视频平台，内容多为 CC 授权',
-    instances: ['https://peertube.tv', 'https://tube.tchncs.de', 'https://framatube.org', 'https://tilvids.com']
+    instances: [
+      'https://peertube.tv',
+      'https://tube.tchncs.de',
+      'https://framatube.org',
+      'https://tilvids.com',
+      'https://video.ploud.fr'
+    ]
   },
   {
     id: 'librivox',
@@ -44,19 +51,29 @@ export const SOURCES = [
 /* ---------------- 基础 HTTP ---------------- */
 
 async function getJSON(url, timeoutMs) {
-  // 注意：项目里的 fetchText 直接返回字符串（不是 Response），失败会抛异常
-  // retries: 0 —— 媒体搜索是多源并发，某源不可达时不该重试拖慢整体
-  const text = await fetchText(url, { timeout: timeoutMs || 12000, retries: 0, headers: { accept: 'application/json' } });
-  return JSON.parse(text);
+  // 走统一代理入口：用户自己开好代理，我们只是复用它借用本机网络。
+  // 这样 Wikimedia / Archive 这类在部分网络下不可达的源也能拿到数据。
+  const r = await fetchTextProxied(url, {
+    timeout: timeoutMs || 12000,
+    headers: { accept: 'application/json' },
+    maxBytes: 4 * 1024 * 1024
+  });
+  return JSON.parse(r.text);
 }
 
-/** PeerTube：先拿实例的搜索接口 */
+/** PeerTube：多个实例**并行**查询（串行会超过整体超时） */
 async function searchPeerTube(q, limit) {
   const out = [];
-  for (const base of SOURCES[0].instances) {
-    try {
-      const j = await getJSON(base + '/api/v1/search/videos?search=' + encodeURIComponent(q) + '&count=' + Math.min(limit, 8) + '&nsfw=false', 18000);
-      for (const v of j.data || []) {
+  const bases = SOURCES[0].instances;
+  const results = await Promise.all(bases.map(function (base) {
+    return getJSON(base + '/api/v1/search/videos?search=' + encodeURIComponent(q) + '&count=' + Math.min(limit, 8) + '&nsfw=false', 12000)
+      .then(function (j) { return { base: base, data: (j && j.data) || [] }; })
+      .catch(function () { return { base: base, data: [] }; });
+  }));
+  for (const r of results) {
+    const base = r.base;
+    {
+      for (const v of r.data) {
         out.push({
           source: 'peertube',
           sourceName: 'PeerTube',
@@ -75,8 +92,6 @@ async function searchPeerTube(q, limit) {
           views: v.views || 0
         });
       }
-    } catch (e) {
-      // 单个实例失败不影响其它
     }
   }
   return out;
@@ -185,7 +200,8 @@ export async function searchMedia(query, opts) {
   const want = Array.isArray(o.sources) && o.sources.length ? o.sources : ['peertube', 'wikimedia', 'librivox', 'archive'];
 
   // 每个源独立超时 + 独立失败，任何一个源挂掉都不能拖累整体
-  const SOURCE_TIMEOUT = 9000;
+  // 略大于单源内部超时（PeerTube 12s），保证内部超时先触发、能拿到部分结果
+  const SOURCE_TIMEOUT = 14000;
   const withTimeout = function (p, name) {
     return Promise.race([
       p.catch(function (e) {
