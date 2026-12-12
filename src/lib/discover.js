@@ -41,7 +41,9 @@ export function buildQuery(keyword, opts) {
     const d = new Date(Date.now() - days * 86400000);
     parts.push('created:>=' + d.toISOString().slice(0, 10));
   }
-  if (!/\bstars:/.test(kw)) parts.push('stars:>=' + (o.minStars || 50));
+  // 用 ?? 而不是 ||：minStars: 0 是合法配置（「不设星数门槛」），
+  // 用 || 会把它吞成 50，导致「领域级门槛 0」实际变成「★≥50」。
+  if (!/\bstars:/.test(kw)) parts.push('stars:>=' + (o.minStars ?? 50));
 
   return parts.join(' ');
 }
@@ -66,7 +68,7 @@ export async function discoverByKeywords(keywords, opts) {
       const items = json.items || [];
       for (const r of items) {
         if (seen.has(r.full_name)) continue;
-        if (r.stargazers_count < (o.minStars || 50)) continue;
+        if (r.stargazers_count < (o.minStars ?? 50)) continue;
         seen.add(r.full_name);
         out.push({
           fullName: r.full_name,
@@ -97,7 +99,7 @@ export async function discoverByKeywords(keywords, opts) {
             + '&sort=' + (o.sort || 'stars') + '&per_page=' + perPage;
           const j2 = await fetchJSON(url2, { timeout: 20000, retries: 0, headers: authHeaders() });
           for (const r of (j2.items || [])) {
-            if (seen.has(r.full_name) || r.stargazers_count < (o.minStars || 50)) continue;
+            if (seen.has(r.full_name) || r.stargazers_count < (o.minStars ?? 50)) continue;
             seen.add(r.full_name);
             out.push({
               fullName: r.full_name, name: r.name, url: r.html_url,

@@ -149,42 +149,30 @@ async function main() {
   ok('领域 exclude 生效', c6.domain !== 'geotech' && /excluded/.test(c6.reason), JSON.stringify(c6));
 
   /* ---- C1 回归：exclude 必须真的让内容「不再出现」 ---- */
-  // 原 bug：被排除的条目会 fallbackDomain 回同一个领域原地复活，
-  // 「勾掉不相关 → 变成 exclude 词 → 以后不再出现」这个核心承诺完全失效。
+  // 契约 5.6：排除词必须真正丢弃条目。
+  // 上一轮实现成「这个领域不要、可以去别的领域」，PM 实测确认被勾掉的内容
+  // 仍然出现在 tech 领域 —— 在用户感知上等于排除没生效。
+  // 现在改为：命中任一领域的 exclude 就全局丢弃。
   section('3.1 exclude 真的丢弃（C1 回归）');
   {
-    // 场景一：条目只命中 geotech，被 geotech 排除 → 不能留在 geotech。
-    // 按产品裁决，exclude 的语义是「这个领域不要」，不是「谁都不要」，
-    // 所以它可以落到别的领域（这里落到兜底的 tech）；关键是不能原地复活。
     D.updateDomain('geotech', { exclude: ['geotechnical'] });
     const only = D.classifyByDomains({
       title: 'geotechnical-toolbox', description: 'geotechnical engineering toolkit', kind: 'repo', module: 'geotech',
     });
-    ok('被排除的条目绝不再留在排除它的领域', only.domain !== 'geotech', JSON.stringify(only.domain));
-    ok('排除后记录被谁排除（供界面解释）',
-      Array.isArray(only.excludedBy) && only.excludedBy.indexOf('geotech') !== -1,
+    ok('★C1 命中排除词后 dropped=true', only.dropped === true, JSON.stringify(only));
+    ok('★C1 dropped 时 domain 为空串（不再落到任何领域）', only.domain === '', JSON.stringify(only.domain));
+    ok('★C1 记录被哪些领域排除', Array.isArray(only.excludedBy) && only.excludedBy.indexOf('geotech') !== -1,
       JSON.stringify(only.excludedBy));
     ok('排除说明写进 reason', /excluded/.test(only.reason || ''), only.reason);
 
-    // 场景一之二：没有任何别的领域可去时必须 dropped，而不是硬塞回原地。
-    // 做法：把除 geotech 以外的领域全部禁用，模拟「唯一领域」的极端情况。
-    const cfgAll = D.loadDomains();
-    const disabledIds = cfgAll.domains.filter((d) => d.id !== 'geotech').map((d) => d.id);
-    for (const id of disabledIds) D.updateDomain(id, { enabled: false });
-    const nowhere = D.classifyByDomains({
-      title: 'geotechnical-toolbox', description: 'geotechnical engineering toolkit', kind: 'repo', module: 'geotech',
-    });
-    ok('无处可去时 dropped=true（不硬塞回排除它的领域）',
-      nowhere.dropped === true && nowhere.domain === '', JSON.stringify(nowhere));
-    for (const id of disabledIds) D.updateDomain(id, { enabled: true });
-
-    // 场景二：内容也命中别的领域 → 排除只针对 geotech，它应当去别的领域，而不是原地留下
+    // 关键：即使这条内容同时命中别的领域，也必须全局丢弃（不是「换个领域还在」）
     const multi = D.classifyByDomains({
       title: 'geotechnical game engine',
       description: 'geotechnical simulation with a game engine for unity',
       kind: 'repo', module: 'geotech',
     });
-    ok('被排除的条目可以落到别的领域（排除只针对本领域）', multi.domain !== 'geotech' && multi.domain !== '',
+    ok('★C1 命中排除词后即使能归到别的领域也必须丢弃（全局丢弃，不换落点）',
+      multi.dropped === true && multi.domain === '',
       JSON.stringify({ domain: multi.domain, dropped: multi.dropped }));
 
     // 场景三：exclude 词没命中时不应影响正常分类
@@ -217,6 +205,44 @@ async function main() {
     ok('被 exclude 的仓库在 buildEdition 后彻底消失', survived === false,
       '仍然出现了：' + JSON.stringify(built.items.map((x) => x.title)));
     D.updateDomain('geotech', { exclude: [] });
+  }
+
+  /* ---- C1 回归：8 个领域全开时也必须真的消失（PM 指出的关键场景） ---- */
+  {
+    const C3 = await fresh('./src/lib/curate.js');
+    const realCfg = D.loadDomains();
+    const realModules = D.deriveModulesConfig(realCfg);
+    ok('★C1 用真实 order（8 个内置领域全开）而不是只传一个领域',
+      realModules.order.length >= 8, JSON.stringify(realModules.order));
+
+    const hotRepo = {
+      kind: 'repo', module: 'tech', repo: 'acme/fem-solver',
+      title: 'FEM solver', fullName: 'acme/fem-solver',
+      url: 'https://github.com/acme/fem-solver',
+      description: 'A finite element method solver for structural analysis, written in Rust',
+      stars: 4200, forks: 320, issues: 12, language: 'Rust', topics: ['fem', 'rust'],
+      pushedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+      createdAt: new Date(Date.now() - 60 * 86400000).toISOString(),
+      source: 'GitHub',
+    };
+
+    // 基线：不设 exclude 时它应该被收录（先证明测试本身有效）
+    const baseBuilt = C3.buildEdition({
+      repos: [hotRepo], articles: [], modulesConfig: realModules, limits: {}, existingHistory: {},
+    });
+    const baseFound = baseBuilt.items.find((x) => x.url === hotRepo.url);
+    ok('★C1 基线：这条内容在无 exclude 时确实会被收录（否则测试无效）',
+      !!baseFound, '基线未入选，无法区分「被排除」和「本来就不收」');
+
+    // 在 tech 上设 exclude，8 领域全开
+    D.updateDomain('tech', { exclude: ['fem', 'finite element'] });
+    const afterBuilt = C3.buildEdition({
+      repos: [hotRepo], articles: [], modulesConfig: realModules, limits: {}, existingHistory: {},
+    });
+    const afterFound = afterBuilt.items.find((x) => x.url === hotRepo.url);
+    ok('★C1 8 领域全开时，被 exclude 的内容从 buildEdition 结果中完全消失',
+      !afterFound, afterFound ? ('仍然出现在 ' + afterFound.module + ' 领域') : '');
+    D.updateDomain('tech', { exclude: [] });
   }
 
   D.updateDomain('geotech', { exclude: [] });
@@ -506,24 +532,51 @@ async function main() {
         { stars: 80, pushedAt: new Date(Date.now() - 20 * 86400000).toISOString() }).pass === true);
 
     /* ---- C2 回归：旗舰样本必须通过 relaxed ---- */
-    // PM 指出的核心矛盾：修 relaxed 是为了救这条岩土仓库，
-    // 但原来的 `age>730 && vel<20` 一样会拒掉它，等于没修。
-    const geoRepo = { stars: 70, pushedAt: new Date(Date.now() - 100 * 86400000).toISOString() };
+    // 真实数据（GitHub 实拉 Akajiaku11/Modeling-of-Geological-and-Geotechnical-
+    // Soil-Characterization-Using-the-MASW-Method，2026-12-12 核实）：
+    //   stars: 70
+    //   created_at: 2024-08-13T07:38:43Z  → age   = 851 天
+    //   pushed_at : 2024-08-13T07:53:13Z  → idle  = 851 天（创建当天就再没动过）
+    //
+    // 上一轮这条断言伪造了 pushedAt（写成 100 天前），所以它绿了，但验证的不是真实场景。
+    // 现在用真实的 pushedAt，如果它红了，说明问题真实存在，必须改代码而不是改数据。
+    const geoRepo = { stars: 70, pushedAt: '2024-08-13T07:53:13Z' };
     const geoAge = 851;
     const geoVel = 70 / 851;
-    ok('★C2 旗舰样本 851天/70星 在 relaxed 下必须通过',
+    ok('★C2 旗舰样本 851天/70星（真实 pushedAt 闲置 851 天）在 relaxed 下必须通过',
       D2.freshnessGate(geoAge, geoVel, 'relaxed', geoRepo).pass === true,
       JSON.stringify(D2.freshnessGate(geoAge, geoVel, 'relaxed', geoRepo)));
     ok('★C2 同一仓库在 strict 下仍被拒（内置领域行为不变）',
       D2.freshnessGate(geoAge, geoVel, 'strict', geoRepo).pass === false);
 
-    /* ---- C2 回归：off 必须有底线，不能洗进僵尸仓库 ---- */
-    const zombie = { stars: 500, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() };
-    ok('★C2 年久失修的僵尸仓库在 off 下被拒（不能靠 stars 混进来）',
-      D2.freshnessGate(3000, 500 / 3000, 'off', zombie).pass === false,
-      JSON.stringify(D2.freshnessGate(3000, 500 / 3000, 'off', zombie)));
-    ok('★C2 同一僵尸仓库在 relaxed 下也被拒',
-      D2.freshnessGate(3000, 500 / 3000, 'relaxed', zombie).pass === false);
+    /* ---- C2 回归：PM 实测被误杀的 4 个真实仓库必须全部通过 ---- */
+    // PM 拉了 101 个 ★≥50 的真实垂直领域仓库，上一轮 180 天硬条件误杀 40 个（40%）。
+    // 这 4 个是 PM 点名的样本，全部必须通过 relaxed。
+    const realRepos = [
+      ['jblindsay/whitebox-tools', 1235, 200, 400],
+      ['opengeos/whitebox-python', 431, 315, 500],
+      ['USEPA/Stormwater-Management-Model', 392, 590, 700],
+      ['kratzsch/Caravan', 279, 506, 800],
+    ];
+    for (const [name, stars, idleDays, ageDays] of realRepos) {
+      const repo = { stars: stars, pushedAt: new Date(Date.now() - idleDays * 86400000).toISOString() };
+      const r = D2.freshnessGate(ageDays, stars / ageDays, 'relaxed', repo);
+      ok('★C2 真实仓库 ' + name + '（★' + stars + '，闲置 ' + idleDays + ' 天）必须通过 relaxed',
+        r.pass === true, JSON.stringify(r));
+    }
+
+    /* ---- C2：明确废弃 = 两年没动 **且** 没人用 ---- */
+    // 按 PM 的定义，「年久失修」只在「既没有星数、又没有星速」时才算拒因。
+    // ★500 但闲置 900 天的仓库仍然算「有人用」，不该拒——这是 PM 明确的口径。
+    const trueZombie = { stars: 20, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() };
+    ok('★C2 真正废弃（★20 且闲置 900 天）在 off 下被拒',
+      D2.freshnessGate(3000, 20 / 3000, 'off', trueZombie).pass === false,
+      JSON.stringify(D2.freshnessGate(3000, 20 / 3000, 'off', trueZombie)));
+    ok('★C2 真正废弃（★20 且闲置 900 天）在 relaxed 下也被拒',
+      D2.freshnessGate(3000, 20 / 3000, 'relaxed', trueZombie).pass === false);
+    ok('★C2 ★500 但闲置 900 天仍算「有人用」，不该拒（PM 口径）',
+      D2.freshnessGate(3000, 500 / 3000, 'off',
+        { stars: 500, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() }).pass === true);
     ok('还在维护的老仓库（30 天内有 push）可以过 off',
       D2.freshnessGate(3000, 500 / 3000, 'off', { stars: 500, pushedAt: new Date(Date.now() - 30 * 86400000).toISOString() }).pass === true);
     ok('没有 push 时间时不拿「失修」卡人（数据源缺失的兜底）',

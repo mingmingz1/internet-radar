@@ -14,9 +14,12 @@
 //   - discover.js 的 buildQuery / discoverByKeywords（含 GitHub 403 退避与查询间隔）
 //   - domain-roots.js 的 expandChineseRoots（中文 → 英文词根）
 //   - domains.js 的 classifyByDomains（解释「为什么这条属于这个领域」）
+//   - curate.js 的 isJunkRepo + domains.js 的 freshnessGate（与正式采集同一套质量门）
 import { buildQuery, discoverByKeywords } from './discover.js';
 import { expandChineseRoots } from './domain-roots.js';
-import { classifyByDomains, getDomain } from './domains.js';
+import { classifyByDomains, getDomain, getFreshness, freshnessGate } from './domains.js';
+import { repoAgeDays, starVelocity, repoHeat } from './github.js';
+import { isJunkRepo } from './curate.js';
 import path from 'node:path';
 import { CONFIG_DIR, readJSON } from './util.js';
 
@@ -48,10 +51,19 @@ export function trialThresholds(domain) {
   } catch { /* 读不到就用上面的默认值 */ }
   // 领域级门槛优先（C3）：垂直领域可以自己定一个更低的星数线和更长的时间窗，
   // 试采和正式采集都读这两个值，两边永远一致。
+  //
+  // 注意必须用 `!= null` 判断，不能用 Number.isFinite(Number(x))：
+  // Number(null) === 0，会把「没有领域级门槛」误判成「领域级门槛 = 0」，
+  // 进而让 minStars 变成 0，再被 buildQuery 的 (o.minStars || 50) 吞成 50 ——
+  // 内置领域试采就变成 ★≥50，而正式采集是 ★≥120，两边又不一致了。
   const ownStars = domain && domain.minStars;
-  if (Number.isFinite(Number(ownStars)) && Number(ownStars) >= 0) minStars = Number(ownStars);
+  if (ownStars != null && ownStars !== '' && Number.isFinite(Number(ownStars)) && Number(ownStars) >= 0) {
+    minStars = Number(ownStars);
+  }
   const ownWindow = domain && domain.windowDays;
-  if (Number.isFinite(Number(ownWindow)) && Number(ownWindow) > 0) windowDays = Number(ownWindow);
+  if (ownWindow != null && ownWindow !== '' && Number.isFinite(Number(ownWindow)) && Number(ownWindow) > 0) {
+    windowDays = Number(ownWindow);
+  }
   return { minStars: minStars, windowDays: windowDays };
 }
 
@@ -361,6 +373,103 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     }
   }
 
+  /* ---------- 与正式采集同口径的质量门（C3 真正的解法） ---------- */
+  // 上一轮试采只按星数搜，不跑 isJunkRepo / freshnessGate，而正式采集两样都跑。
+  // 结果：试采里用户勾选的条目，第二天全被 freshnessGate 挡掉——
+  // 「试采 12 条 → 正式 6 条，留存率 50%」正是这个不一致的产物，不是修好的证据。
+  //
+  // 现在试采用与 curate.js 完全相同的两道门、同一个 freshnessOf(module)：
+  //   isJunkRepo（质量底线，所有模式都跑）
+  //   freshnessGate（时效准入，按该领域的 freshness 策略）
+  // 这样「试采看到什么」= 「正式采集得到什么」，留存率应该接近 100%。
+  let junkDropped = 0;
+  let freshnessDropped = 0;
+  const qualityKept = [];
+  // 用与 curate.js 完全相同的 freshnessOf：按该领域自己的策略，未知领域按 strict
+  let freshnessMode = 'strict';
+  try { freshnessMode = getFreshness(domain.id) || 'strict'; } catch { freshnessMode = 'strict'; }
+  for (const it of kept) {
+    if (isJunkRepo(it)) { junkDropped++; continue; }
+    const age = repoAgeDays(it);
+    const vel = starVelocity(it);
+    const gate = freshnessGate(age, vel, freshnessMode, it);
+    if (!gate.pass) { freshnessDropped++; continue; }
+    qualityKept.push(it);
+  }
+  kept = qualityKept;
+
+  /**
+   * 归属过滤（C3 收尾之一）：正式采集会先跑 classifyByDomains 决定归属，
+   * 只有 module === 本领域 的条目才可能被选进这个领域。
+   * 试采如果不跑这一步，用户会看到「搜到 8 条」但其中 1 条其实归到了别的领域，
+   * 第二天不会出现在这里。
+   */
+  let otherDomainDropped = 0;
+  {
+    const owned = [];
+    for (const it of kept) {
+      let cls = null;
+      try { cls = classifyByDomains({ ...it, kind: 'repo' }); } catch { cls = null; }
+      // 分类失败时保守放行（不因为分类器异常就吞掉用户的内容）
+      if (cls && cls.domain && cls.domain !== domain.id) { otherDomainDropped++; continue; }
+      if (cls && cls.dropped) { otherDomainDropped++; continue; }
+      owned.push(it);
+    }
+    kept = owned;
+  }
+
+  /**
+   * 用与 buildEdition 完全相同的选序逻辑，算出「这个领域最终会选中哪几条」。
+   *
+   * 为什么必须完全一致（C3 的核心）：buildEdition 不是「按配额取前 N 条」，它有三段：
+   *   ① 主选：按 score 降序取满 repo 配额，但受**来源多样性**限制
+   *      （单个来源最多占 moduleCap 的 40%）
+   *   ② 补位：配额没满时，只有 score >= 0.35 的才补
+   *   ③ 第二轮借位：从别的领域借（试采不涉及）
+   *
+   * 关键就是 ① 的来源多样性：试采只搜 GitHub，所有条目 source 都是 'GitHub'，
+   * 于是本领域最多只能进 6 条（moduleCap 14 × 0.4）。试采如果不知道这条规则，
+   * 就会报「8 条」，而用户第二天只拿到 6 条——这正是 C3 要消除的不信任。
+   *
+   * 这里直接复刻 ① 和 ②，保证「试采看到的」= 「明天得到的」。
+   */
+  let quotaDropped = 0;
+  const quotaRepo = Number(domain.quota && domain.quota.repo);
+  const quotaArticle = Number(domain.quota && domain.quota.article);
+  if (Number.isFinite(quotaRepo) && quotaRepo > 0) {
+    const before = kept.length;
+    const moduleCap = (Number.isFinite(quotaArticle) ? quotaArticle : 0) + quotaRepo;
+    const maxPerSource = Math.max(3, Math.round(moduleCap * 0.4));
+
+    const ranked = kept
+      .map(function (it) { return { it: it, heat: repoHeat(it) }; })
+      .sort(function (a, b) { return b.heat - a.heat; });
+
+    const picked = [];
+    const sourceCount = new Map();
+    for (const x of ranked) {
+      if (picked.length >= quotaRepo) break;
+      const src = x.it.source || '';
+      const used = sourceCount.get(src) || 0;
+      if (used >= maxPerSource) continue;
+      picked.push(x.it);
+      sourceCount.set(src, used + 1);
+    }
+
+    // 补位：只有 score >= 0.35 的才补（buildEdition 的显式规则）
+    if (picked.length < quotaRepo) {
+      for (const x of ranked) {
+        if (picked.length >= quotaRepo) break;
+        if (picked.indexOf(x.it) !== -1) continue;
+        if (x.heat < 0.35) continue;
+        picked.push(x.it);
+      }
+    }
+
+    kept = picked;
+    quotaDropped = before - kept.length;
+  }
+
   /* ---------- 解释「为什么在这个领域」+ 相关度 ---------- */
   const out = kept.map(function (it) {
     const ex = explain(it, domain);
@@ -384,7 +493,7 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
 
   /**
    * 试采结果为空时，必须给出**明确解释**，而不是让用户对着空列表发呆（C3 要求）。
-   * 门槛抬到与正式采集一致后，小众领域返回 0 条是正常的——要讲清楚是哪个门槛卡住了。
+   * 现在试采与正式采集跑同一套质量门，所以「0 条」的原因必须精确到是哪一道门挡的。
    */
   let emptyReason = '';
   if (!out.length) {
@@ -392,6 +501,14 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
       emptyReason = kwInfo.note || '没能生成任何英文关键词，请手动填一个（如 geotech）。';
     } else if (errors.length) {
       emptyReason = '搜索出错了：' + errors[0];
+    } else if (freshnessDropped > 0) {
+      // 搜到了，但都被时效准入挡掉——这是最常见的情况，要说清楚
+      emptyReason = '搜到了 ' + freshnessDropped + ' 个项目，但都不满足时效要求被过滤了'
+        + '（正式采集也会同样过滤它们，所以这不是白跑）。'
+        + '可以在「高级设置」里把时效策略调成「最宽」，或者换更活跃的关键词。';
+    } else if (junkDropped > 0) {
+      emptyReason = '搜到了 ' + junkDropped + ' 个项目，但都因为没有描述/语言被判定为无效项目。'
+        + '换一个更具体的关键词试试。';
     } else {
       emptyReason = '这个领域在 ★≥' + th.minStars + ' 的项目里暂时没有内容'
         + '（试采用的是和正式采集一样的门槛，所以这不是白跑）。'
@@ -408,11 +525,14 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     droppedChinese: kwInfo.droppedChinese,
     note: kwInfo.note,
     // 试采与正式采集一致的门槛，前端要展示出来，让用户知道「看到的就是能得到的」
-    thresholds: { minStars: th.minStars, windowDays: th.windowDays },
+    thresholds: { minStars: th.minStars, windowDays: th.windowDays, freshness: freshnessMode },
     sources: ['github'],
     items: out,
     relevantCount: relevantCount,
     excludedCount: excluded,
+    // 与正式采集同口径的两道质量门各挡掉多少，便于用户理解「为什么只剩这些」
+    junkDropped: junkDropped,
+    freshnessDropped: freshnessDropped,
     emptyReason: emptyReason,
     timedOut: timedOut,
     elapsedMs: Date.now() - started,

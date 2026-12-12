@@ -742,24 +742,20 @@ export function getFreshness(id) {
 }
 
 /**
- * 各时效策略的「可解释底线」（Round 2 修正 C2）。
+ * 各时效策略的「可解释底线」（Round 2 修正 C2，第二轮）。
  *
- * 原来 relaxed 写成 `age>730 && vel<20 → 拒`，问题在于 vel<20 实际等于「不看年龄」：
- * 几乎没有仓库的星速能到 20/天，于是 relaxed 和 strict 一样把垂直领域全清掉，
- * 用户唯一的出路是 off，而 off 当时又完全没有底线（能把 3000 天的僵尸仓库洗进内置领域）。
+ * 三条正向信号，满足任意一条就放行：
+ *   涨得快（vel >= minVelocity） / 有人用（stars >= minStars） / 还在维护（maxIdleDays 内有 push）
  *
- * 现在的底线是「三条满足任意一条」，且每条都能一句话讲给用户听：
- *   relaxed：还在维护（180 天内有 push） 或 有人用（★≥50） 或 涨得快（vel≥1）
- *   off    ：还在维护（180 天内有 push） 或 有人用（★≥100） 或 涨得快（vel≥1）
- *
- * 重要（C2 附带修复）：**存在 push 时间时，「还在维护」是硬条件**。
- * 否则一个 3000 天前创建、500 星、三年没动的僵尸仓库能靠 stars 混进 off 模式，
- * 等于用户给自己的领域设 off 就能绕过内置领域的门槛把垃圾洗进来。
- * 没有 push 时间（单测 / 数据源缺失）时不拿这条卡人。
+ * 关于 maxIdleDays = 730：
+ *   上一轮设 180 天，PM 实测把 101 个 ★≥50 的真实垂直领域仓库误杀 40 个（40%），
+ *   其中 jblindsay/whitebox-tools（★1235，闲置 200 天）是水文/地质最主流的工具之一。
+ *   垂直领域的维护节奏本来就慢——两年没动才叫「明确废弃」，
+ *   半年没 push 是正常现象，不该当垃圾处理。
  */
 export const FRESHNESS_FLOORS = {
-  relaxed: { minStars: 50, minVelocity: 1, maxIdleDays: 180 },
-  off: { minStars: 100, minVelocity: 1, maxIdleDays: 180 },
+  relaxed: { minStars: 50, minVelocity: 1, maxIdleDays: 730 },
+  off: { minStars: 100, minVelocity: 1, maxIdleDays: 730 },
 };
 
 /** 仓库是否还在维护；拿不到 push 时间返回 null（表示「无法判断」，不要因此拒掉） */
@@ -804,17 +800,32 @@ export function freshnessGate(ageDays, velocity, mode, item) {
   const hasStars = Number.isFinite(stars) ? stars : null;
   const alive = maintained(item, floor.maxIdleDays);
 
-  // 明确的「年久失修」：有 push 时间且已经超过闲置上限 → 直接拒。
-  // 这一条优先于 stars/velocity，专门堵「老僵尸靠存量星数混进来」的洞。
-  if (alive === false) return { pass: false, reason: mode + ':abandoned' };
-
-  // 年龄不设上限，但必须至少满足一条可解释的底线
+  /**
+   * 判定顺序（Round 2 修正 C2 第二轮）：
+   *   1. 先看「有人用 / 涨得快」这两条正向信号 —— 它们是最强的证据，
+   *      满足任意一条就该放行，不该再被闲置时长否掉。
+   *   2. 都没满足时，才用「还在维护」兜底。
+   *   3. 三个都没有 → 拒。
+   *
+   * 上一轮把 abandoned 放在最前面（先判死再判活），结果是
+   * `jblindsay/whitebox-tools`（★1235，闲置 200 天）这种水文/地质主流工具被拒——
+   * ★1235 明明是「有人用」的铁证，却被「半年没 push」一票否决。
+   * PM 实测 101 个 ★≥50 的真实垂直领域仓库里被这样误杀 40 个（40%）。
+   *
+   * 现在「年久失修」只在「既没有星数、也没有星速」时才作为拒因，
+   * 也就是 PM 说的：明确废弃 = 没人用 + 也不涨，而不是「半年没 push」。
+   */
   if (v >= floor.minVelocity) return { pass: true, reason: mode + ':velocity' };
   if (hasStars != null && hasStars >= floor.minStars) return { pass: true, reason: mode + ':stars' };
   if (alive === true) return { pass: true, reason: mode + ':maintained' };
-  // 走到这里说明既没星数信息、也没 push 时间（纯单测场景）：
-  // 只要星速不是 0 就放过，避免把只有 age/vel 的样本一律误杀。
-  if (hasStars == null && alive == null && v > 0) return { pass: true, reason: mode + ':velocity-fallback' };
+
+  // 走到这里：星数不够、星速不够、也不在维护。
+  // 没有 push 时间（数据源缺失 / 纯单测）时，只要星速不是 0 就放过，避免误杀。
+  if (alive == null && hasStars == null && v > 0) {
+    return { pass: true, reason: mode + ':velocity-fallback' };
+  }
+  // 有 push 时间且确实很久没动，且前面三条正向信号都没满足 → 判定为废弃
+  if (alive === false) return { pass: false, reason: mode + ':abandoned' };
   return { pass: false, reason: mode + ':below-floor' };
 }
 
@@ -999,6 +1010,19 @@ export function updateKeyword(domainId, from, patch) {
 export function deriveModulesConfig(input) {
   const cfg = input && Array.isArray(input.domains) ? input : loadDomains();
   let list = cfg.domains.filter(function (d) { return d.enabled !== false; });
+  /**
+   * 用户把**所有**领域都禁用时的行为（Round 2 第三轮明确化）：
+   * 回退到「全部领域」，也就是**无视禁用**。
+   *
+   * 为什么这样选：这里产出的是 buildEdition 的模块顺序表，它决定内容怎么归堆，
+   * 不是「要不要采集」。全部禁用时如果返回空 order，buildEdition 会把所有内容
+   * 堆进 uncategorized，用户会看到一整版「未分类」，比看到领域名更糟。
+   * 而且「全部禁用」几乎总是误操作（想静音某个领域，却全勾掉了），
+   * 这时保持领域可见、内容照常归堆，用户更容易发现自己干了什么。
+   *
+   * 注意：真正决定「采不采」的是 deriveGithubQueries，它严格尊重 enabled，
+   * 所以全部禁用时确实一条都不会去搜——这里的回退不会让采集偷偷继续。
+   */
   if (!list.length) list = cfg.domains;
   if (!list.length) list = cloneBuiltin();
   const order = [];
@@ -1023,6 +1047,9 @@ export function deriveGithubQueries(input) {
       // 全局 120 星会把岩土、水利这类领域清空。带上领域自己的门槛，
       // 让「试采看到什么」和「正式采集得到什么」用同一个数字。
       if (d.minStars != null) q.minStars = d.minStars;
+      // 领域级时间窗（Round 2 C3 第二轮）：不传下去的话这个输入框就是装饰品。
+      // github.js 会把它编译进 created:>=，覆盖关键词里写死的日期。
+      if (d.windowDays != null) q.windowDays = d.windowDays;
       if (!out.some(function (x) { return x.q === q.q && x.module === q.module; })) out.push(q);
     }
   }
@@ -1352,12 +1379,16 @@ function classifyArticleByRules(item, rules, avoid) {
 /**
  * 该条目被哪些领域的 exclude 排除。
  *
- * 语义（Round 2 修正，按产品经理裁决）：
- *   领域级 exclude 的含义是「**这个领域**不要这类内容」，不是「谁都不要」。
- *   所以被 A 排除的条目**可以**落到 B，但**绝不能**继续留在 A。
- *   如果它本来就属于 A（或兜底又会回到 A），那就是真的没人要 → 丢弃。
+ * 语义（Round 2 第三轮，按契约 5.6「排除词必须真正丢弃条目」）：
+ *   命中**任一**领域的 exclude 就全局丢弃，不再寻找替代落点。
  *
- * 返回 { domains: [被排除的领域id], words: [命中的排除词], detail: {id: words} }
+ * 为什么不是「这个领域不要，可以去别的领域」：
+ *   exclude 是用户唯一的负反馈机制。用户勾掉一条内容、系统把它变成排除词，
+ *   意思就是「我不想再看到这类东西」。如果它换个领域继续出现在今日收录里，
+ *   在用户感知上等于「排除没生效」——上一轮就是这么实现的，PM 实测确认
+ *   被勾掉的条目仍然出现在 tech 领域，bug 属实。
+ *
+ * 返回 { domains: [命中的领域id], words: [命中的排除词], detail }
  */
 function excludedBy(item, rules) {
   const text = [item.title, item.titleZh, item.description, item.summary].filter(Boolean).join(' ').toLowerCase();
@@ -1384,57 +1415,44 @@ function excludedBy(item, rules) {
  *   - confident：是否确信（false 表示走了兜底）
  *   - matchedDomain：真正命中的领域 id（兜底时为空字符串），便于诊断
  *   - reason：命中说明（如 keyword:岩土,边坡），便于诊断
- *   - dropped：true 表示这条内容被领域排除且无处可去，调用方应当直接丢弃
+ *   - dropped：true 表示这条内容被排除词命中，调用方应当直接丢弃
  *   - excludedBy：被哪些领域的排除词命中，便于诊断与界面解释
  */
 export function classifyByDomains(item) {
   const it = item && typeof item === 'object' ? item : {};
   const { rules, patterns } = compiledRules();
 
-  // 领域级排除词：先把「排除它的领域」从候选里剔掉，再正常分类。
-  // 关键点：不能像原实现那样直接 fallbackDomain —— 那会把条目送回刚刚排除它的领域。
+  // 排除词命中 → 全局丢弃，不再走分类、不再寻找替代落点。
+  // 契约 5.6 要求「排除词必须真正丢弃条目」，上一轮的「换个领域还在」
+  // 在用户感知上等于没生效（PM 实测确认），所以这里直接返回 dropped。
   const ex = excludedBy(it, rules);
-  const avoid = ex ? new Set(ex.domains) : null;
-  const excludedMeta = ex ? { excludedBy: ex.domains, excludedWords: ex.words } : {};
+  if (ex) {
+    return {
+      domain: '',
+      confident: false,
+      matchedDomain: '',
+      dropped: true,
+      excludedBy: ex.domains,
+      excludedWords: ex.words,
+      reason: 'excluded:' + ex.domains.join(',') + ':' + ex.words.join(','),
+    };
+  }
 
   const usable = rules.filter(function (r) {
-    if (avoid && avoid.has(r.id)) return false;
     return r.enabled && (r.strong.length || r.weak.length || r.languages.length);
   });
 
   if (!usable.length) {
-    const fb = fallbackDomain(it, it.kind !== 'repo', avoid);
-    // 没有别的领域可去 → 丢弃（而不是留在排除它的领域里）
+    const fb = fallbackDomain(it, it.kind !== 'repo');
     if (!fb) {
-      return {
-        domain: '', confident: false, matchedDomain: '', dropped: true,
-        ...excludedMeta,
-        reason: 'excluded:' + (ex ? ex.domains.join(',') : '') + ':' + (ex ? ex.words.join(',') : ''),
-      };
+      return { domain: '', confident: false, matchedDomain: '', dropped: true, reason: 'no-rules:fallback' };
     }
-    return {
-      domain: fb, confident: false, matchedDomain: '', ...excludedMeta,
-      reason: ex ? 'excluded:' + ex.domains.join(',') + ':' + ex.words.join(',') : 'no-rules:fallback',
-    };
+    return { domain: fb, confident: false, matchedDomain: '', reason: 'no-rules:fallback' };
   }
 
-  const res = it.kind === 'repo' ? classifyRepoByRules(it, usable, avoid) : classifyArticleByRules(it, usable, avoid);
-
-  // 分类结果若仍是「排除它的领域」（理论上已被 usable 过滤掉，这里做二次保险），一律丢弃
-  if (avoid && res.domain && avoid.has(res.domain)) {
-    return { ...res, domain: '', dropped: true, ...excludedMeta };
-  }
+  const res = it.kind === 'repo' ? classifyRepoByRules(it, usable) : classifyArticleByRules(it, usable);
   if (!res.domain) {
-    return { ...res, dropped: true, ...excludedMeta };
-  }
-  // 被排除过的条目：reason 保留排除说明（用户最该知道的是「为什么它不在那个领域」），
-  // 但 domain 是它实际落到的地方——排除只针对那个领域，不是全局封杀。
-  if (ex) {
-    return {
-      ...res,
-      ...excludedMeta,
-      reason: 'excluded:' + ex.domains.join(',') + ':' + ex.words.join(','),
-    };
+    return { ...res, dropped: true };
   }
   return res;
 }

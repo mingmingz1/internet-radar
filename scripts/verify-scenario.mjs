@@ -115,13 +115,37 @@ if (excludeWord) {
   ok('排除词写进了领域配置', (after.exclude || []).indexOf(excludeWord) !== -1,
     JSON.stringify(after.exclude));
 
-  // 核心断言：命中排除词的内容必须真的消失（C1 回归）
+  // 核心断言：命中排除词的内容必须**全局丢弃**（C1 回归）。
+  // 契约 5.6 要求「排除词必须真正丢弃条目」——不是「换个领域还在」。
+  // 上一轮的写法（cls.domain !== dom.id || dropped）会放过「落到 tech」的情况，
+  // 这正是 PM 实测发现「勾掉的内容仍出现在今日收录里」的原因。
   const cls = D.classifyByDomains({
     kind: 'repo', module: dom.id, title: 'test ' + excludeWord,
     description: 'a repo about ' + excludeWord, stars: 100,
   });
-  ok('★ 命中排除词的内容不再留在该领域', cls.domain !== dom.id || cls.dropped === true,
+  ok('★C1 命中排除词的内容被全局丢弃（dropped=true 且不落到任何领域）',
+    cls.dropped === true && cls.domain === '',
     JSON.stringify({ domain: cls.domain, dropped: cls.dropped, reason: cls.reason }));
+
+  // 端到端：8 个领域全开的情况下，它必须从 buildEdition 结果里消失
+  const realCfg5 = D.loadDomains();
+  const realModules5 = D.deriveModulesConfig(realCfg5);
+  const probeRepo = {
+    kind: 'repo', module: dom.id, repo: 'probe/' + excludeWord,
+    title: 'test ' + excludeWord, fullName: 'probe/' + excludeWord,
+    url: 'https://github.com/probe/' + excludeWord,
+    description: 'a repo about ' + excludeWord + ' written in Rust',
+    stars: 4200, forks: 100, issues: 1, language: 'Rust', topics: [],
+    pushedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+    createdAt: new Date(Date.now() - 60 * 86400000).toISOString(),
+    source: 'GitHub',
+  };
+  const built5 = buildEdition({
+    repos: [probeRepo], articles: [], modulesConfig: realModules5, limits: {}, existingHistory: {},
+  });
+  ok('★C1 8 领域全开时，被排除的内容从今日收录里彻底消失',
+    !built5.items.some(function (x) { return x.url === probeRepo.url; }),
+    JSON.stringify(built5.items.map(function (x) { return x.module + ':' + x.title; })));
 
   D.updateDomain(dom.id, { exclude: [] });
 } else {
@@ -150,10 +174,17 @@ const repos = trial.items.map(function (it) {
   };
 });
 
+// 必须用真实的 order（8 个内置领域全开），而不是只传当前领域。
+// 只传一个领域会绕开「条目落到别的领域」的真实场景，正是 C1 的复活 bug 被漏掉的原因。
+const realCfg = D.loadDomains();
+const realModules = D.deriveModulesConfig(realCfg);
+ok('★第7步用真实 order（多领域并存）而不是只传当前领域',
+  realModules.order.length >= 8 && realModules.order.indexOf(dom.id) !== -1,
+  JSON.stringify(realModules.order));
+
 const built = buildEdition({
   repos: repos, articles: [],
-  modulesConfig: { order: [dom.id], modules: { [dom.id]: { name: dom.name } } },
-  limits: {}, existingHistory: {},
+  modulesConfig: realModules, limits: {}, existingHistory: {},
 });
 const mine = built.items.filter(function (x) { return x.module === dom.id; });
 
@@ -169,14 +200,27 @@ ok('★ 解释能翻成人话（不暴露内部标识）',
   explained.length > 0 && explained.every(function (s) { return !!s && !/[a-z-]+:[a-z0-9]/i.test(s); }),
   JSON.stringify(explained.slice(0, 3)));
 
-ok('正式采集的入选数不超过试采数（口径一致，不会凭空变多）',
-  mine.length <= trial.items.length,
-  mine.length + ' <= ' + trial.items.length);
+// C3 的核心断言：试采里勾选的内容，正式采集里必须还在。
+// 这是「试采不说谎」最直接的验证——不是比总数，而是逐条核对。
+const missingFromEdition = trial.items.filter(function (it) {
+  return !built.items.some(function (x) { return x.url === it.url; });
+});
+ok('★C3 试采里的每一条，正式采集里都必须存在（逐条核对）',
+  missingFromEdition.length === 0,
+  '缺失 ' + missingFromEdition.length + ' 条：' + JSON.stringify(missingFromEdition.map(function (x) { return x.title; }).slice(0, 5)));
+
+// 留存率：两边跑同一套门，应该接近 100%
+const rate = trial.items.length ? mine.length / trial.items.length : 1;
+ok('★C3 留存率接近 100%（两边跑同一套质量门 + 选序逻辑）',
+  rate >= 0.99,
+  '试采 ' + trial.items.length + ' → 正式 ' + mine.length + '（' + Math.round(rate * 100) + '%）');
+
 ok('★ 试采有结果时正式采集也有结果（试采不再说谎）',
   trial.items.length === 0 || mine.length >= 1,
   '试采 ' + trial.items.length + ' → 正式 ' + mine.length);
 
-console.log('    实测：试采 ' + trial.items.length + ' 条 → 正式采集入选 ' + mine.length + ' 条');
+console.log('    实测：试采 ' + trial.items.length + ' 条 → 正式采集入选 ' + mine.length + ' 条'
+  + '（' + Math.round(rate * 100) + '%）');
 if (explained.length) console.log('    解释示例：' + explained[0]);
 
 /* ================= 清理 ================= */

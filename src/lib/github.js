@@ -101,6 +101,16 @@ export async function collectGitHub(config, options) {
   for (let i = 0; i < queries.length; i++) {
     const query = queries[i];
     if (i > 0) await sleep(SEARCH_GAP_MS);
+    // 领域级时间窗（Round 2 C3 第二轮）：把 windowDays 编译进 created:>=，
+    // 覆盖关键词里写死的日期。不打通的话「时间窗」输入框只是个装饰品——
+    // 用户设了 3650 天，正式采集仍然按关键词里的 created:>=2025-xx-xx 搜。
+    if (query.windowDays != null && Number(query.windowDays) > 0) {
+      const days = Math.min(3650, Math.round(Number(query.windowDays)));
+      const since = today(-days);
+      // 先去掉已有的 created: 限定，再补上领域自己的（重复限定会被 GitHub 判为无效查询）
+      query.q = String(query.q).replace(/\bcreated:[^\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+      query.q = query.q + ' created:>=' + since;
+    }
     try {
       const items = await searchWithBackoff(query.q, {
         sort: query.sort,

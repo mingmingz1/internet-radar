@@ -139,11 +139,18 @@ export function explainReason(raw, domainName) {
       return '命中分数低于本领域阈值';
     }
     case 'excluded': {
-      // 形如 "d-1ccms6:geotechnical" 或 "a,b:word1,word2"
+      // 格式是「领域id列表:词列表」，例如 "tech:fem,finite element"
+      // 排除现在是全局丢弃（命中任一领域的排除词就整条丢掉），所以说明里
+      // 只讲「命中了哪些排除词」，不硬说是「本领域」——
+      // 用户看到的内容可能根本不属于设了排除词的那个领域。
+      //
+      // 没有冒号时（"excluded:tech"）整段是领域 id，没有词可显示——
+      // 直接把领域 id 当词显示会漏内部标识，所以返回通用文案。
       const idx = val.indexOf(':');
-      const w = idx === -1 ? val : val.slice(idx + 1);
-      const wl = w.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3).join('、');
-      return wl ? '命中了本领域的排除词：' + wl : '命中了本领域的排除词';
+      if (idx === -1) return '命中了排除词，已整条过滤';
+      const wordPart = val.slice(idx + 1);
+      const wl = wordPart.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3).join('、');
+      return wl ? '命中了排除词「' + wl + '」，已整条过滤' : '命中了排除词，已整条过滤';
     }
     case 'no-match':
       return '没有命中任何领域词表，归到兜底领域';
