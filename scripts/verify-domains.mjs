@@ -415,6 +415,62 @@ async function main() {
   if (hadStatsFile && backups.has(KS_FILE)) fs.writeFileSync(KS_FILE, backups.get(KS_FILE));
   else fs.rmSync(KS_FILE, { force: true });
 
+  /* ---------------- 16.5 时效准入策略（freshness） ---------------- */
+  // 背景：原三档星速门槛把任何垂直领域（岩土 / 水利 / 医学影像…）的仓库
+  // 全部清掉——它们都是「几百星、几年历史、稳定维护」，星速永远个位数。
+  // 修法：按领域配 strict / relaxed / off，内置领域保持 strict。
+  section('16.5 时效准入策略 freshness');
+  {
+    const D2 = await fresh('./src/lib/domains.js');
+
+    // --- 纯函数 freshnessGate：三种模式的门槛 ---
+    // 典型垂直领域仓库：400 天历史、80 星 → 星速约 0.2/天
+    const vertical = { age: 400, vel: 0.2 };
+    ok('strict 拒绝老的低星速仓库', D2.freshnessGate(vertical.age, vertical.vel, 'strict').pass === false,
+      JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'strict')));
+    ok('relaxed 放行同样的仓库', D2.freshnessGate(vertical.age, vertical.vel, 'relaxed').pass === true,
+      JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'relaxed')));
+    ok('off 也放行', D2.freshnessGate(vertical.age, vertical.vel, 'off').pass === true);
+
+    // strict 的三档边界必须原样保留（不能因为重构而悄悄放宽）
+    ok('strict: 30-90 天且星速 <30 被拒', D2.freshnessGate(60, 20, 'strict').pass === false);
+    ok('strict: 90-365 天且星速 <100 被拒', D2.freshnessGate(200, 50, 'strict').pass === false);
+    ok('strict: 365 天以上且星速 <300 被拒', D2.freshnessGate(500, 100, 'strict').pass === false);
+    ok('strict: 新项目（10 天）直接放行', D2.freshnessGate(10, 0, 'strict').pass === true);
+    ok('strict: 一年内高星速放行', D2.freshnessGate(100, 500, 'strict').pass === true);
+
+    // relaxed 的边界：只有「非常老（>730 天）且几乎不动（<20/天）」才拒
+    ok('relaxed: 730 天内不设门槛', D2.freshnessGate(700, 0, 'relaxed').pass === true);
+    ok('relaxed: 超过 730 天且星速 <20 被拒', D2.freshnessGate(800, 5, 'relaxed').pass === false);
+    ok('relaxed: 超过 730 天但星速 >=20 放行', D2.freshnessGate(800, 25, 'relaxed').pass === true);
+
+    // 异常输入不能崩
+    ok('freshnessGate 对 NaN 不抛异常', typeof D2.freshnessGate(NaN, NaN, 'strict').pass === 'boolean');
+
+    // --- 配置层：默认值与持久化 ---
+    ok('内置领域默认 freshness=strict', D2.sanitizeDomain({ id: 'x1', builtin: true }).freshness === 'strict');
+    ok('自建领域默认 freshness=relaxed', D2.sanitizeDomain({ id: 'x2', builtin: false }).freshness === 'relaxed');
+    ok('没有 builtin 字段按自建处理（relaxed）', D2.sanitizeDomain({ id: 'x3' }).freshness === 'relaxed');
+    ok('显式 off 能持久化', D2.sanitizeDomain({ id: 'x4', freshness: 'off' }).freshness === 'off');
+    ok('非法 freshness 回落到默认值', D2.sanitizeDomain({ id: 'x5', builtin: true, freshness: 'bogus' }).freshness === 'strict');
+
+    // --- 映射表：curate 用它决定每个条目按哪套门槛 ---
+    const fmap = D2.getFreshnessMap();
+    ok('getFreshnessMap 覆盖全部领域', Object.keys(fmap).length === D2.loadDomains().domains.length);
+    ok('内置 hot 在映射表里是 strict', fmap.hot === 'strict', String(fmap.hot));
+    ok('getFreshness 对未知领域返回 strict（保守）', D2.getFreshness('no-such-domain') === 'strict');
+
+    // --- isJunkRepo 是质量底线：任何 freshness 模式下都必须生效 ---
+    // 放宽时效 ≠ 放行垃圾仓库。这两件事必须分开验证，否则「放宽」会变成「什么都收」。
+    const C = await fresh('./src/lib/curate.js');
+    const junk = { repo: 'someone/test', title: 'test', description: '', language: '' };
+    ok('isJunkRepo 认定「无描述无语言」是垃圾', C.isJunkRepo(junk) === true);
+    ok('isJunkRepo 放行正常仓库',
+      C.isJunkRepo({ repo: 'geoeq/geoeq', description: 'Geotechnical engineering toolkit', language: 'Python' }) === false);
+    // 即便时效策略是 off，junk 判定依然独立成立（curate 里 junk 检查在 freshness 之前）
+    ok('off 模式不影响 isJunkRepo 的判定', C.isJunkRepo(junk) === true);
+  }
+
   /* ---------------- 17. 领域根/统计的文件损坏兜底 ---------------- */
   section('17. 新配置文件的损坏兜底');
   const ROOTS_FILE = path.join(ROOT, 'config', 'domain-roots.json');

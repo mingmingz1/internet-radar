@@ -36,6 +36,7 @@ import { loadSynonyms, saveSynonyms, SYNONYMS_FILE, BUILTIN_SYNONYMS } from './l
 import { loadDomainRoots, saveDomainRoots, suggestRootKeywords, expandChineseRoots, BUILTIN_ROOTS } from './lib/domain-roots.js';
 import { keywordEffectiveness, recordKeywordRun, loadKeywordStats, statsFor } from './lib/keyword-stats.js';
 import { trialCollect } from './lib/trial.js';
+import { diagnoseDomain } from './lib/diagnose.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
@@ -826,8 +827,16 @@ const server = http.createServer(async function (req, res) {
         if (method === 'POST' && m) {
           const body = await readBody(req).catch(function () { return {}; });
           const limit = Number(body.limit || url.searchParams.get('limit') || 2);
+          const pathId = decodeURIComponent(m[1]);
+          // 两种调用方式：
+          //   ① 传已保存的领域 id（路径参数）—— 领域卡片上的「重新试采」
+          //   ② 传 body.draft（向导里还没保存的草稿）—— 新建领域时必须支持，
+          //      否则用户只能先保存一个空领域再试采，试采就失去了「先验证再决定」的意义
+          const draft = body && body.draft && typeof body.draft === 'object' ? body.draft : null;
           try {
-            const r = await trialCollect(decodeURIComponent(m[1]), { limit: limit });
+            const r = draft
+              ? await trialCollect({ domain: draft, limit: limit })
+              : await trialCollect(pathId, { limit: limit });
             // 领域不存在时用 404，其它情况（含超时）一律 200 —— 超时不是错误
             if (r.errors.length === 1 && /领域不存在/.test(r.errors[0])) {
               return sendErr(res, 404, r.errors[0], 'DOMAIN_NOT_FOUND');
@@ -836,7 +845,9 @@ const server = http.createServer(async function (req, res) {
           } catch (e) {
             // 试采绝不应该 500：兜底成一个结构完整的空结果
             return sendJSON(res, 200, {
-              domain: decodeURIComponent(m[1]), name: '', keywords: [], items: [],
+              domain: pathId, name: (draft && draft.name) || '', keywords: [], items: [],
+              keywordSources: [], fromRoots: false, droppedChinese: [], note: '',
+              sources: ['github'], relevantCount: 0, excludedCount: 0,
               timedOut: false, elapsedMs: 0, errors: ['试采失败：' + e.message],
             });
           }
@@ -962,6 +973,74 @@ const server = http.createServer(async function (req, res) {
           }
         } catch (e) {
           return sendErr(res, 400, e.message, 'INVALID_KEYWORD');
+        }
+      }
+      /* ---------- 关键词批量添加：POST /api/domains/:id/keywords/batch ---------- */
+      // 试采「确认启用」用：用户勾选一批满意的结果，一次请求全部存进该领域的 keywords，
+      // 不用前端循环 N 次单条接口（也避免中途失败留下半套数据）。
+      // 语义：已存在的算 skipped 不算错；部分失败不回滚，能存的存上。
+      {
+        const bm = p.match(/^\/api\/domains\/([^/]+)\/keywords\/batch$/);
+        if (method === 'POST' && bm) {
+          const id = decodeURIComponent(bm[1]);
+          const body = await readBody(req).catch(function () { return null; });
+          if (!body || !Array.isArray(body.items)) {
+            return sendErr(res, 400, '请求体需要 { items: [{ q: "..." }] }', 'INVALID_ARGUMENT');
+          }
+          if (!getDomain(id)) return sendErr(res, 404, '领域不存在：' + id, 'NOT_FOUND');
+          const added = [];
+          const skipped = [];
+          const failed = [];
+          // 上限 20：与单个领域的 40 个关键词上限留出余量，也防止误传超大批量
+          for (const raw of body.items.slice(0, 20)) {
+            const q = String((raw && (raw.q || raw)) || '').trim();
+            if (!q) { failed.push({ q: '', reason: '关键词为空' }); continue; }
+            try {
+              addKeyword(id, {
+                q: q,
+                sort: (raw && raw.sort) || 'stars',
+                perPage: (raw && raw.perPage) || 20,
+                source: (raw && raw.source) || 'trial',
+              });
+              added.push(q);
+            } catch (e) {
+              // 「已存在」是可预期的正常情况，归到 skipped；其它才是 failed
+              if (/已存在/.test(e.message)) skipped.push(q);
+              else failed.push({ q: q, reason: e.message });
+            }
+          }
+          const dom = getDomain(id);
+          return sendJSON(res, 200, {
+            domain: id,
+            added: added.length,
+            skipped: skipped.length,
+            failed: failed.length,
+            addedItems: added,
+            skippedItems: skipped,
+            failedItems: failed,
+            keywords: (dom && dom.keywords) || [],
+          });
+        }
+      }
+      /* ---------- 领域采集诊断：GET /api/domains/:id/diagnose ---------- */
+      // 回答「领域建好了，为什么采不到内容」。6 个断点，全部本地推断，不联网，秒回。
+      {
+        const gm = p.match(/^\/api\/domains\/([^/]+)\/diagnose$/);
+        if (method === 'GET' && gm) {
+          const id = decodeURIComponent(gm[1]);
+          const dom = getDomain(id);
+          if (!dom) return sendErr(res, 404, '领域不存在：' + id, 'NOT_FOUND');
+          try {
+            return sendJSON(res, 200, diagnoseDomain(dom));
+          } catch (e) {
+            // 诊断失败绝不应该 500：兜底成「暂时无法诊断」，前端照样能显示卡片
+            return sendJSON(res, 200, {
+              domain: id, name: dom.name, lastRun: '', collected: 0,
+              status: 'idle', healthy: false,
+              reasons: [{ code: 'diagnose-failed', title: '诊断失败', message: '诊断时出错：' + e.message }],
+              suggestions: [], keywords: [], quotaTotal: 0, excludeCount: 0,
+            });
+          }
         }
       }
       const dm = p.match(/^\/api\/domains\/([^/]+)$/);

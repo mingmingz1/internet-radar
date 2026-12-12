@@ -2,7 +2,7 @@
 //
 // 契约 4.1：图标从预设里点选，颜色从色板里点选，**不要让用户手填 hex 或 unicode 字符**。
 // 这里集中定义预设，SettingsView 只管渲染。
-import { moduleColor, moduleGrad } from '../theme.js';
+import { moduleColor, moduleGrad } from './theme.js';
 
 /** 12 个预设图标：都是常见 emoji，跨平台渲染一致，且与「领域」语义贴得上 */
 export const ICON_PRESETS = [
@@ -49,6 +49,42 @@ export function colorOf(domain) {
   return (domain && domain.color) || moduleColor(domain && domain.id) || '#888888';
 }
 
+/**
+ * 把分类理由的内部标识符翻成人话。
+ * curate.js 写进历史数据的 classifyReason 形如：
+ *   "user-keyword:geotechnical,slope stability"
+ *   "strong:ppt,幻灯片"
+ *   "language:python"
+ *   "lifestyle" / "hot-pattern" / "fallback"
+ * 契约要求「不要暴露内部标识符」，所以这里必须翻译。
+ */
+export function explainReason(raw, domainName) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = /^([a-z-]+):(.*)$/i.exec(s);
+  if (!m) {
+    // 没有前缀的几种：lifestyle / hot-pattern / fallback
+    if (/lifestyle/i.test(s)) return '属于生活消费类内容，归到热点';
+    if (/hot-?pattern/i.test(s)) return '命中热点特征词，归到热点';
+    if (/fallback/i.test(s)) return '没有命中任何领域词表，归到兜底领域';
+    return '';
+  }
+  // "no-rules:fallback" 这类：前缀是 no-rules，值是 fallback，也要说人话
+  if (/fallback/i.test(m[2])) return '没有命中任何领域词表，归到兜底领域';
+  const kind = m[1].toLowerCase();
+  const words = m[2].split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  const list = words.slice(0, 3).join('、');
+  const name = domainName || '本领域';
+  switch (kind) {
+    case 'user-keyword': return '关键词「' + list + '」匹配到';
+    case 'strong': return '命中「' + name + '」的分类词：' + list;
+    case 'weak': return '弱匹配「' + name + '」的分类词：' + list;
+    case 'language': return '主语言是 ' + list + '，按语言规则归入';
+    case 'topic': return 'GitHub topic 是 ' + list;
+    default: return list ? '命中：' + list : '';
+  }
+}
+
 export function gradOf(domain) {
   return moduleGrad(domain && domain.id);
 }
@@ -75,16 +111,20 @@ export function guessExcludeWords(items, domain) {
   const freq = new Map();
   for (const it of items) {
     const text = [it.title, it.description].filter(Boolean).join(' ');
-    // 英文词
-    for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9+#.-]{2,18}/g)) {
+    // 英文词。注意要按「词边界」切，否则 awesome-geotech-review 会被切出
+    // "awesome-geotech-rev" + "iew" 这种碎片，作为排除词毫无意义还会误伤。
+    for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9+#.]{2,18}/g)) {
       const w = m[0].toLowerCase();
       if (own.has(w)) continue;
       if (/^(the|and|for|with|from|this|that|your|you|are|was|has|have|can|will|all|any|use|using|based|built|tool|tools|project|library|simple|fast|easy)$/.test(w)) continue;
       freq.set(w, (freq.get(w) || 0) + 1);
     }
   }
-  return [...freq.entries()]
-    .filter(function (e) { return e[1] >= 1; })
+  // 只要出现 ≥2 次的词：只出现一次的多半是专有名词或偶然片段，
+  // 拿来当排除词容易误伤（用户勾掉一条，不该因此屏蔽一类词）
+  const picked = [...freq.entries()].filter(function (e) { return e[1] >= 2; });
+  const list = picked.length ? picked : [...freq.entries()];
+  return list
     .sort(function (a, b) { return b[1] - a[1]; })
     .slice(0, 8)
     .map(function (e) { return e[0]; });

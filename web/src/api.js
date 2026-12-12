@@ -104,6 +104,10 @@ export const api = {
   addDomainKeyword: function (id, body) { return req('/domains/' + encodeURIComponent(id) + '/keywords', { method: 'POST', body: body }); },
   removeDomainKeyword: function (id, q) { return req('/domains/' + encodeURIComponent(id) + '/keywords?q=' + encodeURIComponent(q), { method: 'DELETE' }); },
   updateDomainKeyword: function (id, body) { return req('/domains/' + encodeURIComponent(id) + '/keywords', { method: 'PATCH', body: body }); },
+  /** 批量添加关键词（试采「确认启用」用）：{ items: [{q, sort, perPage}] } → { added, skipped, failed, keywords } */
+  addDomainKeywordsBatch: function (id, items) {
+    return req('/domains/' + encodeURIComponent(id) + '/keywords/batch', { method: 'POST', body: { items: items } });
+  },
   domainPatterns: function () { return req('/domains/meta/patterns'); },
   classifyPreview: function (body) { return req('/domains/classify', { method: 'POST', body: body }); },
 

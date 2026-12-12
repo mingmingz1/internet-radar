@@ -645,51 +645,6 @@
       "minScore": 1.5,
       "priority": 206,
       "freshness": "strict"
-    },
-    {
-      "id": "d-probe-geo",
-      "name": "岩土工程",
-      "en": "岩土工程",
-      "icon": "•",
-      "color": "#888888",
-      "desc": "",
-      "enabled": true,
-      "builtin": false,
-      "keywords": [
-        {
-          "q": "geotech",
-          "enabled": true,
-          "source": "manual"
-        },
-        {
-          "q": "geotechnical",
-          "enabled": true,
-          "source": "manual"
-        }
-      ],
-      "classify": {
-        "strong": [
-          "岩土",
-          "边坡",
-          "基坑",
-          "geotech",
-          "geotechnical",
-          "slope stability"
-        ],
-        "weak": [
-          "土工",
-          "地基"
-        ],
-        "languages": []
-      },
-      "quota": {
-        "article": 6,
-        "repo": 8
-      },
-      "exclude": [],
-      "minScore": 1.5,
-      "priority": 100,
-      "freshness": "relaxed"
     }
   ]
 }

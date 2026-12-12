@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onMounted, inject } from 'vue';
 import { api } from '../api.js';
+import DomainManager from './DomainManager.vue';
+import KeywordManager from './KeywordManager.vue';
 
 const toast = inject('toast');
 const form = ref({
@@ -15,29 +17,9 @@ const loading = ref(false);
 const saving = ref(false);
 const lockRoot = ref(false);
 
-// 搜索关键词：采集时追加到 GitHub 查询里
-const kw = ref({ enabled: true, custom: [] });
-const kwText = ref('');
-const kwSaving = ref(false);
-
-async function loadKeywords() {
-  try {
-    const r = await api.getKeywords();
-    kw.value = { enabled: r.enabled !== false, custom: r.custom || [] };
-    kwText.value = (r.custom || []).map(function (k) { return typeof k === 'string' ? k : k.q; }).join('\n');
-  } catch (e) { /* 忽略 */ }
-}
-
-async function saveKeywords() {
-  kwSaving.value = true;
-  try {
-    const lines = kwText.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-    const r = await api.saveKeywords({ enabled: kw.value.enabled, custom: lines });
-    kw.value = { enabled: r.enabled !== false, custom: r.custom || [] };
-    toast('关键词已保存，下次采集生效', 'ok');
-  } catch (e) { toast(e.message, 'err'); }
-  finally { kwSaving.value = false; }
-}
+// 领域与关键词两个子面板：保存/刷新后互相通知一下，避免两边数据不一致
+const domainMgr = ref(null);
+const keywordMgr = ref(null);
 
 // ===== AI 能力（可选）=====
 const ai = ref({
@@ -160,7 +142,7 @@ async function save() {
   finally { saving.value = false; }
 }
 
-onMounted(function () { load(); loadKeywords(); loadAi(); });
+onMounted(function () { load(); loadAi(); });
 </script>
 
 <template>
@@ -227,34 +209,11 @@ onMounted(function () { load(); loadKeywords(); loadAi(); });
       </button>
     </div>
 
-    <div class="panel">
-      <h2>搜索关键词</h2>
-      <div class="hint" style="margin-bottom:12px">
-        这些关键词会在每次采集时追加到 GitHub 搜索里，用来发现固定 18 组查询之外的项目。
-        填英文效果最好，例如 <code>pdf converter</code>、<code>topic:cli stars:&gt;500</code>。
-        <br />也可以让 AI 用 <code>radar_discover</code> 现场搜索，那边不需要预先配关键词。
-      </div>
+    <!-- 我的领域：Round 2 新增，零 Key 也能完整走完「建领域 → 试采 → 启用」 -->
+    <DomainManager ref="domainMgr" />
 
-      <div class="field">
-        <div class="row">
-          <label class="switch">
-            <input type="checkbox" v-model="kw.enabled" />
-            <span></span>
-          </label>
-          <span class="hint" style="margin:0">{{ kw.enabled ? '采集时会使用下面的自定义关键词' : '已关闭，只用内置查询' }}</span>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>自定义关键词（每行一个，最多 20 条）</label>
-        <textarea v-model="kwText" rows="6" aria-label="自定义采集关键词，每行一个" placeholder="pdf converter&#10;markdown editor&#10;topic:cli stars:>500"></textarea>
-        <div class="hint">当前已保存 {{ kw.custom.length }} 条</div>
-      </div>
-
-      <button class="primary" :disabled="kwSaving" @click="saveKeywords">
-        {{ kwSaving ? '保存中…' : '保存关键词' }}
-      </button>
-    </div>
+    <!-- 关键词管理：Round 2 升级，按领域分组 + 效果归因 + dead 告警 -->
+    <KeywordManager ref="keywordMgr" />
 
     <div class="panel">
       <h2>AI 能力（可选）</h2>

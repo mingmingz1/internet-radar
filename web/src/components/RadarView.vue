@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from '
 import { api, watchJob } from '../api.js';
 import { useFavorites } from '../composables/useFavorites.js';
 import { moduleColor, moduleGrad } from '../theme.js';
+import { explainReason } from '../domain-ui.js';
 import StatsBar from './StatsBar.vue';
 import AiHotTimeline from './AiHotTimeline.vue';
 import TrendAnalysis from './TrendAnalysis.vue';
@@ -273,6 +274,35 @@ function highlight(text) {
 }
 function summaryOf(it) { return it.summaryZh || it.summary || it.description || ''; }
 
+/** 领域名的查表缓存：module id → 展示名（用于解释「为什么在这个领域」） */
+const domains = ref([]);
+
+async function loadDomainNames() {
+  try {
+    const r = await api.domains();
+    domains.value = r.domains || [];
+  } catch (e) { domains.value = []; }
+}
+
+const domainNameOf = computed(function () {
+  const map = {};
+  for (const d of domains.value) map[d.id] = d.name;
+  return map;
+});
+
+/**
+ * 把 curate.js 写进历史数据的 classifyReason 翻成人话。
+ * 只对用户自建领域显示（内置 8 个的归属用户早就习惯了，多一行字只是噪音）。
+ */
+function whyOf(it) {
+  if (!it || !it.classifyReason) return '';
+  const name = domainNameOf.value[it.module] || '';
+  // 内置领域的解释没必要常驻，太占地方
+  const BUILTIN_IDS = ['hot', 'ai', 'dsh', 'devtools', 'ppt', 'office', 'javaweb', 'tech'];
+  if (BUILTIN_IDS.indexOf(it.module) !== -1) return '';
+  return explainReason(it.classifyReason, name);
+}
+
 function toggleModule(key) {
   const i = activeModules.value.indexOf(key);
   if (i === -1) activeModules.value.push(key);
@@ -498,7 +528,7 @@ onMounted(async function () {
     }, { rootMargin: '300px' });
     if (sentinel.value) io.observe(sentinel.value);
   }
-  await Promise.all([loadEditions(), loadInstalled()]);
+  await Promise.all([loadEditions(), loadInstalled(), loadDomainNames()]);
   await loadEdition();
 });
 onUnmounted(function () {
@@ -706,6 +736,13 @@ onUnmounted(function () {
             <span v-if="it.source">{{ it.source }}</span>
           </template>
           <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
+          <!-- 契约 4.1 第 7 步：每条内容要能解释「为什么在这个领域」。
+               用户自建领域尤其需要——否则他不知道为什么这条会出现在这里。 -->
+          <span
+            v-if="whyOf(it)"
+            class="why-badge"
+            :title="whyOf(it)"
+          >为什么在这里：{{ whyOf(it) }}</span>
         </div>
 
         <div class="actions" @click.stop>

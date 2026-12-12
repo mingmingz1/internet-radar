@@ -7,8 +7,7 @@
     "ppt",
     "office",
     "javaweb",
-    "tech",
-    "d-probe-geo"
+    "tech"
   ],
   "modules": {
     "hot": {
@@ -66,13 +65,6 @@
       "icon": "⚙",
       "color": "#5c7cfa",
       "desc": "数据库、运行时、协议、云原生与工程实践的新进展"
-    },
-    "d-probe-geo": {
-      "name": "岩土工程",
-      "en": "岩土工程",
-      "icon": "•",
-      "color": "#888888",
-      "desc": ""
     }
   }
 }

@@ -580,8 +580,14 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       if (cls.matchedDomain) raw.matchedDomain = cls.matchedDomain;
       if (cls.reason) raw.classifyReason = cls.reason;
     } else {
-      // 仓库也按内容归类，否则新项目会全部堆在查询来源的模块里
-      raw = { ...raw, module: classifyRepo(raw) };
+      // 仓库也按内容归类，否则新项目会全部堆在查询来源的模块里。
+      // 同时记录分类理由：契约 4.1 第 7 步要求「每条能解释为什么在这个领域」，
+      // 原来只有文章写 classifyReason，仓库没有，用户看到一条岩土仓库
+      // 却说不出它为什么被归进来。
+      const repoCls = classifyByDomains({ ...raw, kind: 'repo' });
+      raw = { ...raw, module: classifyRepo(raw), classified: !!(repoCls && repoCls.confident) };
+      if (repoCls && repoCls.matchedDomain) raw.matchedDomain = repoCls.matchedDomain;
+      if (repoCls && repoCls.reason) raw.classifyReason = repoCls.reason;
     }
 
     seenUrls.add(url);

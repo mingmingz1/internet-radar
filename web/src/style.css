@@ -346,6 +346,20 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   color: var(--ink-3);
 }
 
+/* 「为什么在这个领域」：用户自建领域的内容才会显示，解释归类依据 */
+.why-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid rgba(23, 107, 117, .18);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 紧凑模式 */
 .dense .card { padding: 12px; gap: 6px; }
 .dense .card h3 { font-size: 13.5px; }
