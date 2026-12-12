@@ -21,7 +21,8 @@ import {
 import {
   listFavorites, addFavorite, removeFavorite,
   listSearches, recordSearch, clearSearches, topSearches,
-  listWatches, addWatch, removeWatch, matchWatches
+  listWatches, addWatch, removeWatch, matchWatches,
+  listWishes, addWish, removeWish
 } from './lib/user.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import {
@@ -1262,8 +1263,23 @@ const server = http.createServer(async function (req, res) {
           catch (e) { return sendErr(res, 500, e.message, 'REMOVE_FAILED'); }
         }
       }
-      if (p === '/api/searches') {
-        if (method === 'GET') {
+      /* ---------- 功能心愿：POST /api/wishes ---------- */
+      // 「我想要 RSS / 论文源」这类诉求，纯本地记录到 data/user.json。
+      // 存在的意义：领域向导的数据源一栏目前只有 GitHub 真能用，
+      // 与其放假勾选框，不如让用户能表达诉求（见 DomainManager 第 2 步）。
+      if (p === '/api/wishes') {
+        if (method === 'GET') return sendJSON(res, 200, { wishes: listWishes() });
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          try { return sendJSON(res, 200, addWish(body.kind, body.note)); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_ARGUMENT'); }
+        }
+        if (method === 'DELETE') {
+          const kind = url.searchParams.get('kind') || '';
+          return sendJSON(res, 200, removeWish(kind));
+        }
+      }
+      if (p === '/api/searches') {        if (method === 'GET') {
           return sendJSON(res, 200, { searches: listSearches(), top: topSearches(10) });
         }
         if (method === 'POST') {

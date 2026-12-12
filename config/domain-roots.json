@@ -345,6 +345,426 @@
         "metrics",
         "tracing"
       ]
+    },
+    {
+      "id": "hot",
+      "zh": [
+        "热点",
+        "资讯",
+        "新闻",
+        "发布会",
+        "评测",
+        "消费电子"
+      ],
+      "en": [
+        "tech news",
+        "announcement",
+        "launch",
+        "review",
+        "gadget",
+        "consumer electronics"
+      ]
+    },
+    {
+      "id": "ai",
+      "zh": [
+        "人工智能",
+        "大模型",
+        "机器学习",
+        "深度学习",
+        "智能体",
+        "推理",
+        "前沿",
+        "算法"
+      ],
+      "en": [
+        "llm",
+        "large language model",
+        "ai agent",
+        "machine learning",
+        "deep learning",
+        "rag",
+        "fine-tuning"
+      ]
+    },
+    {
+      "id": "dsh",
+      "zh": [
+        "智能体",
+        "代理",
+        "编排",
+        "工作流",
+        "插件"
+      ],
+      "en": [
+        "ai agent",
+        "agent framework",
+        "orchestration",
+        "workflow",
+        "plugin system",
+        "tool calling"
+      ]
+    },
+    {
+      "id": "ppt",
+      "zh": [
+        "演示",
+        "幻灯片",
+        "汇报",
+        "课件",
+        "答辩"
+      ],
+      "en": [
+        "presentation",
+        "slide deck",
+        "powerpoint",
+        "pptx",
+        "markdown slides",
+        "revealjs"
+      ]
+    },
+    {
+      "id": "tech",
+      "zh": [
+        "编程语言",
+        "编译器",
+        "运行时",
+        "并发",
+        "性能",
+        "新技术",
+        "系统编程"
+      ],
+      "en": [
+        "compiler",
+        "runtime",
+        "concurrency",
+        "performance",
+        "systems programming",
+        "wasm"
+      ]
+    },
+    {
+      "id": "hydraulic",
+      "zh": [
+        "水利",
+        "水文",
+        "水库",
+        "大坝",
+        "防洪",
+        "灌溉",
+        "水力学"
+      ],
+      "en": [
+        "hydrology",
+        "hydraulic engineering",
+        "reservoir",
+        "dam",
+        "flood modeling",
+        "irrigation",
+        "water resources"
+      ]
+    },
+    {
+      "id": "medimaging",
+      "zh": [
+        "医学影像",
+        "影像组学",
+        "放射",
+        "病理",
+        "超声",
+        "CT",
+        "核磁"
+      ],
+      "en": [
+        "medical imaging",
+        "radiology",
+        "histopathology",
+        "segmentation",
+        "dicom",
+        "mri",
+        "ct scan",
+        "radiomics"
+      ]
+    },
+    {
+      "id": "legal",
+      "zh": [
+        "法律",
+        "法规",
+        "合同",
+        "诉讼",
+        "判例",
+        "合规"
+      ],
+      "en": [
+        "legal",
+        "law",
+        "contract analysis",
+        "litigation",
+        "case law",
+        "compliance",
+        "legaltech"
+      ]
+    },
+    {
+      "id": "finance",
+      "zh": [
+        "财会",
+        "会计",
+        "财务",
+        "审计",
+        "税务",
+        "报表"
+      ],
+      "en": [
+        "accounting",
+        "bookkeeping",
+        "financial reporting",
+        "audit",
+        "tax",
+        "ledger",
+        "erp finance"
+      ]
+    },
+    {
+      "id": "semiconductor",
+      "zh": [
+        "半导体",
+        "芯片",
+        "晶圆",
+        "光刻",
+        "封装",
+        "EDA"
+      ],
+      "en": [
+        "semiconductor",
+        "chip design",
+        "wafer",
+        "lithography",
+        "eda",
+        "vlsi",
+        "asic",
+        "fpga"
+      ]
+    },
+    {
+      "id": "pet",
+      "zh": [
+        "宠物",
+        "猫",
+        "狗",
+        "兽医",
+        "领养"
+      ],
+      "en": [
+        "pet",
+        "veterinary",
+        "dog",
+        "cat",
+        "animal care",
+        "pet adoption"
+      ]
+    },
+    {
+      "id": "arch",
+      "zh": [
+        "建筑",
+        "建筑设计",
+        "结构",
+        "BIM",
+        "施工",
+        "装配式"
+      ],
+      "en": [
+        "architecture",
+        "bim",
+        "structural engineering",
+        "construction",
+        "revit",
+        "ifc"
+      ]
+    },
+    {
+      "id": "energy",
+      "zh": [
+        "能源",
+        "光伏",
+        "储能",
+        "风电",
+        "电网",
+        "碳中和"
+      ],
+      "en": [
+        "renewable energy",
+        "solar",
+        "battery storage",
+        "wind power",
+        "smart grid",
+        "carbon"
+      ]
+    },
+    {
+      "id": "bioinfo",
+      "zh": [
+        "生物信息",
+        "基因",
+        "测序",
+        "蛋白",
+        "组学"
+      ],
+      "en": [
+        "bioinformatics",
+        "genomics",
+        "sequencing",
+        "proteomics",
+        "single cell",
+        "biopython"
+      ]
+    },
+    {
+      "id": "gis",
+      "zh": [
+        "地理信息",
+        "遥感",
+        "测绘",
+        "地图",
+        "卫星影像"
+      ],
+      "en": [
+        "gis",
+        "remote sensing",
+        "geospatial",
+        "mapping",
+        "satellite imagery",
+        "qgis",
+        "gdal"
+      ]
+    },
+    {
+      "id": "robot",
+      "zh": [
+        "机器人",
+        "机械臂",
+        "运动规划",
+        "SLAM",
+        "无人机"
+      ],
+      "en": [
+        "robotics",
+        "ros",
+        "manipulator",
+        "motion planning",
+        "slam",
+        "drone",
+        "autonomous"
+      ]
+    },
+    {
+      "id": "edu",
+      "zh": [
+        "教育",
+        "教学",
+        "课程",
+        "在线学习",
+        "题库"
+      ],
+      "en": [
+        "education",
+        "e-learning",
+        "courseware",
+        "lms",
+        "tutoring",
+        "quiz"
+      ]
+    },
+    {
+      "id": "health",
+      "zh": [
+        "医疗",
+        "健康",
+        "临床",
+        "病历",
+        "电子健康档案"
+      ],
+      "en": [
+        "healthcare",
+        "clinical",
+        "ehr",
+        "fhir",
+        "patient records",
+        "medical records"
+      ]
+    },
+    {
+      "id": "logistics",
+      "zh": [
+        "物流",
+        "供应链",
+        "仓储",
+        "运输",
+        "调度"
+      ],
+      "en": [
+        "logistics",
+        "supply chain",
+        "warehouse",
+        "fleet",
+        "route optimization",
+        "shipping"
+      ]
+    },
+    {
+      "id": "agri",
+      "zh": [
+        "农业",
+        "种植",
+        "农机",
+        "土壤",
+        "作物"
+      ],
+      "en": [
+        "agriculture",
+        "farming",
+        "crop",
+        "soil",
+        "precision agriculture",
+        "agritech"
+      ]
+    },
+    {
+      "id": "chem",
+      "zh": [
+        "化学",
+        "分子",
+        "材料",
+        "催化",
+        "配方"
+      ],
+      "en": [
+        "chemistry",
+        "molecule",
+        "materials science",
+        "catalysis",
+        "cheminformatics",
+        "rdkit"
+      ]
+    },
+    {
+      "id": "physics",
+      "zh": [
+        "物理",
+        "仿真",
+        "有限元",
+        "流体",
+        "量子"
+      ],
+      "en": [
+        "physics simulation",
+        "finite element",
+        "cfd",
+        "quantum",
+        "numerical simulation"
+      ]
     }
   ]
 }

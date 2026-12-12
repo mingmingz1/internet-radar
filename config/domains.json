@@ -122,7 +122,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 207,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "ai",
@@ -215,7 +217,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 203,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "dsh",
@@ -280,7 +284,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 202,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "devtools",
@@ -358,7 +364,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 204,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "ppt",
@@ -418,7 +426,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 200,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "office",
@@ -486,7 +496,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 201,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "javaweb",
@@ -551,7 +563,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 205,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     },
     {
       "id": "tech",
@@ -644,7 +658,9 @@
       "exclude": [],
       "minScore": 1.5,
       "priority": 206,
-      "freshness": "strict"
+      "freshness": "strict",
+      "minStars": null,
+      "windowDays": null
     }
   ]
 }

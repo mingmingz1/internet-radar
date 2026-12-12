@@ -17,25 +17,43 @@
 import { buildQuery, discoverByKeywords } from './discover.js';
 import { expandChineseRoots } from './domain-roots.js';
 import { classifyByDomains, getDomain } from './domains.js';
+import path from 'node:path';
+import { CONFIG_DIR, readJSON } from './util.js';
 
 /** 试采的硬超时（毫秒）。契约 4.1 要求「30 秒内看到结果」 */
 export const TRIAL_TIMEOUT_MS = 30000;
 /** 一次试采最多跑几个关键词。契约要求「1-2 个 query，不动全量配额」 */
 export const TRIAL_MAX_KEYWORDS = 2;
+
 /**
- * 试采的星数门槛：比正式采集（100）低一个数量级。
- * 垂直领域（岩土、勘察）的仓库本来就小众，用 100 星过滤会把它们全部清掉，
- * 用户会得到「0 条」并误以为配置错了。10 星是「不是空壳仓库」的最低可信线。
+ * 试采必须与正式采集**用同一套门槛**，否则试采就是在说谎（Round 2 修正 C3）。
+ *
+ * 原实现：试采 minStars=10、十年窗口；正式采集读 config/sources.json 的
+ * github.minStars（当前 120）。实测同一批结果：试采 21 条 → 星数 ≥120 的只有 2 条
+ * → 正式采集最终只入选 1 条。用户看到「找到 21 条」，第二天只拿到 1 条，
+ * 这是对产品信任最直接的伤害。
+ *
+ * 现在：直接从 sources.json 读，不写死任何数字。读不到时用 100（与 github.js 的兜底一致）。
  */
-export const TRIAL_MIN_STARS = 10;
-/**
- * 试采的时间窗：10 年。
- * 正式采集默认 90 天（`discover.js` 的 days 默认值），因为日报要「新」。
- * 但试采的目的是**验证配置能不能捞到东西**，不是挑今天的新项目：
- * 岩土领域一个仓库可能 5 年前建的还在维护，用 90 天会得到 0 条。
- * 边界：仍然保留 stars:>=10，所以不会把无人问津的空仓库捞进来。
- */
-export const TRIAL_WINDOW_DAYS = 3650;
+export function trialThresholds(domain) {
+  let minStars = 100;
+  let windowDays = 90;
+  try {
+    const cfg = readJSON(path.join(CONFIG_DIR, 'sources.json'), null) || {};
+    const gh = cfg.github || {};
+    if (Number.isFinite(Number(gh.minStars))) minStars = Number(gh.minStars);
+    // 与正式采集的 fresh 窗口对齐（sources.json 里是 [7,30,90]，取最大）
+    const wins = gh.fresh && Array.isArray(gh.fresh.windows) ? gh.fresh.windows.filter((n) => Number.isFinite(Number(n))) : [];
+    if (wins.length) windowDays = Math.max.apply(null, wins);
+  } catch { /* 读不到就用上面的默认值 */ }
+  // 领域级门槛优先（C3）：垂直领域可以自己定一个更低的星数线和更长的时间窗，
+  // 试采和正式采集都读这两个值，两边永远一致。
+  const ownStars = domain && domain.minStars;
+  if (Number.isFinite(Number(ownStars)) && Number(ownStars) >= 0) minStars = Number(ownStars);
+  const ownWindow = domain && domain.windowDays;
+  if (Number.isFinite(Number(ownWindow)) && Number(ownWindow) > 0) windowDays = Number(ownWindow);
+  return { minStars: minStars, windowDays: windowDays };
+}
 
 const CJK_RE = /[\u4e00-\u9fff]/;
 const LATIN_RE = /[a-zA-Z]/;
@@ -267,6 +285,8 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
   };
 
   /* ---------- GitHub：每个关键词一次查询，复用 discover.js 的退避与间隔 ---------- */
+  // 门槛与正式采集一致（C3）：用户看到什么，第二天就得到什么。
+  const th = trialThresholds(domain);
   for (let i = 0; i < kwInfo.keywords.length; i++) {
     const kw = kwInfo.keywords[i];
     // 留 800ms 余量，避免「刚好卡在超时边界」导致请求发出去了但结果被丢掉
@@ -276,8 +296,8 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     }
     const r = await withDeadline(
       discoverByKeywords([kw.q], {
-        days: TRIAL_WINDOW_DAYS,
-        minStars: TRIAL_MIN_STARS,
+        days: th.windowDays,
+        minStars: th.minStars,
         perPage: 15,
         maxQueries: 1,
         sort: 'stars',
@@ -296,17 +316,32 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     for (const e of ((r.value && r.value.errors) || [])) errors.push('GitHub：' + e);
     for (const g of got) {
       addItem({
-        title: g.fullName || g.name || '',
+        // 保留 discover.js 归一化后的**完整**仓库字段。
+        // 原来这里只挑了几个字段、并把 fullName 塞进 title，
+        // 导致试采结果无法还原成正式采集的条目（缺 createdAt → 年龄算不出来 →
+        // 时效准入直接判 abandoned → 「试采 12 条、正式采集 0 条」）。
+        // 注意 discover.js 用的是 name（不是 title），也没有 repo/issues/updatedAt。
+        title: g.name || g.fullName || '',
+        name: g.name || '',
+        fullName: g.fullName || '',
+        repo: g.fullName || '',
         url: g.url,
         description: g.description || '',
         stars: g.stars || 0,
+        forks: g.forks || 0,
+        issues: g.issues || 0,
         language: g.language || '',
         topics: g.topics || [],
+        license: g.license || '',
+        homepage: g.homepage || '',
+        pushedAt: g.pushedAt || '',
+        createdAt: g.createdAt || '',
+        updatedAt: g.updatedAt || '',
+        ownerAvatar: g.ownerAvatar || '',
         kind: 'repo',
         source: 'GitHub',
-        query: buildQuery(kw.q, { days: TRIAL_WINDOW_DAYS, minStars: TRIAL_MIN_STARS }),
-        matchedKeyword: kw.q,
-        pushedAt: g.pushedAt || '',
+        query: g.query || buildQuery(kw.q, { days: th.windowDays, minStars: th.minStars }),
+        matchedKeyword: g.matchedKeyword || kw.q,
       });
     }
   }
@@ -347,6 +382,23 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
 
   const relevantCount = out.filter(function (x) { return x.relevant; }).length;
 
+  /**
+   * 试采结果为空时，必须给出**明确解释**，而不是让用户对着空列表发呆（C3 要求）。
+   * 门槛抬到与正式采集一致后，小众领域返回 0 条是正常的——要讲清楚是哪个门槛卡住了。
+   */
+  let emptyReason = '';
+  if (!out.length) {
+    if (!kwInfo.keywords.length) {
+      emptyReason = kwInfo.note || '没能生成任何英文关键词，请手动填一个（如 geotech）。';
+    } else if (errors.length) {
+      emptyReason = '搜索出错了：' + errors[0];
+    } else {
+      emptyReason = '这个领域在 ★≥' + th.minStars + ' 的项目里暂时没有内容'
+        + '（试采用的是和正式采集一样的门槛，所以这不是白跑）。'
+        + '可以换个更常见的英文词，或在「高级设置」里调低星数门槛。';
+    }
+  }
+
   return {
     domain: domain.id || '',
     name: domain.name || '',
@@ -355,10 +407,13 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     fromRoots: kwInfo.fromRoots,
     droppedChinese: kwInfo.droppedChinese,
     note: kwInfo.note,
+    // 试采与正式采集一致的门槛，前端要展示出来，让用户知道「看到的就是能得到的」
+    thresholds: { minStars: th.minStars, windowDays: th.windowDays },
     sources: ['github'],
     items: out,
     relevantCount: relevantCount,
     excludedCount: excluded,
+    emptyReason: emptyReason,
     timedOut: timedOut,
     elapsedMs: Date.now() - started,
     errors: errors,

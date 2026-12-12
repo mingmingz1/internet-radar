@@ -223,14 +223,39 @@ export function diagnoseDomain(domain, opts) {
 
   /* ---------- 断点 6：被 minScore 判掉 ---------- */
   const minScore = Number.isFinite(Number(d.minScore)) ? Number(d.minScore) : null;
-  const classifyWords = ((d.classify && d.classify.strong) || []).concat((d.classify && d.classify.weak) || []);
-  if (minScore != null && minScore > 3) {
-    add('below-min-score', '分类阈值 minScore 设为 ' + minScore
-      + '，命中一个分类词只有 3 分，所以至少要命中两个词才算「属于本领域」，绝大多数内容会被判掉。', {
+  const strongWords = (d.classify && d.classify.strong) || [];
+  const weakWords = (d.classify && d.classify.weak) || [];
+  const classifyWords = strongWords.concat(weakWords);
+
+  /**
+   * D2：原来只在 minScore > 3 时才报这个断点，但最常见的失败恰恰是
+   * 「只有 1 个 weak 词 + 默认 minScore 1.5」：weak 命中一次只有 1.2 分，
+   * 永远够不到 1.5，于是领域一条都收不进来，诊断却只报 no-keyword / no-result，
+   * 完全没提「你命中了 1.2 分，低于 1.5」这个真正的原因。
+   *
+   * 现在按「本领域实际能拿到的最低分」来判断：
+   *   只有 weak 词 → 单个 weak 命中 = 1.2 分；若 minScore > 1.2 就永远不可能命中
+   *   有 strong 词   → 单个 strong 命中 = 3 分；若 minScore > 3 才需要报
+   */
+  const onlyWeak = !strongWords.length && weakWords.length > 0;
+  const lowestHitScore = onlyWeak ? 1.2 : (strongWords.length ? 3 : 0);
+  const unreachable = minScore != null && lowestHitScore > 0 && minScore > lowestHitScore;
+
+  if (unreachable) {
+    add('below-min-score', onlyWeak
+      ? '这个领域只配了「弱词」（' + weakWords.slice(0, 3).join('、') + '），'
+        + '而弱词命中一次只有 1.2 分；分类阈值 minScore 却是 ' + minScore
+        + '，所以即使命中也不可能达标，采回来的内容会被全部判掉。'
+      : '分类阈值 minScore 设为 ' + minScore
+        + '，命中一个分类词只有 3 分，所以至少要命中两个词才算「属于本领域」，绝大多数内容会被判掉。', {
       minScore: minScore,
+      lowestHitScore: lowestHitScore,
+      onlyWeak: onlyWeak,
       action: 'lower-min-score',
     });
-    suggestions.push('把 minScore 降到 3 或更低（0 表示命中即算），再重新采集看看。');
+    suggestions.push(onlyWeak
+      ? '两种改法任选：把 minScore 降到 1.2 或更低，或者把几个弱词移到「分类强词」里（强词一次 3 分）。'
+      : '把 minScore 降到 ' + lowestHitScore + ' 或更低（0 表示命中即算），再重新采集看看。');
   } else if (!classifyWords.length && enabledKeywords.length) {
     // 没有分类词：采回来的内容无法被判定归属，会落到「未分类」/热点
     add('below-min-score', '这个领域没有配置分类词（classify.strong），采回来的内容无法被判定为属于它，'

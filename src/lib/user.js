@@ -1,13 +1,14 @@
-// 本地用户数据：收藏、搜索历史、关注词
+// 本地用户数据：收藏、搜索历史、关注词、功能心愿
 // 全部存在 data/user.json，纯本地、不上传
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, ensureDir, readJSON, writeJSON } from './util.js';
 
 const FILE = path.join(DATA_DIR, 'user.json');
-const DEFAULT = { favorites: [], searches: [], watches: [] };
+const DEFAULT = { favorites: [], searches: [], watches: [], wishes: [] };
 const MAX_SEARCHES = 60;
 const MAX_WATCHES = 30;
+const MAX_WISHES = 20;
 
 export function readUser() {
   const u = readJSON(FILE, null);
@@ -15,7 +16,8 @@ export function readUser() {
   return {
     favorites: Array.isArray(u.favorites) ? u.favorites : [],
     searches: Array.isArray(u.searches) ? u.searches : [],
-    watches: Array.isArray(u.watches) ? u.watches : []
+    watches: Array.isArray(u.watches) ? u.watches : [],
+    wishes: Array.isArray(u.wishes) ? u.wishes : []
   };
 }
 
@@ -138,4 +140,39 @@ export function matchWatches(items) {
     }
   }
   return hits;
+}
+
+/* ---------- 功能心愿 ---------- */
+
+/**
+ * 「我想要 RSS / 论文源」这类诉求，纯本地记录。
+ *
+ * 为什么要有：领域向导里数据源那一栏目前只有 GitHub 真的能用。
+ * 与其放一个永远勾上、永远点不动的假勾选框（用户第一反应是「这软件坏了」），
+ * 不如老实说明「现在只有 GitHub」，并给一个能表达诉求的按钮。
+ * 不做后端埋点服务，就写进 data/user.json，和收藏夹同一个文件。
+ */
+export function listWishes() {
+  return readUser().wishes;
+}
+
+export function addWish(kind, note) {
+  const k = String(kind || '').trim().slice(0, 40);
+  if (!k) throw new Error('心愿类型不能为空');
+  const u = readUser();
+  const exists = u.wishes.find(function (w) { return w.kind === k; });
+  if (exists) return { added: false, wishes: u.wishes };
+  if (u.wishes.length >= MAX_WISHES) throw new Error('最多记录 ' + MAX_WISHES + ' 条');
+  u.wishes.unshift({ kind: k, note: String(note || '').slice(0, 200), at: Date.now() });
+  writeUser(u);
+  return { added: true, wishes: u.wishes };
+}
+
+export function removeWish(kind) {
+  const u = readUser();
+  const k = String(kind || '');
+  const before = u.wishes.length;
+  u.wishes = u.wishes.filter(function (w) { return w.kind !== k; });
+  writeUser(u);
+  return { removed: before !== u.wishes.length, wishes: u.wishes };
 }

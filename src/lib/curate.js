@@ -416,6 +416,11 @@ export function classifyArticle(item) {
   try {
     if (hasClassifyRules()) {
       const r = classifyByDomains({ ...item, kind: 'article' });
+      // 被领域排除且无处可去 → 整条丢弃。必须在任何兜底之前返回，
+      // 否则后面的全局闸门（lifestyle / hotPatterns）会把它捡回去变成 hot。
+      if (r && r.dropped) {
+        return { module: '', dropped: true, confident: false, matchedDomain: '', reason: r.reason || 'excluded' };
+      }
       if (r && r.domain) {
         userHit = {
           module: r.domain,
@@ -545,8 +550,9 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       const age = repoAgeDays(raw);
       const vel = starVelocity(raw);
       // 分档准入：越老的项目，要求越猛的星速才配占一个位置。
-      // 具体门槛由该领域的 freshness 策略决定（strict 沿用原三档，relaxed/off 放宽）。
-      if (!freshnessGate(age, vel, freshnessOf(raw.module)).pass) continue;
+      // 具体门槛由该领域的 freshness 策略决定（strict 沿用原三档，relaxed/off 用可解释底线）。
+      // 传 raw 进去是为了让 relaxed/off 能判断「是否还在维护」（读 stars / pushedAt）。
+      if (!freshnessGate(age, vel, freshnessOf(raw.module), raw).pass) continue;
       raw = { ...raw, repoAge: Math.round(age), velocity: Math.round(vel) };
     } else {
       const pub = raw.publishedAt ? Date.parse(raw.publishedAt) : null;
@@ -573,6 +579,8 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       // 全局排除词：来自 domains.json 的 globalExclude（用户可配），内置正则兜底
       if (pats.offTopic.test(t)) continue;
       const cls = classifyArticle(raw);
+      // 被领域排除且无处可去 → 真正丢弃（契约：勾掉的内容「以后不再出现」）
+      if (cls.dropped) continue;
       // hot 领域过滤掉纯情绪 / 纯提问标题
       if (LOW_QUALITY_TITLE.test(t.trim()) && (raw.title || '').length < 70) continue;
       raw = { ...raw, module: cls.module, classified: cls.confident };
@@ -585,7 +593,16 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       // 原来只有文章写 classifyReason，仓库没有，用户看到一条岩土仓库
       // 却说不出它为什么被归进来。
       const repoCls = classifyByDomains({ ...raw, kind: 'repo' });
-      raw = { ...raw, module: classifyRepo(raw), classified: !!(repoCls && repoCls.confident) };
+      // 被领域排除且无处可去 → 真正丢弃。
+      // 原来这里只写 module，被排除的仓库会 fallback 回同一个领域原地复活，
+      // 导致「勾掉不相关 → 变成 exclude 词 → 以后不再出现」这个核心承诺完全失效。
+      if (repoCls && repoCls.dropped) continue;
+      // module 必须用领域分类的结果（repoCls.domain），不能用 classifyRepo()。
+      // classifyRepo 是「domains 里一条规则都没有时」的内置兜底，它只会返回
+      // ai/tech/javaweb 这些内置 id——用它会把用户自建领域的仓库全部算到内置领域头上，
+      // 于是领域自己的配额里一条都选不出来（这就是「试采 12 条、正式采集 0 条」的根因）。
+      const repoModule = (repoCls && repoCls.domain) || classifyRepo(raw);
+      raw = { ...raw, module: repoModule, classified: !!(repoCls && repoCls.confident) };
       if (repoCls && repoCls.matchedDomain) raw.matchedDomain = repoCls.matchedDomain;
       if (repoCls && repoCls.reason) raw.classifyReason = repoCls.reason;
     }

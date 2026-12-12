@@ -147,8 +147,79 @@ async function main() {
   D.updateDomain('geotech', { exclude: ['广告'] });
   const c6 = D.classifyByDomains({ title: '岩土边坡 广告 推广', kind: 'article' });
   ok('领域 exclude 生效', c6.domain !== 'geotech' && /excluded/.test(c6.reason), JSON.stringify(c6));
-  D.updateDomain('geotech', { exclude: [] });
 
+  /* ---- C1 回归：exclude 必须真的让内容「不再出现」 ---- */
+  // 原 bug：被排除的条目会 fallbackDomain 回同一个领域原地复活，
+  // 「勾掉不相关 → 变成 exclude 词 → 以后不再出现」这个核心承诺完全失效。
+  section('3.1 exclude 真的丢弃（C1 回归）');
+  {
+    // 场景一：条目只命中 geotech，被 geotech 排除 → 不能留在 geotech。
+    // 按产品裁决，exclude 的语义是「这个领域不要」，不是「谁都不要」，
+    // 所以它可以落到别的领域（这里落到兜底的 tech）；关键是不能原地复活。
+    D.updateDomain('geotech', { exclude: ['geotechnical'] });
+    const only = D.classifyByDomains({
+      title: 'geotechnical-toolbox', description: 'geotechnical engineering toolkit', kind: 'repo', module: 'geotech',
+    });
+    ok('被排除的条目绝不再留在排除它的领域', only.domain !== 'geotech', JSON.stringify(only.domain));
+    ok('排除后记录被谁排除（供界面解释）',
+      Array.isArray(only.excludedBy) && only.excludedBy.indexOf('geotech') !== -1,
+      JSON.stringify(only.excludedBy));
+    ok('排除说明写进 reason', /excluded/.test(only.reason || ''), only.reason);
+
+    // 场景一之二：没有任何别的领域可去时必须 dropped，而不是硬塞回原地。
+    // 做法：把除 geotech 以外的领域全部禁用，模拟「唯一领域」的极端情况。
+    const cfgAll = D.loadDomains();
+    const disabledIds = cfgAll.domains.filter((d) => d.id !== 'geotech').map((d) => d.id);
+    for (const id of disabledIds) D.updateDomain(id, { enabled: false });
+    const nowhere = D.classifyByDomains({
+      title: 'geotechnical-toolbox', description: 'geotechnical engineering toolkit', kind: 'repo', module: 'geotech',
+    });
+    ok('无处可去时 dropped=true（不硬塞回排除它的领域）',
+      nowhere.dropped === true && nowhere.domain === '', JSON.stringify(nowhere));
+    for (const id of disabledIds) D.updateDomain(id, { enabled: true });
+
+    // 场景二：内容也命中别的领域 → 排除只针对 geotech，它应当去别的领域，而不是原地留下
+    const multi = D.classifyByDomains({
+      title: 'geotechnical game engine',
+      description: 'geotechnical simulation with a game engine for unity',
+      kind: 'repo', module: 'geotech',
+    });
+    ok('被排除的条目可以落到别的领域（排除只针对本领域）', multi.domain !== 'geotech' && multi.domain !== '',
+      JSON.stringify({ domain: multi.domain, dropped: multi.dropped }));
+
+    // 场景三：exclude 词没命中时不应影响正常分类
+    const clean = D.classifyByDomains({
+      title: '边坡稳定性分析', description: '岩土工程', kind: 'article', module: 'geotech',
+    });
+    ok('未命中排除词时正常归入 geotech', clean.domain === 'geotech', JSON.stringify(clean));
+
+    D.updateDomain('geotech', { exclude: [] });
+  }
+
+  /* ---- C1 回归：curate 层面被排除的条目真的不再出现在结果里 ---- */
+  {
+    const C2 = await fresh('./src/lib/curate.js');
+    D.updateDomain('geotech', { exclude: ['geotechnical'] });
+    const excludedRepo = {
+      kind: 'repo', module: 'geotech', repo: 'acme/geotechnical-toolbox',
+      title: 'geotechnical-toolbox', fullName: 'acme/geotechnical-toolbox',
+      url: 'https://github.com/acme/geotechnical-toolbox',
+      description: 'geotechnical engineering toolkit', stars: 500, forks: 10, issues: 0,
+      language: 'Python', topics: [], pushedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(), source: 'GitHub',
+    };
+    const built = C2.buildEdition({
+      repos: [excludedRepo], articles: [],
+      modulesConfig: { order: ['geotech'], modules: { geotech: { name: 'geotech' } } },
+      limits: {}, existingHistory: {},
+    });
+    const survived = built.items.some((x) => (x.url || '').indexOf('geotechnical-toolbox') !== -1);
+    ok('被 exclude 的仓库在 buildEdition 后彻底消失', survived === false,
+      '仍然出现了：' + JSON.stringify(built.items.map((x) => x.title)));
+    D.updateDomain('geotech', { exclude: [] });
+  }
+
+  D.updateDomain('geotech', { exclude: [] });
   /* ---------------- 4. 全局过滤词可配置 ---------------- */
   section('4. 全局过滤词可配置（OFF_TOPIC / HOT_ONLY / LIFESTYLE）');
   const C = await fresh('./src/lib/curate.js');
@@ -428,9 +499,35 @@ async function main() {
     const vertical = { age: 400, vel: 0.2 };
     ok('strict 拒绝老的低星速仓库', D2.freshnessGate(vertical.age, vertical.vel, 'strict').pass === false,
       JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'strict')));
-    ok('relaxed 放行同样的仓库', D2.freshnessGate(vertical.age, vertical.vel, 'relaxed').pass === true,
-      JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'relaxed')));
-    ok('off 也放行', D2.freshnessGate(vertical.age, vertical.vel, 'off').pass === true);
+    ok('relaxed 放行同样的仓库', D2.freshnessGate(vertical.age, vertical.vel, 'relaxed', { stars: 80 }).pass === true,
+      JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'relaxed', { stars: 80 })));
+    ok('off 也放行（80 星不够 off 的 100 门槛，但仍在维护）',
+      D2.freshnessGate(vertical.age, vertical.vel, 'off',
+        { stars: 80, pushedAt: new Date(Date.now() - 20 * 86400000).toISOString() }).pass === true);
+
+    /* ---- C2 回归：旗舰样本必须通过 relaxed ---- */
+    // PM 指出的核心矛盾：修 relaxed 是为了救这条岩土仓库，
+    // 但原来的 `age>730 && vel<20` 一样会拒掉它，等于没修。
+    const geoRepo = { stars: 70, pushedAt: new Date(Date.now() - 100 * 86400000).toISOString() };
+    const geoAge = 851;
+    const geoVel = 70 / 851;
+    ok('★C2 旗舰样本 851天/70星 在 relaxed 下必须通过',
+      D2.freshnessGate(geoAge, geoVel, 'relaxed', geoRepo).pass === true,
+      JSON.stringify(D2.freshnessGate(geoAge, geoVel, 'relaxed', geoRepo)));
+    ok('★C2 同一仓库在 strict 下仍被拒（内置领域行为不变）',
+      D2.freshnessGate(geoAge, geoVel, 'strict', geoRepo).pass === false);
+
+    /* ---- C2 回归：off 必须有底线，不能洗进僵尸仓库 ---- */
+    const zombie = { stars: 500, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() };
+    ok('★C2 年久失修的僵尸仓库在 off 下被拒（不能靠 stars 混进来）',
+      D2.freshnessGate(3000, 500 / 3000, 'off', zombie).pass === false,
+      JSON.stringify(D2.freshnessGate(3000, 500 / 3000, 'off', zombie)));
+    ok('★C2 同一僵尸仓库在 relaxed 下也被拒',
+      D2.freshnessGate(3000, 500 / 3000, 'relaxed', zombie).pass === false);
+    ok('还在维护的老仓库（30 天内有 push）可以过 off',
+      D2.freshnessGate(3000, 500 / 3000, 'off', { stars: 500, pushedAt: new Date(Date.now() - 30 * 86400000).toISOString() }).pass === true);
+    ok('没有 push 时间时不拿「失修」卡人（数据源缺失的兜底）',
+      D2.freshnessGate(3000, 500 / 3000, 'off', { stars: 500 }).pass === true);
 
     // strict 的三档边界必须原样保留（不能因为重构而悄悄放宽）
     ok('strict: 30-90 天且星速 <30 被拒', D2.freshnessGate(60, 20, 'strict').pass === false);
@@ -438,14 +535,15 @@ async function main() {
     ok('strict: 365 天以上且星速 <300 被拒', D2.freshnessGate(500, 100, 'strict').pass === false);
     ok('strict: 新项目（10 天）直接放行', D2.freshnessGate(10, 0, 'strict').pass === true);
     ok('strict: 一年内高星速放行', D2.freshnessGate(100, 500, 'strict').pass === true);
+    ok('strict 不受 stars/pushedAt 影响（行为完全没变）',
+      D2.freshnessGate(500, 100, 'strict', { stars: 99999, pushedAt: new Date().toISOString() }).pass === false);
 
-    // relaxed 的边界：只有「非常老（>730 天）且几乎不动（<20/天）」才拒
-    ok('relaxed: 730 天内不设门槛', D2.freshnessGate(700, 0, 'relaxed').pass === true);
-    ok('relaxed: 超过 730 天且星速 <20 被拒', D2.freshnessGate(800, 5, 'relaxed').pass === false);
-    ok('relaxed: 超过 730 天但星速 >=20 放行', D2.freshnessGate(800, 25, 'relaxed').pass === true);
-
-    // 异常输入不能崩
-    ok('freshnessGate 对 NaN 不抛异常', typeof D2.freshnessGate(NaN, NaN, 'strict').pass === 'boolean');
+    // relaxed / off 的其余边界
+    ok('relaxed: 星速 >=1 直接过（不看年龄）', D2.freshnessGate(5000, 2, 'relaxed', { stars: 10 }).pass === true);
+    ok('relaxed: 星数 >=50 直接过', D2.freshnessGate(5000, 0.01, 'relaxed', { stars: 60 }).pass === true);
+    ok('off: 星数 100 是门槛（50 星不够）',
+      D2.freshnessGate(5000, 0.01, 'off', { stars: 50 }).pass === false);
+    ok('异常输入不能崩', typeof D2.freshnessGate(NaN, NaN, 'strict').pass === 'boolean');
 
     // --- 配置层：默认值与持久化 ---
     ok('内置领域默认 freshness=strict', D2.sanitizeDomain({ id: 'x1', builtin: true }).freshness === 'strict');
@@ -548,6 +646,69 @@ async function main() {
   const zhRoots = RT.expandChineseRoots('试采测试领域');
   ok('未知中文领域词根展开为空（不崩）', Array.isArray(zhRoots.en));
   D.removeDomain(zhOnly.id);
+
+  /* ---- C3 回归：试采门槛必须与正式采集一致 ---- */
+  section('19.1 试采口径与正式采集一致（C3 回归）');
+  {
+    // 1) 试采门槛不再写死一个宽松值，而是读 sources.json
+    const th = TR.trialThresholds();
+    const sourcesCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'sources.json'), 'utf8'));
+    const globalMinStars = Number(sourcesCfg.github && sourcesCfg.github.minStars);
+    ok('★C3 试采 minStars 等于全局配置（不再写死 10）',
+      th.minStars === globalMinStars,
+      '试采=' + th.minStars + ' 全局=' + globalMinStars);
+    ok('★C3 试采 minStars 明显高于原来的 10（说明真的对齐了）', th.minStars > 10, String(th.minStars));
+    ok('试采时间窗与正式采集同量级（≤365 天）', th.windowDays <= 365, String(th.windowDays));
+
+    // 2) 领域级门槛优先：垂直领域可以自己定更低的星数线
+    const domMin = TR.trialThresholds({ minStars: 30, windowDays: 3650 });
+    ok('★C3 领域级 minStars 覆盖全局', domMin.minStars === 30, JSON.stringify(domMin));
+    ok('★C3 领域级 windowDays 覆盖全局', domMin.windowDays === 3650, JSON.stringify(domMin));
+
+    // 3) 领域级门槛必须同时被正式采集读到（deriveGithubQueries 带 minStars）
+    const dq = D.deriveGithubQueries({
+      domains: [{
+        id: 'x', enabled: true, minStars: 30,
+        keywords: [{ q: 'geotech', enabled: true }],
+      }],
+    });
+    ok('★C3 正式采集的查询带上领域级 minStars',
+      dq.length === 1 && dq[0].minStars === 30, JSON.stringify(dq));
+
+    // 4) github.js 真的会用这个值过滤
+    const ghSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'github.js'), 'utf8');
+    ok('★C3 github.js 优先使用 query.minStars', /query\.minStars/.test(ghSrc));
+
+    // 5) null 必须保持 null —— Number(null) === 0 会把「跟随全局」悄悄变成「0 星也算」，
+    //    内置领域的 120 星门槛就失效了（这个 bug 真的写进过 domains.json）
+    const dNull = D2.sanitizeDomain({ id: 'z1', builtin: true });
+    ok('★C3 未设 minStars 时是 null 而不是 0', dNull.minStars === null, String(dNull.minStars));
+    ok('★C3 未设 windowDays 时是 null 而不是 0', dNull.windowDays === null, String(dNull.windowDays));
+    ok('★C3 显式 minStars:null 仍是 null', D2.sanitizeDomain({ id: 'z2', minStars: null }).minStars === null);
+    ok('★C3 显式 minStars:0 保留 0（0 是合法配置）',
+      D2.sanitizeDomain({ id: 'z3', minStars: 0 }).minStars === 0);
+    ok('★C3 显式 minStars:30 保留 30',
+      D2.sanitizeDomain({ id: 'z4', minStars: 30 }).minStars === 30);
+    ok('★C3 非法 minStars 回落 null',
+      D2.sanitizeDomain({ id: 'z5', minStars: 'abc' }).minStars === null);
+  }
+
+  /* ---- C3 回归：试采 0 条时必须给出明确原因 ---- */
+  {
+    const emptyTrial = await TR.trialCollect({
+      domain: {
+        id: 'd-c3-empty', name: '绝对不存在的领域xyz',
+        keywords: [{ q: 'zzz-nonexistent-topic-xyzzy-9999', enabled: true }],
+        classify: { strong: [], weak: [] }, exclude: [], minScore: 1.5,
+        minStars: 100000, windowDays: 90, quota: { article: 6, repo: 8 },
+      },
+    });
+    ok('★C3 试采 0 条时返回 emptyReason', typeof emptyTrial.emptyReason === 'string' && emptyTrial.emptyReason.length > 0,
+      JSON.stringify(emptyTrial.emptyReason));
+    ok('★C3 emptyReason 说明了是门槛卡住的（不是空白列表）',
+      /星|门槛|关键词/.test(emptyTrial.emptyReason), emptyTrial.emptyReason);
+    ok('试采 0 条时 items 是空数组而不是 undefined', Array.isArray(emptyTrial.items) && emptyTrial.items.length === 0);
+  }
 
   /* ---------------- 20. GET /api/domains 内联 stats ---------------- */
   section('20. 内联 stats：只进响应，不写配置文件');

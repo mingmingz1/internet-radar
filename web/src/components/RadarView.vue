@@ -290,16 +290,23 @@ const domainNameOf = computed(function () {
   return map;
 });
 
+/** 内置领域的 id 集合：从 domains 的 builtin 字段读，不再硬编码。
+ *  硬编码的问题是：第 9 个内置领域一出现就会立刻开始泄漏内部 id。 */
+const builtinIds = computed(function () {
+  const set = {};
+  for (const d of domains.value) if (d.builtin) set[d.id] = true;
+  return set;
+});
+
 /**
  * 把 curate.js 写进历史数据的 classifyReason 翻成人话。
  * 只对用户自建领域显示（内置 8 个的归属用户早就习惯了，多一行字只是噪音）。
  */
 function whyOf(it) {
   if (!it || !it.classifyReason) return '';
+  // 内置领域的解释没必要常驻，太占地方；判断依据是 domains 的 builtin 字段
+  if (builtinIds.value[it.module]) return '';
   const name = domainNameOf.value[it.module] || '';
-  // 内置领域的解释没必要常驻，太占地方
-  const BUILTIN_IDS = ['hot', 'ai', 'dsh', 'devtools', 'ppt', 'office', 'javaweb', 'tech'];
-  if (BUILTIN_IDS.indexOf(it.module) !== -1) return '';
   return explainReason(it.classifyReason, name);
 }
 

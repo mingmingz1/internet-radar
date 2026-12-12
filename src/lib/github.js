@@ -109,8 +109,11 @@ export async function collectGitHub(config, options) {
       let added = 0;
       const names = [];
       const addedItems = [];
+      // 领域级星数门槛优先于全局 minStars（Round 2 C3）：
+      // 垂直领域的仓库本来就小众，用全局 120 星会把整个领域清空。
+      const minStars = query.minStars != null ? Number(query.minStars) : (gh.minStars ?? 100);
       for (const r of items) {
-        if (r.stargazers_count < (gh.minStars ?? 100)) continue;
+        if (r.stargazers_count < minStars) continue;
         if (seen.has(r.full_name)) continue;
         seen.add(r.full_name);
         const norm = normalizeRepo(r, query.module, {

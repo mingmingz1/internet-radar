@@ -425,6 +425,31 @@ export function sanitizeDomain(input, fallbackId) {
       : (builtin ? 200 + (CLASSIFY_PRIORITY.indexOf(id) === -1 ? 50 : CLASSIFY_PRIORITY.indexOf(id)) : DEFAULT_PRIORITY),
     // 时效准入策略：内置默认 strict（维持原行为），自建默认 relaxed（垂直领域要能采到东西）
     freshness: toFreshness(d.freshness, builtin),
+    /**
+     * 领域级星数门槛（Round 2 C3）。null = 用全局 sources.json 的 github.minStars。
+     * 为什么需要：全局 120 星对 AI/开发工具合适，但岩土/水利这类垂直领域
+     * 整个赛道可能就没有几个 120 星以上的仓库，用户会得到「0 条」并以为坏了。
+     * 试采和正式采集都读这个值，保证「看到什么就得到什么」。
+     *
+     * 注意 null 必须保持 null：Number(null) === 0，若只用 Number.isFinite 判断，
+     * 会把「跟随全局」悄悄变成「0 星也算」，内置领域的 120 星门槛就失效了。
+     */
+    minStars: d.minStars == null || d.minStars === ''
+      ? null
+      : (Number.isFinite(Number(d.minStars)) && Number(d.minStars) >= 0
+        ? Math.min(100000, Math.round(Number(d.minStars)))
+        : null),
+    /**
+     * 领域级时间窗（天）。null = 用全局 fresh 窗口（90 天）。
+     * 同样是为了垂直领域：岩土领域一个仍在维护的仓库可能是 5 年前建的，
+     * 用 90 天窗口会一条都搜不到。放宽窗口 + 保留星数门槛，
+     * 捞到的是「有人用」的老项目，而不是垃圾。
+     */
+    windowDays: d.windowDays == null || d.windowDays === ''
+      ? null
+      : (Number.isFinite(Number(d.windowDays)) && Number(d.windowDays) > 0
+        ? Math.min(3650, Math.round(Number(d.windowDays)))
+        : null),
   };
 }
 
@@ -717,6 +742,34 @@ export function getFreshness(id) {
 }
 
 /**
+ * 各时效策略的「可解释底线」（Round 2 修正 C2）。
+ *
+ * 原来 relaxed 写成 `age>730 && vel<20 → 拒`，问题在于 vel<20 实际等于「不看年龄」：
+ * 几乎没有仓库的星速能到 20/天，于是 relaxed 和 strict 一样把垂直领域全清掉，
+ * 用户唯一的出路是 off，而 off 当时又完全没有底线（能把 3000 天的僵尸仓库洗进内置领域）。
+ *
+ * 现在的底线是「三条满足任意一条」，且每条都能一句话讲给用户听：
+ *   relaxed：还在维护（180 天内有 push） 或 有人用（★≥50） 或 涨得快（vel≥1）
+ *   off    ：还在维护（180 天内有 push） 或 有人用（★≥100） 或 涨得快（vel≥1）
+ *
+ * 重要（C2 附带修复）：**存在 push 时间时，「还在维护」是硬条件**。
+ * 否则一个 3000 天前创建、500 星、三年没动的僵尸仓库能靠 stars 混进 off 模式，
+ * 等于用户给自己的领域设 off 就能绕过内置领域的门槛把垃圾洗进来。
+ * 没有 push 时间（单测 / 数据源缺失）时不拿这条卡人。
+ */
+export const FRESHNESS_FLOORS = {
+  relaxed: { minStars: 50, minVelocity: 1, maxIdleDays: 180 },
+  off: { minStars: 100, minVelocity: 1, maxIdleDays: 180 },
+};
+
+/** 仓库是否还在维护；拿不到 push 时间返回 null（表示「无法判断」，不要因此拒掉） */
+function maintained(item, maxIdleDays) {
+  const pushed = item && item.pushedAt ? Date.parse(item.pushedAt) : NaN;
+  if (!Number.isFinite(pushed)) return null;
+  return (Date.now() - pushed) / 86400000 <= maxIdleDays;
+}
+
+/**
  * 判断一个仓库是否通过「时效准入」。
  *
  * 这是从 curate.js 抽出来的纯函数，目的是让它可被单元测试直接覆盖，
@@ -725,32 +778,44 @@ export function getFreshness(id) {
  * @param {number} ageDays 仓库年龄（天）
  * @param {number} velocity 星速（星/天）
  * @param {string} mode strict | relaxed | off
+ * @param {object} [item] 可选：判断「最近是否还在维护」时传入（读 item.stars / item.pushedAt）
  * @returns {{ pass: boolean, reason: string }}
  */
-export function freshnessGate(ageDays, velocity, mode) {
+export function freshnessGate(ageDays, velocity, mode, item) {
   const age = Number(ageDays);
   const vel = Number(velocity);
   const a = Number.isFinite(age) ? age : 9999;
   const v = Number.isFinite(vel) ? vel : 0;
 
-  // off：完全不看年龄与星速（stars 底线和 isJunkRepo 在别处照常生效）
-  if (mode === 'off') return { pass: true, reason: 'off' };
-
-  // relaxed：只对「非常老且几乎不动」的仓库设一道很低的门槛
-  if (mode === 'relaxed') {
-    if (a > 730 && v < 20) return { pass: false, reason: 'relaxed:age>730&vel<20' };
-    return { pass: true, reason: 'relaxed' };
+  // strict：现行三档门槛，原样保留（内置领域用）
+  if (mode !== 'relaxed' && mode !== 'off') {
+    if (a > 365) {
+      if (v < 300) return { pass: false, reason: 'strict:age>365&vel<300' };
+    } else if (a > 90) {
+      if (v < 100) return { pass: false, reason: 'strict:age>90&vel<100' };
+    } else if (a > 30) {
+      if (v < 30) return { pass: false, reason: 'strict:age>30&vel<30' };
+    }
+    return { pass: true, reason: 'strict' };
   }
 
-  // strict：现行三档门槛，原样保留
-  if (a > 365) {
-    if (v < 300) return { pass: false, reason: 'strict:age>365&vel<300' };
-  } else if (a > 90) {
-    if (v < 100) return { pass: false, reason: 'strict:age>90&vel<100' };
-  } else if (a > 30) {
-    if (v < 30) return { pass: false, reason: 'strict:age>30&vel<30' };
-  }
-  return { pass: true, reason: 'strict' };
+  const floor = FRESHNESS_FLOORS[mode];
+  const stars = Number(item && item.stars);
+  const hasStars = Number.isFinite(stars) ? stars : null;
+  const alive = maintained(item, floor.maxIdleDays);
+
+  // 明确的「年久失修」：有 push 时间且已经超过闲置上限 → 直接拒。
+  // 这一条优先于 stars/velocity，专门堵「老僵尸靠存量星数混进来」的洞。
+  if (alive === false) return { pass: false, reason: mode + ':abandoned' };
+
+  // 年龄不设上限，但必须至少满足一条可解释的底线
+  if (v >= floor.minVelocity) return { pass: true, reason: mode + ':velocity' };
+  if (hasStars != null && hasStars >= floor.minStars) return { pass: true, reason: mode + ':stars' };
+  if (alive === true) return { pass: true, reason: mode + ':maintained' };
+  // 走到这里说明既没星数信息、也没 push 时间（纯单测场景）：
+  // 只要星速不是 0 就放过，避免把只有 age/vel 的样本一律误杀。
+  if (hasStars == null && alive == null && v > 0) return { pass: true, reason: mode + ':velocity-fallback' };
+  return { pass: false, reason: mode + ':below-floor' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -954,6 +1019,10 @@ export function deriveGithubQueries(input) {
     for (const k of d.keywords || []) {
       if (k.enabled === false || !k.q) continue;
       const q = { module: d.id, q: k.q, sort: k.sort || 'stars', perPage: k.perPage || 25 };
+      // 领域级星数门槛（Round 2 C3）：垂直领域的仓库本来就小众，
+      // 全局 120 星会把岩土、水利这类领域清空。带上领域自己的门槛，
+      // 让「试采看到什么」和「正式采集得到什么」用同一个数字。
+      if (d.minStars != null) q.minStars = d.minStars;
       if (!out.some(function (x) { return x.q === q.q && x.module === q.module; })) out.push(q);
     }
   }
@@ -1126,20 +1195,27 @@ function allDomains() {
 /**
  * 分类失败时的兜底领域：优先条目自带的 module，其次 hot / tech，最后第一个领域。
  * 关键：永不返回 undefined。
+ *
+ * @param {object} item
+ * @param {boolean} preferHot
+ * @param {Set<string>} avoid 这些领域不能被选为兜底（被领域级 exclude 命中的领域）。
+ *   不加这一步会出现「排除后原地复活」：条目被 X 排除，兜底又把它送回 X。
  */
-function fallbackDomain(item, preferHot) {
-  const list = allDomains();
+function fallbackDomain(item, preferHot, avoid) {
+  const skip = avoid instanceof Set ? avoid : new Set();
+  // 兜底只能落到「启用」的领域：禁用意味着用户不想再看到它，
+  // 把内容塞进禁用领域等于变相绕过用户的开关。
+  const list = allDomains().filter(function (d) { return !skip.has(d.id) && d.enabled !== false; });
   const ids = list.map(function (d) { return d.id; });
   const own = str(item && item.module, 40);
   if (own && ids.indexOf(own) !== -1) return own;
   if (preferHot && ids.indexOf(FALLBACK_HOT) !== -1) return FALLBACK_HOT;
   if (ids.indexOf(FALLBACK_DOMAIN) !== -1) return FALLBACK_DOMAIN;
-  // 兜底到第一个「启用」的领域，实在没有就用第一个
-  const enabled = list.filter(function (d) { return d.enabled !== false; });
-  return (enabled[0] || list[0] || { id: FALLBACK_DOMAIN }).id;
+  const picked = list[0];
+  return picked ? picked.id : '';
 }
 
-function classifyRepoByRules(item, rules) {
+function classifyRepoByRules(item, rules, avoid) {
   const head = [item.title, item.description].filter(Boolean).join(' ').toLowerCase();
   const topics = (item.topics || []).join(' ').toLowerCase();
   const topicText = `${head} ${topics}`;
@@ -1210,11 +1286,11 @@ function classifyRepoByRules(item, rules) {
   }
   if (weakBest) return { domain: weakBest.id, confident: true, matchedDomain: weakBest.id, reason: 'keyword:' + weakBest.hits.join(',') };
 
-  const fb = fallbackDomain(item, false);
+  const fb = fallbackDomain(item, false, avoid);
   return { domain: fb, confident: false, matchedDomain: '', reason: 'no-match:fallback' };
 }
 
-function classifyArticleByRules(item, rules) {
+function classifyArticleByRules(item, rules, avoid) {
   const title = `${item.title || ''} ${item.titleZh || ''}`;
   const text = `${title} ${item.summary || item.description || ''}`.slice(0, 400).toLowerCase();
 
@@ -1257,7 +1333,7 @@ function classifyArticleByRules(item, rules) {
   // 用 || 会把它吞成默认的 1.5，而且日志会打出「1.2 < 0」这种自相矛盾的记录。
   const threshold = best && best.minScore != null ? best.minScore : DEFAULT_MIN_SCORE;
   if (!best || best.raw < threshold) {
-    const fb = fallbackDomain(item, true);
+    const fb = fallbackDomain(item, true, avoid);
     return {
       domain: fb,
       confident: false,
@@ -1273,45 +1349,94 @@ function classifyArticleByRules(item, rules) {
   return { domain: best.id, confident: true, matchedDomain: best.id, reason: 'keyword:' + best.hits.join(',') };
 }
 
-/** 该条目是否被某个领域的 exclude 排除 */
+/**
+ * 该条目被哪些领域的 exclude 排除。
+ *
+ * 语义（Round 2 修正，按产品经理裁决）：
+ *   领域级 exclude 的含义是「**这个领域**不要这类内容」，不是「谁都不要」。
+ *   所以被 A 排除的条目**可以**落到 B，但**绝不能**继续留在 A。
+ *   如果它本来就属于 A（或兜底又会回到 A），那就是真的没人要 → 丢弃。
+ *
+ * 返回 { domains: [被排除的领域id], words: [命中的排除词], detail: {id: words} }
+ */
 function excludedBy(item, rules) {
   const text = [item.title, item.titleZh, item.description, item.summary].filter(Boolean).join(' ').toLowerCase();
+  const domains = [];
+  const words = [];
+  const detail = {};
   for (const r of rules) {
     if (!r.enabled || !r.exclude.length) continue;
     const hits = hitsOf(text, r.exclude);
-    if (hits.length) return { domain: r.id, words: hits };
+    if (!hits.length) continue;
+    domains.push(r.id);
+    detail[r.id] = hits;
+    for (const w of hits) if (words.indexOf(w) === -1) words.push(w);
   }
-  return null;
+  if (!domains.length) return null;
+  return { domains: domains, words: words, detail: detail };
 }
 
 /**
  * 用 domains 的 classify 规则给条目分类。
  *
- * 返回 { domain, confident, matchedDomain, reason }：
- *   - domain：最终归属，一定是字符串（永不 undefined）
+ * 返回 { domain, confident, matchedDomain, reason, dropped?, excludedBy? }：
+ *   - domain：最终归属，一定是字符串（永不 undefined）；dropped 时为空串
  *   - confident：是否确信（false 表示走了兜底）
  *   - matchedDomain：真正命中的领域 id（兜底时为空字符串），便于诊断
  *   - reason：命中说明（如 keyword:岩土,边坡），便于诊断
+ *   - dropped：true 表示这条内容被领域排除且无处可去，调用方应当直接丢弃
+ *   - excludedBy：被哪些领域的排除词命中，便于诊断与界面解释
  */
 export function classifyByDomains(item) {
   const it = item && typeof item === 'object' ? item : {};
   const { rules, patterns } = compiledRules();
+
+  // 领域级排除词：先把「排除它的领域」从候选里剔掉，再正常分类。
+  // 关键点：不能像原实现那样直接 fallbackDomain —— 那会把条目送回刚刚排除它的领域。
+  const ex = excludedBy(it, rules);
+  const avoid = ex ? new Set(ex.domains) : null;
+  const excludedMeta = ex ? { excludedBy: ex.domains, excludedWords: ex.words } : {};
+
   const usable = rules.filter(function (r) {
+    if (avoid && avoid.has(r.id)) return false;
     return r.enabled && (r.strong.length || r.weak.length || r.languages.length);
   });
 
-  // 领域级排除词：命中即判给该领域的「排除」语义 → 走兜底，不参与正常分类
-  const ex = excludedBy(it, rules);
-  if (ex) {
-    const fb = fallbackDomain(it, it.kind !== 'repo');
-    return { domain: fb, confident: false, matchedDomain: '', reason: 'excluded:' + ex.domain + ':' + ex.words.join(',') };
+  if (!usable.length) {
+    const fb = fallbackDomain(it, it.kind !== 'repo', avoid);
+    // 没有别的领域可去 → 丢弃（而不是留在排除它的领域里）
+    if (!fb) {
+      return {
+        domain: '', confident: false, matchedDomain: '', dropped: true,
+        ...excludedMeta,
+        reason: 'excluded:' + (ex ? ex.domains.join(',') : '') + ':' + (ex ? ex.words.join(',') : ''),
+      };
+    }
+    return {
+      domain: fb, confident: false, matchedDomain: '', ...excludedMeta,
+      reason: ex ? 'excluded:' + ex.domains.join(',') + ':' + ex.words.join(',') : 'no-rules:fallback',
+    };
   }
 
-  if (!usable.length) {
-    const fb = fallbackDomain(it, it.kind !== 'repo');
-    return { domain: fb, confident: false, matchedDomain: '', reason: 'no-rules:fallback' };
+  const res = it.kind === 'repo' ? classifyRepoByRules(it, usable, avoid) : classifyArticleByRules(it, usable, avoid);
+
+  // 分类结果若仍是「排除它的领域」（理论上已被 usable 过滤掉，这里做二次保险），一律丢弃
+  if (avoid && res.domain && avoid.has(res.domain)) {
+    return { ...res, domain: '', dropped: true, ...excludedMeta };
   }
-  return it.kind === 'repo' ? classifyRepoByRules(it, usable) : classifyArticleByRules(it, usable);
+  if (!res.domain) {
+    return { ...res, dropped: true, ...excludedMeta };
+  }
+  // 被排除过的条目：reason 保留排除说明（用户最该知道的是「为什么它不在那个领域」），
+  // 但 domain 是它实际落到的地方——排除只针对那个领域，不是全局封杀。
+  if (ex) {
+    return {
+      ...res,
+      ...excludedMeta,
+      reason: 'excluded:' + ex.domains.join(',') + ':' + ex.words.join(','),
+    };
+  }
+  return res;
 }
 
 /** 全局过滤词命中判断（curate.js 用）：返回命中的词，未命中返回空串 */

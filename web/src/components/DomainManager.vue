@@ -104,6 +104,21 @@ async function removeDomain(d) {
 
 const showWizard = ref(false);
 const step = ref(1);
+// 「我想要 RSS / 论文源」按钮的状态：记过就换成确认文案，避免重复点
+const wishRss = ref(false);
+async function loadWishes() {
+  try {
+    const r = await api.wishes();
+    wishRss.value = (r.wishes || []).some(function (w) { return w.kind === 'rss'; });
+  } catch (e) { wishRss.value = false; }
+}
+async function wishFor(kind) {
+  try {
+    await api.addWish(kind);
+    wishRss.value = true;
+    toast('已记录，做出来会告诉你');
+  } catch (e) { toast('记录失败：' + e.message); }
+}
 const wizard = ref(emptyWizard());
 const trial = ref(null);
 const trialLoading = ref(false);
@@ -121,6 +136,11 @@ function emptyWizard() {
     minScore: 1.5,
     priority: 100,
     freshness: 'relaxed',
+    // 领域级采集门槛：留空表示跟随全局（★≥120 / 90 天）。
+    // 垂直领域（岩土、水利、医学影像）整个赛道可能就没几个 120 星以上的仓库，
+    // 不设这两个值用户会看到「0 条」并以为坏了。
+    minStars: '',
+    windowDays: '',
     classifyStrong: '',
     classifyWeak: '',
     excludeText: ''
@@ -166,7 +186,10 @@ function draftDomain() {
     exclude: splitWords(w.excludeText),
     minScore: Number(w.minScore),
     priority: Number(w.priority),
-    freshness: w.freshness
+    freshness: w.freshness,
+    // 留空 = null = 跟随全局门槛（后端按 null 处理）
+    minStars: w.minStars === '' || w.minStars == null ? null : Number(w.minStars),
+    windowDays: w.windowDays === '' || w.windowDays == null ? null : Number(w.windowDays)
   };
 }
 
@@ -264,6 +287,8 @@ function openEdit(d) {
     minScore: d.minScore != null ? d.minScore : 1.5,
     priority: d.priority != null ? d.priority : 100,
     freshness: d.freshness || (d.builtin ? 'strict' : 'relaxed'),
+    minStars: d.minStars == null ? '' : d.minStars,
+    windowDays: d.windowDays == null ? '' : d.windowDays,
     excludeText: (d.exclude || []).join('\n')
   };
 }
@@ -283,6 +308,8 @@ async function saveEdit() {
       minScore: Number(f.minScore),
       priority: Number(f.priority),
       freshness: f.freshness,
+      minStars: f.minStars === '' || f.minStars == null ? null : Number(f.minStars),
+      windowDays: f.windowDays === '' || f.windowDays == null ? null : Number(f.windowDays),
       exclude: String(f.excludeText || '').split(/[\n,，、;；]+/).map(function (s) { return s.trim(); }).filter(Boolean)
     });
     await loadDomains();
@@ -297,6 +324,7 @@ async function saveEdit() {
 onMounted(async function () {
   await loadDomains();
   loadDiagnoses();
+  loadWishes();
 });
 
 defineExpose({ loadDomains });
@@ -422,17 +450,27 @@ defineExpose({ loadDomains });
       <div v-else-if="step === 2" class="wiz-body">
         <div class="field">
           <label>想从哪找？</label>
-          <label class="wiz-source">
-            <input type="checkbox" checked disabled aria-label="GitHub 开源项目（当前版本唯一数据源）" />
+          <!--
+            这里原来是一个 checked + disabled 的勾选框：永远勾上、永远点不动。
+            用户第一反应是「这软件坏了」。现在改成只读说明 + 一个能表达诉求的按钮。
+          -->
+          <div class="wiz-source">
+            <span class="wiz-source-icon">✅</span>
             <span>
               <b>GitHub 开源项目</b>
-              <span class="hint-inline">当前版本支持的数据源</span>
+              <span class="hint-inline">当前版本唯一可用的数据源</span>
             </span>
-          </label>
+          </div>
           <div class="hint">
-            行业资讯和论文会在后续版本加入。现在先用 GitHub 把闭环跑通——
+            行业资讯（RSS）和论文源还在做，这一版先用 GitHub 把闭环跑通——
             试采能看到真实结果，才算配置成功。
           </div>
+          <button
+            v-if="!wishRss"
+            class="sm ghost wish-btn"
+            @click="wishFor('rss')"
+          >我想要 RSS / 论文源</button>
+          <div v-else class="wish-done">已记录，做出来会告诉你。</div>
         </div>
         <div class="actions">
           <button @click="step = 1">上一步</button>
@@ -558,12 +596,42 @@ defineExpose({ loadDomains });
               <label>时效策略</label>
               <select v-model="wizard.freshness" aria-label="时效策略">
                 <option value="relaxed">宽松（推荐，垂直领域用这个）</option>
-                <option value="off">关闭（可能收到很多年久失修的项目）</option>
+                <option value="off">最宽（仍会排除明显废弃的项目）</option>
                 <option value="strict">严格（只收最近爆发的新项目）</option>
               </select>
               <div class="hint">
-                严格模式只收「近期新建、星数涨得快」的项目，适合 AI、开发工具这类热门方向；
-                岩土、医学影像这类垂直领域的老仓库会被全部过滤掉。
+                宽松：不限制项目年龄，但仍会排除「超过 180 天没更新、星数也不到 50」的项目——也就是还在维护、或者有人用的才会收。
+                <br />
+                最宽：星数门槛降到 100 以下也能收，但**仍然排除超过 180 天没更新的项目**，不会把多年没人管的老仓库拉进来。
+                <br />
+                严格：只收「近期新建、星数涨得快」的项目，适合 AI、开发工具这类热门方向；岩土、医学影像这类垂直领域的老仓库会被全部过滤掉。
+              </div>
+            </div>
+
+            <div class="field">
+              <label>本领域的采集门槛</label>
+              <div class="dm-row2">
+                <input
+                  v-model="wizard.minStars"
+                  type="number"
+                  min="0"
+                  max="100000"
+                  aria-label="本领域最低星数"
+                  placeholder="最低星数，留空跟随全局"
+                />
+                <input
+                  v-model="wizard.windowDays"
+                  type="number"
+                  min="1"
+                  max="3650"
+                  aria-label="本领域时间窗天数"
+                  placeholder="时间窗天数，留空跟随全局"
+                />
+              </div>
+              <div class="hint">
+                留空就用全局设置（★≥120、最近 90 天）。<strong>垂直领域建议调低</strong>：
+                岩土、水利、医学影像这类方向整个赛道可能就没几个 120 星以上的项目，
+                用全局门槛会一条都采不到。试采和正式采集用的是同一套门槛，看到什么就能得到什么。
               </div>
             </div>
 
@@ -670,10 +738,21 @@ defineExpose({ loadDomains });
         <label>时效策略</label>
         <select v-model="editForm.freshness" aria-label="时效策略">
           <option value="strict">严格（只收最近爆发的新项目）</option>
-          <option value="relaxed">宽松（垂直领域推荐）</option>
-          <option value="off">关闭（可能收到很多年久失修的项目）</option>
+          <option value="relaxed">宽松（垂直领域推荐，仍排除废弃项目）</option>
+          <option value="off">最宽（仍排除超过 180 天没更新的项目）</option>
         </select>
       </div>
+      <div class="wiz-grid2">
+        <div class="field">
+          <label>最低星数</label>
+          <input v-model="editForm.minStars" type="number" min="0" max="100000" aria-label="本领域最低星数" placeholder="留空跟随全局" />
+        </div>
+        <div class="field">
+          <label>时间窗（天）</label>
+          <input v-model="editForm.windowDays" type="number" min="1" max="3650" aria-label="本领域时间窗天数" placeholder="留空跟随全局" />
+        </div>
+      </div>
+      <div class="hint" style="margin-top:-4px">留空就用全局门槛（★≥120、最近 90 天）。垂直领域建议调低星数、放宽时间窗。</div>
       <div class="field">
         <label>排除词</label>
         <textarea v-model="editForm.excludeText" rows="2" aria-label="排除词，逗号分隔" placeholder="评测, 广告"></textarea>
@@ -701,6 +780,8 @@ defineExpose({ loadDomains });
 
 <style scoped>
 .dm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* 两列并排的输入框（星数门槛 / 时间窗） */
+.dm-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dm-head h2 { margin: 0; }
 .dm-list { display: flex; flex-direction: column; gap: 9px; }
 
@@ -811,9 +892,11 @@ defineExpose({ loadDomains });
   background: var(--panel-2);
   cursor: default;
 }
-.wiz-source input { width: auto; margin-top: 3px; accent-color: var(--accent); }
 .wiz-source span { display: flex; flex-direction: column; gap: 1px; }
 .wiz-source b { font-size: 13px; color: var(--ink); }
+.wiz-source-icon { font-size: 13px; line-height: 1.4; }
+.wish-btn { margin-top: 8px; }
+.wish-done { margin-top: 8px; font-size: 12px; color: var(--ink-3); }
 
 .wiz-trial { margin-bottom: 14px; }
 .wiz-trial-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
