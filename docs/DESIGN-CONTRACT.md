@@ -76,12 +76,27 @@
         "languages": ["html", "vue", "typescript"]
       },
 
+      // 分类阈值：命中分低于此值视为「无本领域特征」。0 = 全部接收
+      "minScore": 1.5,
+      // 分类优先级：数值小优先。内置 200+，自建默认 100（用户领域天然压过内置）
+      "priority": 100,
+      // 领域级排除词，叠加在全局 globalExclude 之上
+      "exclude": [],
+
       // 内容配额
       "quota": { "article": 4, "repo": 12 }
     }
   ]
 }
 ```
+
+**三个易错点**（都有实际 bug 案例）：
+
+1. `minScore` 用 `??` 而非 `||` 取默认值——`0` 是合法配置（表示全收），用 `||` 会被静默改成 1.5
+2. 英文分类词必须加词边界。子串匹配会误命中：`java`→`javascript`、`rust`→`trust`、`word`→`password`
+3. `languages` 不要跨领域重叠（如 ppt 和 devtools 都填 `typescript`），否则低 priority 的领域会变成垃圾场
+4. 用户领域（`builtin: false`）的分类必须在全局 `lifestyle`/`hotPatterns` 闸门**之前**评估，
+   否则「边坡监测设备评测」会因为命中「评测」被判成 hot，用户领域永远抢不到内容
 
 ---
 
@@ -117,12 +132,13 @@
 
 ```
 GET    /api/domains                列出所有领域
-POST   /api/domains                新建领域
+POST   /api/domains                新建领域（**只传中文 name 也必须能生成稳定 id，并在响应里返回**）
 PATCH  /api/domains/:id            修改领域（含 keywords / classify / quota）
-DELETE /api/domains/:id            删除领域
+DELETE /api/domains/:id            删除领域（**builtin: true 的内置领域拒绝删除，只能禁用**）
 POST   /api/domains/:id/keywords   添加关键词
 DELETE /api/domains/:id/keywords   删除关键词（body: {q}）
 PATCH  /api/domains/:id/keywords   启用/禁用/改词（body: {from, to, enabled}）
+POST   /api/domains/classify       分类诊断：给定标题/描述，返回会归入哪个领域及命中了什么词
 
 GET    /api/synonyms               列出同义词表
 PUT    /api/synonyms               整体保存
