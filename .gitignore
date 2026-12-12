@@ -18,6 +18,10 @@ dist-package/internet-radar/
 .backup/
 *.bak
 *.log
+# 开发期探针与配置快照（agent 调试产物，不进仓库）
+scripts/_probe*.mjs
+config/*.probe-backup
+config/*.bak.json
 
 # 系统垃圾
 .DS_Store
