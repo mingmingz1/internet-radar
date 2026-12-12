@@ -193,18 +193,27 @@ async function runOnce(started, date) {
     for (const it of edition.items) {
       adoptedByModule[it.module] = (adoptedByModule[it.module] || 0) + 1;
     }
-    // 每个关键词抓到多少原始条目：用采集层回传的逐查询明细（真实数字），
-    // 拿不到明细时才退回「跑过即记 1」的估算。这样「Domain Drive Design」这种
-    // 一直零命中的词会被如实记为 raw=0 → verdict=dead，标黄告警才有真样本。
+    // 每个关键词抓到多少原始条目：用采集层回传的逐查询明细（真实数字）。
+    //
+    // 注意 adopted 的语义：必须是「这个查询贡献的仓库里，最终有多少条进了今日版本」，
+    // 而不是「这个查询新增了多少条到采集池」。后者恒等于 raw（因为 raw 是去掉重复后
+    // 真正入池的数量），算出来的采纳率永远是 100%，毫无意义。
     const perQuery = Array.isArray(gh.queryStats) ? gh.queryStats : null;
     const entries = [];
     if (perQuery && perQuery.length) {
+      // 入选条目的 fullName 集合，用于判断某个查询的贡献有没有被采纳
+      const adoptedNames = new Set(
+        edition.items.filter(function (it) { return it.kind === 'repo' && it.fullName; }).map(function (it) { return it.fullName; })
+      );
       for (const s of perQuery) {
+        const names = Array.isArray(s.names) ? s.names : [];
+        const adopted = names.filter(function (n) { return adoptedNames.has(n); }).length;
         entries.push({
           domain: s.module || '',
           q: s.q,
-          raw: s.raw,
-          adopted: s.added,
+          // raw 用「去重后真正入池的数量」，才是这个关键词的实际产出规模
+          raw: names.length,
+          adopted: adopted,
         });
       }
     } else {

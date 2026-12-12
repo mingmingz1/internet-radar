@@ -14,6 +14,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_DIR, readJSON, writeJSON } from './util.js';
+// domain-roots.js 不反向依赖 domains.js，静态导入安全（无循环）
+import { expandChineseRoots } from './domain-roots.js';
 
 export const DOMAINS_FILE = path.join(CONFIG_DIR, 'domains.json');
 export const MODULES_FILE = path.join(CONFIG_DIR, 'modules.json');
@@ -646,6 +648,29 @@ export function getQuota(id) {
 /* 领域 CRUD                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * 用中文词根表给新领域生成初始 classify 词表。
+ * 只填中文名的用户不该建出一个「永远匹配不到任何内容」的空壳领域。
+ *
+ * 返回 { strong: [...], weak: [...] }：
+ *   strong ← 词根表里命中的中文触发词 + 对应的英文词根（能命中 GitHub 的英文仓库）
+ *   weak   ← 留空（初始不宜太宽，用户可按需补）
+ */
+function seedClassifyFromRoots(name, desc) {
+  try {
+    const clues = [name, desc].filter(Boolean).join(' ');
+    const r = expandChineseRoots(clues);
+    const strong = [];
+    for (const m of r.matched) {
+      for (const zh of m.zh) if (strong.indexOf(zh) === -1) strong.push(zh);
+    }
+    for (const en of r.en) if (strong.indexOf(en) === -1) strong.push(en);
+    return { strong: strong.slice(0, 20), weak: [] };
+  } catch {
+    return { strong: [], weak: [] };
+  }
+}
+
 export function addDomain(patch) {
   const cfg = loadDomains();
   const p = patch && typeof patch === 'object' ? patch : {};
@@ -666,6 +691,23 @@ export function addDomain(patch) {
     throw new Error('领域 id 已存在：' + id);
   }
   const dom = sanitizeDomain({ ...p, id: id, builtin: false }, id);
+
+  // 契约 4.1 说「只填中文名即可」。但只有名字、没有任何 classify 词的领域
+  // 永远匹配不到东西，用户建完发现采不到内容会以为坏了。
+  // 所以这里用词根表给个初始词表：中文词进 strong（直接命中中文标题），
+  // 英文词根同时进 strong（能命中 GitHub 的英文仓库名/描述）。
+  // 用户后续可以随时改；显式传了 classify 就完全尊重用户的。
+  if (!dom.classify.strong.length && !dom.classify.weak.length) {
+    try {
+      const seed = seedClassifyFromRoots(name, p.desc);
+      if (seed.strong.length) {
+        dom.classify.strong = seed.strong;
+        if (seed.weak.length) dom.classify.weak = seed.weak;
+        dom.classifySeeded = true;
+      }
+    } catch { /* 词根表不可用就不补，不影响建领域 */ }
+  }
+
   cfg.domains.push(dom);
   saveDomains(cfg);
   return dom;

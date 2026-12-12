@@ -244,6 +244,20 @@ async function main() {
   const dup1 = D.addDomain({ name: '岩土工程' });
   ok('同名重复创建加序号', /^d-[a-z0-9]+-2$/.test(dup1.id), dup1.id);
   ok('英文名仍走 slug（不套 d- 前缀）', D.addDomain({ name: 'Geotech' }).id === 'geotech');
+
+  // 只填中文名时，classify 会被词根表自动播种，避免建出「永远匹配不到」的空壳领域
+  const seeded = D.loadDomains().domains.find((x) => x.name === '岩土工程' && x.builtin === false);
+  ok('只填中文名会自动播种 classify 词表', seeded && seeded.classify.strong.length > 0,
+    seeded ? String(seeded.classify.strong.length) : 'not found');
+  ok('播种词表含中文触发词', seeded && seeded.classify.strong.includes('边坡'));
+  ok('播种词表含英文词根（能命中 GitHub）', seeded && seeded.classify.strong.some((w) => /^[a-z]/i.test(w)));
+  ok('播种后能真的分类到该领域',
+    seeded && D.classifyByDomains({ title: '边坡监测设备评测', description: '边坡监测', kind: 'article' }).domain === seeded.id);
+  // 显式传了 classify 就不该被播种覆盖
+  const explicit = D.addDomain({ name: '自定义领域', classify: { strong: ['我的词'], weak: [], languages: [] } });
+  ok('显式 classify 不被播种覆盖',
+    explicit.classify.strong.length === 1 && explicit.classify.strong[0] === '我的词',
+    JSON.stringify(explicit.classify.strong));
   // 清理
   for (const d of D.loadDomains().domains.filter((x) => !x.builtin)) D.removeDomain(d.id);
 
@@ -413,6 +427,31 @@ async function main() {
   ok('词根表损坏时不抛异常', !rtCrash);
   ok('词根表损坏时退回内置', !rtCrash && rtFallback.roots.length >= 15);
   if (backups.has(ROOTS_FILE)) fs.writeFileSync(ROOTS_FILE, backups.get(ROOTS_FILE));
+
+  /* ---------------- 18. 关键词统计的 adopted 语义 ---------------- */
+  section('18. 关键词统计：adopted 必须是「最终入选」而非「入池」');
+  // 这条断言锁的是一个真实 bug：最初 raw/adopted 都取「该查询新增了多少条」，
+  // 导致采纳率恒等于 100%，指标完全失去意义。
+  const ghSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'github.js'), 'utf8');
+  ok('采集层回传逐查询明细 queryStats', /queryStats\.push/.test(ghSrc) && /queryStats\b/.test(ghSrc));
+  ok('明细里带 names（该查询贡献的仓库）', /names:\s*names/.test(ghSrc) || /names:\s*\[\]/.test(ghSrc));
+
+  const runSrc = fs.readFileSync(path.join(ROOT, 'src', 'run.js'), 'utf8');
+  ok('run.js 用入选集合算 adopted', /adoptedNames/.test(runSrc) && /adoptedNames\.has/.test(runSrc));
+  ok('run.js 不再把 added 当 adopted', !/adopted:\s*s\.added/.test(runSrc));
+
+  // 端到端模拟一遍这段计算：贡献 25 个、只有 3 个入选 → 采纳率应为 12%
+  const fakeStats = [{ module: 'ppt', q: 'topic:presentation', names: ['a/b', 'c/d', 'e/f', 'g/h'], raw: 40 }];
+  const fakeEdition = { items: [{ kind: 'repo', fullName: 'a/b' }, { kind: 'article', title: 'x' }] };
+  const adoptedNames = new Set(
+    fakeEdition.items.filter((it) => it.kind === 'repo' && it.fullName).map((it) => it.fullName)
+  );
+  const sim = fakeStats.map((s) => ({
+    raw: s.names.length,
+    adopted: s.names.filter((n) => adoptedNames.has(n)).length,
+  }));
+  ok('模拟：4 个贡献 1 个入选 → 采纳率 25%（不是 100%）',
+    sim[0].raw === 4 && sim[0].adopted === 1, JSON.stringify(sim[0]));
 
   /* ---------------- 收尾 ---------------- */
   restoreAll();

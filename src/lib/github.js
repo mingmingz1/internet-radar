@@ -107,6 +107,7 @@ export async function collectGitHub(config, options) {
         perPage: query.perPage || 20,
       });
       let added = 0;
+      const names = [];
       for (const r of items) {
         if (r.stargazers_count < (gh.minStars ?? 100)) continue;
         if (seen.has(r.full_name)) continue;
@@ -116,16 +117,18 @@ export async function collectGitHub(config, options) {
             ...(query.fresh ? { fresh: true, freshWindow: query.freshWindow } : {}),
           })
         );
+        names.push(r.full_name);
         added++;
       }
       log(`  GitHub «${query.q}» → ${added} 个`);
-      const stat = { module: query.module || '', q: query.q, raw: items.length, added: added, ok: true };
+      // names 是「这个查询贡献的仓库」，供上层算「最终入选率」用
+      const stat = { module: query.module || '', q: query.q, raw: items.length, added: added, names: names, ok: true };
       queryStats.push(stat);
       if (onQueryDone) onQueryDone(stat);
     } catch (err) {
       errors.push(`github:${query.q}: ${err.message}`);
       log(`  GitHub «${query.q}» 失败：${err.message}`);
-      const stat = { module: query.module || '', q: query.q, raw: 0, added: 0, ok: false, error: err.message };
+      const stat = { module: query.module || '', q: query.q, raw: 0, added: 0, names: [], ok: false, error: err.message };
       queryStats.push(stat);
       if (onQueryDone) onQueryDone(stat);
     }
