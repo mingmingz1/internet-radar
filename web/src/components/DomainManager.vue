@@ -603,9 +603,12 @@ defineExpose({ loadDomains });
                 <option value="strict">严格（只收最近爆发的新项目）</option>
               </select>
               <div class="hint">
-                宽松：不限制项目年龄，但仍会排除「超过 180 天没更新、星数也不到 50」的项目——也就是还在维护、或者有人用的才会收。
+                三档都能收老项目，区别只在「多少星才算有人用」。满足下面任意一条就收：
+                涨得快、星数够、或者两年内有过更新。
                 <br />
-                最宽：星数门槛降到 100 以下也能收，但**仍然排除超过 180 天没更新的项目**，不会把多年没人管的老仓库拉进来。
+                宽松（推荐）：★≥50 或 两年内更新过。垂直领域用这个。
+                <br />
+                最宽：★≥30 或 两年内更新过，比宽松更不筛。
                 <br />
                 严格：只收「近期新建、星数涨得快」的项目，适合 AI、开发工具这类热门方向；岩土、医学影像这类垂直领域的老仓库会被全部过滤掉。
               </div>
@@ -741,8 +744,8 @@ defineExpose({ loadDomains });
         <label>时效策略</label>
         <select v-model="editForm.freshness" aria-label="时效策略">
           <option value="strict">严格（只收最近爆发的新项目）</option>
-          <option value="relaxed">宽松（垂直领域推荐，仍排除废弃项目）</option>
-          <option value="off">最宽（仍排除超过 180 天没更新的项目）</option>
+          <option value="relaxed">宽松（垂直领域推荐，★≥50 或两年内更新）</option>
+          <option value="off">最宽（★≥30 或两年内更新，比宽松更不筛）</option>
         </select>
       </div>
       <div class="wiz-grid2">

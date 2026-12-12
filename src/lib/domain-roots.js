@@ -139,7 +139,10 @@ export function suggestRootKeywords(domain, opts) {
   const d = domain && typeof domain === 'object' ? domain : {};
   const o = opts || {};
   const since = o.since || '';
-  const minStars = Number(o.minStars || 100);
+  // 用 ?? 而不是 ||：minStars: 0 是合法配置（「不设星数门槛」），|| 会把它吞成默认值。
+  // 默认值统一到 sources.json 的 github.minStars（当前 120），
+  // 原来这里写 100、ai.js 写 200，三个地方三个数字。
+  const minStars = Number(o.minStars ?? 120);
   const perRoot = Math.max(1, Math.min(8, Number(o.perRoot || 4)));
 
   // 把所有中文线索拼起来一起查：领域名 + classify 的 strong / weak

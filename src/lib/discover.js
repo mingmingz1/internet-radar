@@ -34,16 +34,43 @@ export function buildQuery(keyword, opts) {
   if (o.topic) parts.push('topic:' + o.topic);
   if (o.language) parts.push('language:' + o.language);
 
-  // 时间窗与星数门槛：模型/用户可能已经在关键词里写了，重复限定会被 GitHub 判为无效查询
-  // （stars:>500 stars:>=50 这种重复限定会让搜索直接返回空）
-  if (!/\bcreated:/.test(kw)) {
+  // 时间窗与星数门槛统一走 compileQueryLimits（与正式采集同一份实现）
+  return compileQueryLimits(parts.join(' '), o);
+}
+
+/**
+ * 把「时间窗」和「星数门槛」编译进一条 GitHub 查询式。
+ *
+ * 试采（discover.js）和正式采集（github.js）都必须调这一个函数 ——
+ * 原来是各写一段，于是同一领域、同一关键词、windowDays=3650 时：
+ *   试采 → created:>=2026-09-13（90 天，因为关键词里已有 created: 就整个跳过）
+ *   正式 → created:>=2016-12-14（3650 天，无条件剥掉再覆盖）
+ * 两条路径给出不同的结果，用户没法信任任何一个。
+ *
+ * 优先级（PM 裁决）：
+ *   **关键词自带 created: 时，windowDays 不生效。**
+ *   用户写的 `created:>=2025-01-01` 是明确意图，windowDays 只是兜底。
+ *   默认覆盖等于静默丢弃用户写的东西，UI 上还看不出来。
+ *
+ * @param {string} kw     原始关键词（可能已含 created: / stars:）
+ * @param {object} opts   { days, minStars }
+ * @returns {string}      编译后的查询式
+ */
+export function compileQueryLimits(kw, opts) {
+  const o = opts || {};
+  const base = String(kw == null ? '' : kw).trim();
+  const parts = base ? [base] : [];
+
+  // 时间窗：关键词里已经写了 created: 就尊重用户，不再覆盖
+  if (!/\bcreated:/.test(base)) {
     const days = Number(o.days || 90);
     const d = new Date(Date.now() - days * 86400000);
     parts.push('created:>=' + d.toISOString().slice(0, 10));
   }
+  // 星数门槛：同样尊重关键词里已有的 stars:
   // 用 ?? 而不是 ||：minStars: 0 是合法配置（「不设星数门槛」），
   // 用 || 会把它吞成 50，导致「领域级门槛 0」实际变成「★≥50」。
-  if (!/\bstars:/.test(kw)) parts.push('stars:>=' + (o.minStars ?? 50));
+  if (!/\bstars:/.test(base)) parts.push('stars:>=' + (o.minStars ?? 50));
 
   return parts.join(' ');
 }

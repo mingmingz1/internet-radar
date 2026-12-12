@@ -742,20 +742,25 @@ export function getFreshness(id) {
 }
 
 /**
- * 各时效策略的「可解释底线」（Round 2 修正 C2，第二轮）。
+ * 各时效策略的「可解释底线」（Round 2 修正 C2）。
  *
  * 三条正向信号，满足任意一条就放行：
  *   涨得快（vel >= minVelocity） / 有人用（stars >= minStars） / 还在维护（maxIdleDays 内有 push）
  *
+ * 关于档位顺序（P2-1）：必须是 strict 严于 relaxed、relaxed 严于 off，
+ * 否则「最宽」反而比「宽松」更难通过，用户完全无法理解。
+ * 上一轮 off.minStars=100 > relaxed.minStars=50，导致
+ * 「★60 / 5 年前 / 闲置 900 天」在 relaxed 下过、在 off 下被拒 —— 语义倒挂。
+ * 现在 minStars 随档位单调不增：strict(三档星速) → relaxed(50) → off(30)。
+ *
  * 关于 maxIdleDays = 730：
  *   上一轮设 180 天，PM 实测把 101 个 ★≥50 的真实垂直领域仓库误杀 40 个（40%），
  *   其中 jblindsay/whitebox-tools（★1235，闲置 200 天）是水文/地质最主流的工具之一。
- *   垂直领域的维护节奏本来就慢——两年没动才叫「明确废弃」，
- *   半年没 push 是正常现象，不该当垃圾处理。
+ *   垂直领域的维护节奏本来就慢——两年没动才叫「明确废弃」。
  */
 export const FRESHNESS_FLOORS = {
   relaxed: { minStars: 50, minVelocity: 1, maxIdleDays: 730 },
-  off: { minStars: 100, minVelocity: 1, maxIdleDays: 730 },
+  off: { minStars: 30, minVelocity: 1, maxIdleDays: 730 },
 };
 
 /** 仓库是否还在维护；拿不到 push 时间返回 null（表示「无法判断」，不要因此拒掉） */
@@ -1471,4 +1476,76 @@ export function matchHotPattern(text) {
 export function matchLifestylePattern(text) {
   const hits = hitsOf(String(text || '').toLowerCase(), compiledRules().patterns.lifestyle);
   return hits[0] || '';
+}
+
+/* ------------------------------------------------------------------ */
+/* 领域内选序（试采与正式采集共用的唯一实现）                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 从一个领域的候选池里选出「最终会出现在日报里的那几条」。
+ *
+ * 为什么要有这个函数：试采（trial.js）和正式采集（curate.js）原本各写一套
+ * 选序逻辑。只要封顶、来源多样性、补位规则有一处不同，「试采看到 N 条、
+ * 第二天得到 M 条」就会对不上 —— 而「试采不说谎」正是这个产品的信任基石。
+ * 现在两边都调这一个函数，物理上不可能再分叉。
+ *
+ * 规则（与 buildEdition 第一轮一致）：
+ *   ① 主选：按 heat 降序，分 kind 取满各自配额，受**来源多样性**约束
+ *      （单来源最多占 moduleCap 的 40%）
+ *   ② 补位：没选满时，只有 heat >= 0.35 的才补；补位不再受来源多样性限制
+ *      （这是 buildEdition 的既有行为，照搬以免口径分叉）
+ *
+ * 参数：
+ *   candidates  [{ heat, kind, source, ... }]
+ *   quota       { article, repo }
+ * 返回 { picked, dropped }
+ */
+export function selectForDomain(candidates, quota) {
+  const list = Array.isArray(candidates) ? candidates : [];
+  const q = quota && typeof quota === 'object' ? quota : {};
+  const quotaArticle = Number.isFinite(Number(q.article)) && Number(q.article) >= 0 ? Number(q.article) : 6;
+  const quotaRepo = Number.isFinite(Number(q.repo)) && Number(q.repo) >= 0 ? Number(q.repo) : 8;
+  const moduleCap = quotaArticle + quotaRepo;
+  const maxPerSource = Math.max(3, Math.round(moduleCap * 0.4));
+
+  const ranked = list
+    .map(function (c) { return { c: c, heat: Number(c && c.heat) || 0 }; })
+    .sort(function (a, b) { return b.heat - a.heat; });
+
+  const picked = [];
+  const sourceCount = new Map();
+
+  // ① 主选：分 kind 取满各自配额，受来源多样性约束
+  const takeByKind = function (kind, limit) {
+    let taken = 0;
+    for (const x of ranked) {
+      if (taken >= limit) break;
+      if (x.c.kind !== kind) continue;
+      if (picked.indexOf(x.c) !== -1) continue;
+      const src = x.c.source || '';
+      const used = sourceCount.get(src) || 0;
+      if (used >= maxPerSource) continue;
+      picked.push(x.c);
+      sourceCount.set(src, used + 1);
+      taken++;
+    }
+  };
+  takeByKind('article', quotaArticle);
+  takeByKind('repo', quotaRepo);
+
+  // ② 补位：配额没满时，只有 heat >= 0.35 的才补（低分内容不补位）
+  const fillMin = moduleCap;
+  if (picked.length < fillMin) {
+    for (const x of ranked) {
+      if (picked.length >= fillMin) break;
+      if (picked.indexOf(x.c) !== -1) continue;
+      if (x.heat < 0.35) continue;
+      picked.push(x.c);
+      const src = x.c.source || '';
+      sourceCount.set(src, (sourceCount.get(src) || 0) + 1);
+    }
+  }
+
+  return { picked: picked, dropped: list.length - picked.length };
 }

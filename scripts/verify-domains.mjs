@@ -188,6 +188,8 @@ async function main() {
   {
     const C2 = await fresh('./src/lib/curate.js');
     D.updateDomain('geotech', { exclude: ['geotechnical'] });
+    // 【合成数据】acme/geotechnical-toolbox 是虚构仓库（GitHub 上不存在）。
+    // 验的是「被 exclude 的内容会不会从 buildEdition 消失」这个行为。
     const excludedRepo = {
       kind: 'repo', module: 'geotech', repo: 'acme/geotechnical-toolbox',
       title: 'geotechnical-toolbox', fullName: 'acme/geotechnical-toolbox',
@@ -215,6 +217,10 @@ async function main() {
     ok('★C1 用真实 order（8 个内置领域全开）而不是只传一个领域',
       realModules.order.length >= 8, JSON.stringify(realModules.order));
 
+    // 【合成数据】acme/fem-solver 是一个虚构仓库（GitHub 上不存在）。
+    // 这一组验的是「被 exclude 的内容会不会从 buildEdition 里消失」这个**行为**，
+    // 需要一条能稳定过分数门的内容做基线，所以星数/时间戳是构造的，
+    // 但仓库名故意用 acme/ 前缀，一眼能看出不是真实项目。
     const hotRepo = {
       kind: 'repo', module: 'tech', repo: 'acme/fem-solver',
       title: 'FEM solver', fullName: 'acme/fem-solver',
@@ -522,6 +528,9 @@ async function main() {
 
     // --- 纯函数 freshnessGate：三种模式的门槛 ---
     // 典型垂直领域仓库：400 天历史、80 星 → 星速约 0.2/天
+    // 【合成数据】400 天 / 星速 0.2 的假想垂直领域仓库。
+    // 这一组验的是「strict 与 relaxed 对同一条内容的判定必须不同」这个**行为差异**，
+    // 不声称对应任何真实仓库，所以不需要真实值。
     const vertical = { age: 400, vel: 0.2 };
     ok('strict 拒绝老的低星速仓库', D2.freshnessGate(vertical.age, vertical.vel, 'strict').pass === false,
       JSON.stringify(D2.freshnessGate(vertical.age, vertical.vel, 'strict')));
@@ -550,19 +559,28 @@ async function main() {
       D2.freshnessGate(geoAge, geoVel, 'strict', geoRepo).pass === false);
 
     /* ---- C2 回归：PM 实测被误杀的 4 个真实仓库必须全部通过 ---- */
-    // PM 拉了 101 个 ★≥50 的真实垂直领域仓库，上一轮 180 天硬条件误杀 40 个（40%）。
-    // 这 4 个是 PM 点名的样本，全部必须通过 relaxed。
+    // 全部数据都是 2026-12-12 从 GitHub API 实拉的，不是编的：
+    //   jblindsay/whitebox-tools          ★1235  created 2018-04-09 (age 3169)  pushed 2026-05-26 (idle 200)
+    //   opengeos/whitebox-python          ★431   created 2018-06-07 (age 3110)  pushed 2026-01-31 (idle 315)
+    //   USEPA/Stormwater-Management-Model ★392   created 2014-03-14 (age 4656)  pushed 2025-05-01 (idle 590)
+    //   kratzert/Caravan                  ★279   created 2022-03-29 (age 1719)  pushed 2025-07-24 (idle 506)
+    //
+    // 上一轮这 4 条的 ageDays 写死成 400/500/700/800，是编的：
+    // 伪造的 age 让星速变成 3.09/0.86/0.56/0.35，靠 `vel>=1` 就能过；
+    // 真实 age 下星速只有 0.39/0.14/0.08/0.16，全都过不了 velocity 这条，
+    // 必须靠 `stars >= minStars` 才能过 —— 验的根本不是同一个场景。
+    // 另外上一轮把 kratzert 拼成了 kratzsch（该仓库不存在，404）。
     const realRepos = [
-      ['jblindsay/whitebox-tools', 1235, 200, 400],
-      ['opengeos/whitebox-python', 431, 315, 500],
-      ['USEPA/Stormwater-Management-Model', 392, 590, 700],
-      ['kratzsch/Caravan', 279, 506, 800],
+      { name: 'jblindsay/whitebox-tools', stars: 1235, ageDays: 3169, idleDays: 200 },
+      { name: 'opengeos/whitebox-python', stars: 431, ageDays: 3110, idleDays: 315 },
+      { name: 'USEPA/Stormwater-Management-Model', stars: 392, ageDays: 4656, idleDays: 590 },
+      { name: 'kratzert/Caravan', stars: 279, ageDays: 1719, idleDays: 506 },
     ];
-    for (const [name, stars, idleDays, ageDays] of realRepos) {
-      const repo = { stars: stars, pushedAt: new Date(Date.now() - idleDays * 86400000).toISOString() };
-      const r = D2.freshnessGate(ageDays, stars / ageDays, 'relaxed', repo);
-      ok('★C2 真实仓库 ' + name + '（★' + stars + '，闲置 ' + idleDays + ' 天）必须通过 relaxed',
-        r.pass === true, JSON.stringify(r));
+    for (const r of realRepos) {
+      const repo = { stars: r.stars, pushedAt: new Date(Date.now() - r.idleDays * 86400000).toISOString() };
+      const gate = D2.freshnessGate(r.ageDays, r.stars / r.ageDays, 'relaxed', repo);
+      ok('★C2 真实仓库 ' + r.name + '（★' + r.stars + '，' + r.ageDays + ' 天，闲置 ' + r.idleDays + ' 天）必须通过 relaxed',
+        gate.pass === true, JSON.stringify(gate));
     }
 
     /* ---- C2：明确废弃 = 两年没动 **且** 没人用 ---- */
@@ -594,8 +612,28 @@ async function main() {
     // relaxed / off 的其余边界
     ok('relaxed: 星速 >=1 直接过（不看年龄）', D2.freshnessGate(5000, 2, 'relaxed', { stars: 10 }).pass === true);
     ok('relaxed: 星数 >=50 直接过', D2.freshnessGate(5000, 0.01, 'relaxed', { stars: 60 }).pass === true);
-    ok('off: 星数 100 是门槛（50 星不够）',
-      D2.freshnessGate(5000, 0.01, 'off', { stars: 50 }).pass === false);
+    // P2-1：档位必须单调 —— 「最宽」不能比「宽松」更难通过。
+    // 上一轮 off.minStars=100 > relaxed.minStars=50，导致
+    // 「★60 / 闲置 900 天」在 relaxed 下过、在 off 下被拒，语义倒挂。
+    ok('★P2 off 的星数门槛不高于 relaxed（最宽必须最不筛）',
+      D2.FRESHNESS_FLOORS.off.minStars <= D2.FRESHNESS_FLOORS.relaxed.minStars,
+      JSON.stringify({ off: D2.FRESHNESS_FLOORS.off.minStars, relaxed: D2.FRESHNESS_FLOORS.relaxed.minStars }));
+    ok('★P2 off 的闲置上限不短于 relaxed',
+      D2.FRESHNESS_FLOORS.off.maxIdleDays >= D2.FRESHNESS_FLOORS.relaxed.maxIdleDays,
+      JSON.stringify({ off: D2.FRESHNESS_FLOORS.off.maxIdleDays, relaxed: D2.FRESHNESS_FLOORS.relaxed.maxIdleDays }));
+    {
+      // 语义倒挂的原始反例：★60 / 5 年前 / 闲置 900 天
+      const c = { stars: 60, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() };
+      const rl = D2.freshnessGate(1800, 60 / 1800, 'relaxed', c);
+      const of = D2.freshnessGate(1800, 60 / 1800, 'off', c);
+      ok('★P2 relaxed 放行的样本，off 也必须放行（不再倒挂）',
+        rl.pass ? of.pass === true : true, JSON.stringify({ relaxed: rl, off: of }));
+    }
+    ok('off: ★30 就能过（星数门槛是 30 不是 100）',
+      D2.freshnessGate(5000, 0.01, 'off', { stars: 30 }).pass === true);
+    ok('off: ★20 不够（仍有底线，不是完全不筛）',
+      D2.freshnessGate(5000, 0.01, 'off',
+        { stars: 20, pushedAt: new Date(Date.now() - 900 * 86400000).toISOString() }).pass === false);
     ok('异常输入不能崩', typeof D2.freshnessGate(NaN, NaN, 'strict').pass === 'boolean');
 
     // --- 配置层：默认值与持久化 ---

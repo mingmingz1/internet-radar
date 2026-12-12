@@ -263,7 +263,10 @@ export async function suggestKeywords(input) {
   const modules = o.modules || [];
   const recent = (o.recentTitles || []).slice(0, 24);
   const days = Number(o.days || 30);
-  const minStars = Number(o.minStars || 200);
+  // 用 ?? 而不是 ||：minStars: 0 是合法配置（「不设星数门槛」），|| 会把它吞成默认值。
+  // 默认值统一到 sources.json 的 github.minStars（当前 120），
+  // 原来这里写 200、domain-roots.js 写 100，三个地方三个数字，用户完全无法预期。
+  const minStars = Number(o.minStars ?? 120);
   const max = Math.min(Number(o.max || cfg.maxKeywordQueries), 10);
 
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);

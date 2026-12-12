@@ -17,7 +17,7 @@
 //   - curate.js 的 isJunkRepo + domains.js 的 freshnessGate（与正式采集同一套质量门）
 import { buildQuery, discoverByKeywords } from './discover.js';
 import { expandChineseRoots } from './domain-roots.js';
-import { classifyByDomains, getDomain, getFreshness, freshnessGate } from './domains.js';
+import { classifyByDomains, getDomain, getFreshness, freshnessGate, FRESHNESS_MODES, selectForDomain } from './domains.js';
 import { repoAgeDays, starVelocity, repoHeat } from './github.js';
 import { isJunkRepo } from './curate.js';
 import path from 'node:path';
@@ -385,9 +385,20 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
   let junkDropped = 0;
   let freshnessDropped = 0;
   const qualityKept = [];
-  // 用与 curate.js 完全相同的 freshnessOf：按该领域自己的策略，未知领域按 strict
-  let freshnessMode = 'strict';
-  try { freshnessMode = getFreshness(domain.id) || 'strict'; } catch { freshnessMode = 'strict'; }
+  /**
+   * 时效策略的取值（P0-1 Bug A）：
+   * 草稿（向导里还没保存的领域）没有 id，`getFreshness('')` 对未知领域返回
+   * 'strict'，会把用户在草稿里选的 relaxed/off 完全无视 ——
+   * 结果是「新建领域点立即试采永远 0 条」。
+   * 所以：有 id 就查配置（已保存领域以配置为准），没 id 就用草稿自己带的值。
+   */
+  let freshnessMode;
+  if (domain.id) {
+    try { freshnessMode = getFreshness(domain.id) || domain.freshness || 'relaxed'; } catch { freshnessMode = domain.freshness || 'relaxed'; }
+  } else {
+    freshnessMode = domain.freshness || 'relaxed';
+  }
+  if (!FRESHNESS_MODES.includes(freshnessMode)) freshnessMode = 'relaxed';
   for (const it of kept) {
     if (isJunkRepo(it)) { junkDropped++; continue; }
     const age = repoAgeDays(it);
@@ -404,8 +415,19 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
    * 试采如果不跑这一步，用户会看到「搜到 8 条」但其中 1 条其实归到了别的领域，
    * 第二天不会出现在这里。
    */
+  /**
+   * 归属过滤（C3 收尾之一）：正式采集会先跑 classifyByDomains 决定归属，
+   * 只有 module === 本领域 的条目才可能被选进这个领域。
+   * 试采如果不跑这一步，用户会看到「搜到 8 条」但其中几条其实归到了别的领域。
+   *
+   * 但**草稿（id === ''）必须跳过这一步**（P0-1 Bug B）：
+   * 草稿还没有 id，classifyByDomains 返回的是 'ai'/'tech' 这种真实 id，
+   * 永远 !== ''，于是每一条都会被判定为「归到别的领域」而丢弃 ——
+   * 这是「新建领域点立即试采永远 0 条」的第二个原因。
+   * 草稿阶段谈不上「归到别的领域」，它就是用户想看的候选。
+   */
   let otherDomainDropped = 0;
-  {
+  if (domain.id) {
     const owned = [];
     for (const it of kept) {
       let cls = null;
@@ -419,56 +441,21 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
   }
 
   /**
-   * 用与 buildEdition 完全相同的选序逻辑，算出「这个领域最终会选中哪几条」。
+   * 选序：直接调用 domains.js 的 selectForDomain —— 与正式采集**同一份实现**。
    *
-   * 为什么必须完全一致（C3 的核心）：buildEdition 不是「按配额取前 N 条」，它有三段：
-   *   ① 主选：按 score 降序取满 repo 配额，但受**来源多样性**限制
-   *      （单个来源最多占 moduleCap 的 40%）
-   *   ② 补位：配额没满时，只有 score >= 0.35 的才补
-   *   ③ 第二轮借位：从别的领域借（试采不涉及）
+   * 上一轮的教训（P1-1）：试采自己按 quota.repo 封顶（8 条），而 buildEdition
+   * 第一轮的封顶是 moduleCap = article + repo（14 条），两边不同。
+   * 候选恰好 6 条时两边都撞到 6，于是「6 → 6 = 100%」看起来完美，
+   * 其实是语料构造出来的巧合：候选 20 条时试采报 8、正式 14。
    *
-   * 关键就是 ① 的来源多样性：试采只搜 GitHub，所有条目 source 都是 'GitHub'，
-   * 于是本领域最多只能进 6 条（moduleCap 14 × 0.4）。试采如果不知道这条规则，
-   * 就会报「8 条」，而用户第二天只拿到 6 条——这正是 C3 要消除的不信任。
-   *
-   * 这里直接复刻 ① 和 ②，保证「试采看到的」= 「明天得到的」。
+   * 现在物理上共用同一个函数，不可能再分叉。
    */
-  let quotaDropped = 0;
-  const quotaRepo = Number(domain.quota && domain.quota.repo);
-  const quotaArticle = Number(domain.quota && domain.quota.article);
-  if (Number.isFinite(quotaRepo) && quotaRepo > 0) {
-    const before = kept.length;
-    const moduleCap = (Number.isFinite(quotaArticle) ? quotaArticle : 0) + quotaRepo;
-    const maxPerSource = Math.max(3, Math.round(moduleCap * 0.4));
-
-    const ranked = kept
-      .map(function (it) { return { it: it, heat: repoHeat(it) }; })
-      .sort(function (a, b) { return b.heat - a.heat; });
-
-    const picked = [];
-    const sourceCount = new Map();
-    for (const x of ranked) {
-      if (picked.length >= quotaRepo) break;
-      const src = x.it.source || '';
-      const used = sourceCount.get(src) || 0;
-      if (used >= maxPerSource) continue;
-      picked.push(x.it);
-      sourceCount.set(src, used + 1);
-    }
-
-    // 补位：只有 score >= 0.35 的才补（buildEdition 的显式规则）
-    if (picked.length < quotaRepo) {
-      for (const x of ranked) {
-        if (picked.length >= quotaRepo) break;
-        if (picked.indexOf(x.it) !== -1) continue;
-        if (x.heat < 0.35) continue;
-        picked.push(x.it);
-      }
-    }
-
-    kept = picked;
-    quotaDropped = before - kept.length;
-  }
+  const quotaDroppedResult = selectForDomain(
+    kept.map(function (it) { return Object.assign({}, it, { heat: repoHeat(it), kind: it.kind || 'repo' }); }),
+    { article: domain.quota && domain.quota.article, repo: domain.quota && domain.quota.repo }
+  );
+  const quotaDropped = quotaDroppedResult.dropped;
+  kept = quotaDroppedResult.picked;
 
   /* ---------- 解释「为什么在这个领域」+ 相关度 ---------- */
   const out = kept.map(function (it) {
@@ -492,27 +479,48 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
   const relevantCount = out.filter(function (x) { return x.relevant; }).length;
 
   /**
-   * 试采结果为空时，必须给出**明确解释**，而不是让用户对着空列表发呆（C3 要求）。
-   * 现在试采与正式采集跑同一套质量门，所以「0 条」的原因必须精确到是哪一道门挡的。
+   * 试采结果为空时，必须给出**明确解释**（C3 要求），且**归因必须是真的**。
+   *
+   * 上一轮的错误：0 条时一律说「去调低星数门槛」，而实际可能是被归属过滤
+   * 或配额吃掉的 —— 用户照着提示调星数，还是 0 条。这是主动误导。
+   *
+   * 现在的原则：
+   *   1. 按「挡掉最多条数」的那道门来归因（counts 排序，取最大）
+   *   2. 说不出原因时，如实说「搜到了 N 条但都没留下」，不猜
    */
+  const dropStats = [
+    { n: freshnessDropped, text: '不满足时效要求（太久没更新且星数/星速不够）',
+      hint: '可以在「高级设置」里把时效策略调成「宽松」或「最宽」，或者换更活跃的关键词。' },
+    { n: otherDomainDropped, text: '归属到了其它领域',
+      hint: '这些内容被判定更属于别的领域。可以把它们的特征词加进本领域的分类词，或者换更精准的关键词。' },
+    { n: junkDropped, text: '是无效项目（缺描述或缺语言）',
+      hint: '换一个更具体的关键词试试。' },
+    { n: quotaDropped, text: '因为超出本领域配额被截掉',
+      hint: '可以在「高级设置」里调大本领域的仓库配额。' },
+    { n: excluded, text: '命中了本领域的排除词',
+      hint: '去「排除词」里检查一下有没有误加的。' },
+  ].filter(function (x) { return x.n > 0; })
+    .sort(function (a, b) { return b.n - a.n; });
+
+  const totalDropped = freshnessDropped + otherDomainDropped + junkDropped + quotaDropped + excluded;
+
   let emptyReason = '';
   if (!out.length) {
     if (!kwInfo.keywords.length) {
       emptyReason = kwInfo.note || '没能生成任何英文关键词，请手动填一个（如 geotech）。';
     } else if (errors.length) {
       emptyReason = '搜索出错了：' + errors[0];
-    } else if (freshnessDropped > 0) {
-      // 搜到了，但都被时效准入挡掉——这是最常见的情况，要说清楚
-      emptyReason = '搜到了 ' + freshnessDropped + ' 个项目，但都不满足时效要求被过滤了'
-        + '（正式采集也会同样过滤它们，所以这不是白跑）。'
-        + '可以在「高级设置」里把时效策略调成「最宽」，或者换更活跃的关键词。';
-    } else if (junkDropped > 0) {
-      emptyReason = '搜到了 ' + junkDropped + ' 个项目，但都因为没有描述/语言被判定为无效项目。'
-        + '换一个更具体的关键词试试。';
+    } else if (dropStats.length) {
+      // 有明确的挡路者：说清楚是哪一道门、挡了多少条
+      const top = dropStats[0];
+      emptyReason = '搜到了 ' + totalDropped + ' 个项目，但都留不下来：'
+        + top.n + ' 条' + top.text
+        + (dropStats.length > 1 ? '（另有 ' + dropStats.slice(1).map(function (x) { return x.n + ' 条' + x.text; }).join('、') + '）' : '')
+        + '。' + top.hint;
     } else {
-      emptyReason = '这个领域在 ★≥' + th.minStars + ' 的项目里暂时没有内容'
-        + '（试采用的是和正式采集一样的门槛，所以这不是白跑）。'
-        + '可以换个更常见的英文词，或在「高级设置」里调低星数门槛。';
+      // 归因不明：不要猜一个原因告诉用户
+      emptyReason = '这个领域在 ★≥' + th.minStars + '、' + th.windowDays + ' 天内的项目里没有搜到内容。'
+        + '可以换个更常见的英文词，或在「高级设置」里调低星数门槛 / 放宽时间窗。';
     }
   }
 
@@ -529,10 +537,12 @@ export async function trialCollect(domainOrOpts, maybeOpts) {
     sources: ['github'],
     items: out,
     relevantCount: relevantCount,
+    // 每个漏斗环节挡掉多少条，全部返回（前端可展示、emptyReason 也据此归因）
     excludedCount: excluded,
-    // 与正式采集同口径的两道质量门各挡掉多少，便于用户理解「为什么只剩这些」
     junkDropped: junkDropped,
     freshnessDropped: freshnessDropped,
+    otherDomainDropped: otherDomainDropped,
+    quotaDropped: quotaDropped,
     emptyReason: emptyReason,
     timedOut: timedOut,
     elapsedMs: Date.now() - started,

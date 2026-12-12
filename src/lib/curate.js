@@ -4,6 +4,7 @@ import { repoHeat, repoAgeDays, starVelocity } from './github.js';
 import {
   classifyByDomains, getQuotaMap, deriveModulesConfig, hasClassifyRules,
   getGlobalPatterns, getFreshnessMap, freshnessGate, DEFAULT_QUOTA, DEFAULT_MIN_SCORE,
+  selectForDomain,
 } from './domains.js';
 
 const TAG_RULES = [
@@ -543,6 +544,27 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
     const url = normalizeUrl(raw.url);
     if (!url || seenUrls.has(url)) continue;
 
+    /**
+     * 先定领域，再判时效（P1 回归修复）。
+     *
+     * 原来 freshnessOf(raw.module) 在分类**之前**调用，而采集来的 raw.module
+     * 是 sources.json 里配的模块名（甚至 undefined），不是用户领域的 id。
+     * 结果：用户新建一个 relaxed 领域，它的内容却按 strict 判时效 ——
+     * 120 天、★137、星速 1.14/天 的仓库被判「age>90&vel<100」直接扔掉，
+     * 用户建完领域永远看到 0 条。这跟草稿路径那个 bug 是同一个形状：
+     * 用错了 id 去查策略。
+     *
+     * 现在先把领域算出来（这一步本身不依赖时效），再用真实领域 id 查策略。
+     */
+    if (raw.kind === 'repo') {
+      const preCls = classifyByDomains({ ...raw, kind: 'repo' });
+      if (preCls && preCls.dropped) continue;
+      const preModule = (preCls && preCls.domain) || classifyRepo(raw);
+      raw = { ...raw, module: preModule, classified: !!(preCls && preCls.confident) };
+      if (preCls && preCls.matchedDomain) raw.matchedDomain = preCls.matchedDomain;
+      if (preCls && preCls.reason) raw.classifyReason = preCls.reason;
+    }
+
     /* ---- 时效准入：这是「要新」的第一道硬门槛 ---- */
     if (raw.kind === 'repo') {
       // 质量底线：所有领域、所有时效策略下都必须过，不受 freshness 影响
@@ -588,23 +610,9 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       if (cls.matchedDomain) raw.matchedDomain = cls.matchedDomain;
       if (cls.reason) raw.classifyReason = cls.reason;
     } else {
-      // 仓库也按内容归类，否则新项目会全部堆在查询来源的模块里。
-      // 同时记录分类理由：契约 4.1 第 7 步要求「每条能解释为什么在这个领域」，
-      // 原来只有文章写 classifyReason，仓库没有，用户看到一条岩土仓库
-      // 却说不出它为什么被归进来。
-      const repoCls = classifyByDomains({ ...raw, kind: 'repo' });
-      // 被领域排除且无处可去 → 真正丢弃。
-      // 原来这里只写 module，被排除的仓库会 fallback 回同一个领域原地复活，
-      // 导致「勾掉不相关 → 变成 exclude 词 → 以后不再出现」这个核心承诺完全失效。
-      if (repoCls && repoCls.dropped) continue;
-      // module 必须用领域分类的结果（repoCls.domain），不能用 classifyRepo()。
-      // classifyRepo 是「domains 里一条规则都没有时」的内置兜底，它只会返回
-      // ai/tech/javaweb 这些内置 id——用它会把用户自建领域的仓库全部算到内置领域头上，
-      // 于是领域自己的配额里一条都选不出来（这就是「试采 12 条、正式采集 0 条」的根因）。
-      const repoModule = (repoCls && repoCls.domain) || classifyRepo(raw);
-      raw = { ...raw, module: repoModule, classified: !!(repoCls && repoCls.confident) };
-      if (repoCls && repoCls.matchedDomain) raw.matchedDomain = repoCls.matchedDomain;
-      if (repoCls && repoCls.reason) raw.classifyReason = repoCls.reason;
+      // 仓库的领域已经在上面「先定领域、再判时效」那一步算过了（preCls）。
+      // 这里不再重复分类：重复调用不但浪费，更危险的是两次结果若不一致，
+      // 时效门用的是一个领域、最终归堆用的是另一个领域。
     }
 
     seenUrls.add(url);
@@ -668,45 +676,23 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
 
   // 第一轮：只取「本来就是该领域」的条目，遵守文章/仓库配额与来源多样性
   // 注意：不再强行凑满 perModule——宁可少而精，也不拿旧内容填坑
+  //
+  // 选序逻辑抽到 domains.js 的 selectForDomain：试采（trial.js）调的是**同一个函数**。
+  // 原来两边各写一套，封顶和来源多样性的细节一旦不同，
+  // 「试采看到 N 条、第二天得到 M 条」就会对不上（P1-1 实测候选 20 条时 8 vs 14）。
   for (const mod of order) {
     const quota = quotaMap[mod] || DEFAULT_QUOTA;
     const own = candidates.filter((c) => c.module === mod && !usedIds.has(c.id)).sort((a, b) => b.score - a.score);
-    const picked = [];
-    const moduleCap = quota.article + quota.repo;
+    const { picked } = selectForDomain(
+      own.map((c) => ({ ...c, heat: c.score })),
+      { article: quota.article, repo: quota.repo }
+    );
+    // 回填成原始对象（selectForDomain 返回的是浅拷贝，需要找回带 id 的原对象）
+    const byId = new Map(own.map((c) => [c.id, c]));
+    const real = picked.map((c) => byId.get(c.id) || c);
 
-    // 来源多样性：单个来源最多占本领域的 40%
-    const maxPerSource = Math.max(3, Math.round(moduleCap * 0.4));
-    const sourceCount = new Map();
-    const canTake = (c) => (sourceCount.get(c.source) || 0) < maxPerSource;
-
-    const takeBy = (pool, limit) => {
-      const kind = pool[0]?.kind;
-      for (const c of pool) {
-        if (picked.filter((p) => p.kind === kind).length >= limit) break;
-        if (picked.includes(c) || !canTake(c)) continue;
-        picked.push(c);
-        sourceCount.set(c.source, (sourceCount.get(c.source) || 0) + 1);
-      }
-    };
-
-    takeBy(own.filter((c) => c.kind === 'article'), quota.article);
-    takeBy(own.filter((c) => c.kind === 'repo'), quota.repo);
-
-    // 补齐：只在「同类还没到配额」且「分数过线」时补，不再无脑填满
-    const fillMin = quota.article + quota.repo;
-    if (picked.length < fillMin) {
-      for (const c of own) {
-        if (picked.length >= fillMin) break;
-        if (picked.includes(c)) continue;
-        // 低分内容不补位：0.35 以下说明既不够新也不够热
-        if ((c.score || 0) < 0.35) continue;
-        picked.push(c);
-        sourceCount.set(c.source, (sourceCount.get(c.source) || 0) + 1);
-      }
-    }
-
-    for (const c of picked) usedIds.add(c.id);
-    byModule[mod] = picked;
+    for (const c of real) usedIds.add(c.id);
+    byModule[mod] = real;
   }
 
   // 兜底领域：把「分类结果不在 order 里」的条目收进来，避免静默丢失

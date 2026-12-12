@@ -43,6 +43,7 @@ function section(t) {
 const D = await import('../src/lib/domains.js');
 const { trialCollect } = await import('../src/lib/trial.js');
 const { buildEdition } = await import('../src/lib/curate.js');
+const { repoHeat: repoHeatOf } = await import('../src/lib/github.js');
 const { explainReason } = await import('../web/src/domain-ui.js');
 
 const created = [];
@@ -74,6 +75,46 @@ ok('颜色已设置（卡片要显示正确的颜色）', /^#[0-9a-f]{6}$/i.test
 ok('分类词表已自动生成（不是空的）', (dom.classify.strong || []).length > 0,
   JSON.stringify(dom.classify));
 ok('默认时效策略是宽松（垂直领域要能采到东西）', dom.freshness === 'relaxed', dom.freshness);
+
+/* ============ 第 2.5 步：草稿路径（用户真实操作：先试采再保存） ============ */
+// 这一步是 P0-1 溜过去的直接原因：脚本原来只测「保存后的领域」，
+// 而用户的真实操作是在向导里填完就点「立即试采」，此时领域还没有 id。
+// 草稿路径曾经有两个 bug 叠在一起，导致「新建任何领域点试采永远 0 条」：
+//   A) getFreshness('') 对未知领域返回 'strict'，无视草稿配的 relaxed
+//   B) 归属过滤用 cls.domain !== '' 判断，真实 id 永远不等于空串 → 全部丢弃
+section('第 2.5 步：草稿路径（id="" 的未保存领域）也能试采');
+const draft = {
+  id: '',
+  name: '岩土工程',
+  desc: '',
+  keywords: [],
+  classify: { strong: ['岩土', '边坡', '基坑', 'geotech', 'geotechnical', 'slope stability'], weak: ['土工', '地基'] },
+  exclude: [],
+  minScore: 1.5,
+  freshness: 'relaxed',
+  minStars: 30,
+  windowDays: 3650,
+  quota: { article: 6, repo: 8 },
+};
+const draftTrial = await trialCollect({ domain: draft });
+ok('★P0 草稿路径（id=""）试采必须 ≥1 条', draftTrial.items.length >= 1,
+  draftTrial.items.length + ' 条；emptyReason=' + (draftTrial.emptyReason || '(空)'));
+ok('★P0 草稿的 thresholds.freshness 必须等于草稿自己配的值（relaxed）',
+  draftTrial.thresholds && draftTrial.thresholds.freshness === 'relaxed',
+  JSON.stringify(draftTrial.thresholds));
+ok('★P0 草稿的 thresholds.minStars 必须等于草稿配的 30',
+  draftTrial.thresholds && draftTrial.thresholds.minStars === 30,
+  JSON.stringify(draftTrial.thresholds));
+ok('★P0 草稿试采的门槛与保存后一致（minStars/windowDays 相同）',
+  draftTrial.thresholds && draftTrial.thresholds.minStars === 30 && draftTrial.thresholds.windowDays === 3650,
+  JSON.stringify(draftTrial.thresholds));
+ok('草稿试采返回了所有漏斗计数器（便于归因，不再是 undefined）',
+  Number.isFinite(draftTrial.otherDomainDropped) && Number.isFinite(draftTrial.quotaDropped)
+  && Number.isFinite(draftTrial.junkDropped) && Number.isFinite(draftTrial.freshnessDropped),
+  JSON.stringify({
+    other: draftTrial.otherDomainDropped, quota: draftTrial.quotaDropped,
+    junk: draftTrial.junkDropped, fresh: draftTrial.freshnessDropped,
+  }));
 
 /* ================= 第 3-4 步：立即试采 ================= */
 section('第 3-4 步：立即试采（30 秒内 ≥5 条，其中 ≥3 条相关）');
@@ -130,6 +171,9 @@ if (excludeWord) {
   // 端到端：8 个领域全开的情况下，它必须从 buildEdition 结果里消失
   const realCfg5 = D.loadDomains();
   const realModules5 = D.deriveModulesConfig(realCfg5);
+  // 【合成数据】probe/ 前缀的仓库是虚构的，GitHub 上不存在。
+  // 这一组验的是「被 exclude 的内容会不会从今日收录里消失」这个行为，
+  // 需要一条能稳定过分数门的内容，所以星数/时间戳是构造的。
   const probeRepo = {
     kind: 'repo', module: dom.id, repo: 'probe/' + excludeWord,
     title: 'test ' + excludeWord, fullName: 'probe/' + excludeWord,
@@ -214,6 +258,67 @@ const rate = trial.items.length ? mine.length / trial.items.length : 1;
 ok('★C3 留存率接近 100%（两边跑同一套质量门 + 选序逻辑）',
   rate >= 0.99,
   '试采 ' + trial.items.length + ' → 正式 ' + mine.length + '（' + Math.round(rate * 100) + '%）');
+
+/**
+ * C3 的新验收标准（PM 要求）：不能只看一次「6 → 6」——
+ * 那可能只是候选数恰好撞上两边封顶的巧合。
+ * 必须验证「候选 6/10/20/30 条时留存率都稳定」。
+ *
+ * 这里用**合成数据**（probe/ 前缀，GitHub 上不存在），
+ * 因为要精确控制候选规模；验的是选序逻辑一致性，不是真实内容质量。
+ */
+function synthRepo(i) {
+  // 描述里必须带本领域（岩土工程）的分类词，否则 classifyByDomains 会把它们
+  // 归到别的领域，正式采集里本领域就是 0 条——那样测的就不是选序一致性了。
+  //
+  // 时间偏移故意用非整数天：repoHeat 的活跃度/新鲜度是离散档位
+  // （pushDays<1/<3/<7/<30、age<=7/<=30/<=60/<=90/<=180/<=365）。
+  // 上一版用整数天，probe-4 的 push 时间正好落在 7 天边界上，
+  // 试采和正式采集两次调用分别落到 0.75 和 0.5 两档，排序翻转，
+  // 造成「逐条一致」假失败。用 3.5 + i*2.7 可以稳定避开所有边界。
+  const pushAgo = 3.5 + i * 2.7;
+  const createAgo = 47.3 + i * 19.7;
+  return {
+    kind: 'repo', module: dom.id, repo: 'probe/repo-' + i,
+    title: 'geotechnical-probe-' + i, fullName: 'probe/repo-' + i,
+    url: 'https://github.com/probe/repo-' + i,
+    description: 'geotechnical toolkit number ' + i + ' for slope stability workflows',
+    stars: 100 + i * 37, forks: 10, issues: 0, language: 'Python', topics: [],
+    pushedAt: new Date(Date.now() - pushAgo * 86400000).toISOString(),
+    createdAt: new Date(Date.now() - createAgo * 86400000).toISOString(),
+    source: 'GitHub',
+  };
+}
+
+const stability = [];
+for (const n of [6, 10, 20, 30]) {
+  const reposN = Array.from({ length: n }, function (_, i) { return synthRepo(i); });
+  const trialN = D.selectForDomain(
+    reposN.map(function (r) { return Object.assign({}, r, { heat: repoHeatOf(r), kind: 'repo' }); }),
+    { article: dom.quota.article, repo: dom.quota.repo }
+  );
+  const builtN = buildEdition({
+    repos: reposN, articles: [], modulesConfig: realModules, limits: {}, existingHistory: {},
+  });
+  const mineN = builtN.items.filter(function (x) { return x.module === dom.id; });
+  const same = trialN.picked.every(function (p) { return mineN.some(function (m) { return m.url === p.url; }); });
+  const rN = trialN.picked.length ? mineN.length / trialN.picked.length : 1;
+  stability.push({ n: n, trial: trialN.picked.length, real: mineN.length, rate: rN, same: same });
+}
+
+ok('★C3 候选 6/10/20/30 条时留存率都稳定在 100%',
+  stability.every(function (s) { return s.rate >= 0.99; }),
+  JSON.stringify(stability.map(function (s) { return s.n + '→' + s.trial + '/' + s.real; })));
+ok('★C3 各候选规模下「试采选中的」与「正式选中的」逐条一致',
+  stability.every(function (s) { return s.same; }),
+  JSON.stringify(stability.map(function (s) { return s.n + ':' + (s.same ? 'ok' : 'MISMATCH'); })));
+ok('★C3 试采封顶与正式封顶相同（不再是 8 vs 14）',
+  stability.every(function (s) { return s.trial === s.real; }),
+  JSON.stringify(stability.map(function (s) { return s.n + '→' + s.trial + '/' + s.real; })));
+
+console.log('    留存率稳定性：' + stability.map(function (s) {
+  return '候选' + s.n + '→' + s.trial + '/' + s.real;
+}).join('  '));
 
 ok('★ 试采有结果时正式采集也有结果（试采不再说谎）',
   trial.items.length === 0 || mine.length >= 1,
