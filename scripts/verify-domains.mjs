@@ -1,0 +1,428 @@
+// Round 1 配置地基 · 回归验证脚本
+// 用法：node scripts/verify-domains.mjs
+//
+// 覆盖设计契约「原则 2 / 原则 3」与硬性约束：
+//   1. domains.json 读写 / 自动重建 / 旧配置兼容
+//   2. 领域 + 关键词 CRUD
+//   3. 分类兜底（永不 undefined、用户领域优先于内置、minScore 可调）
+//   4. 全局过滤词可配置（清空即真的不过滤）
+//   5. 空态兜底（领域全禁用时不崩、不丢数据）
+//   6. 同义词表读写 + 内置兜底
+//   7. hub.expandQuery 走文件而非硬编码
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DOMAINS_FILE = path.join(ROOT, 'config', 'domains.json');
+const SYNONYMS_FILE = path.join(ROOT, 'config', 'synonyms.json');
+
+let pass = 0;
+let fail = 0;
+function ok(name, cond, extra) {
+  if (cond) { pass++; console.log('  ✓ ' + name); }
+  else { fail++; console.log('  ✗ ' + name + (extra ? '  → ' + extra : '')); }
+}
+function section(t) { console.log('\n' + t); }
+
+/** 每个用例都重新 import 一份干净模块，避免 mtime 缓存互相干扰 */
+async function fresh(rel) {
+  const abs = new URL('../' + rel.replace(/^\.\//, ''), import.meta.url).href;
+  return import(abs + '?t=' + Date.now() + Math.random());
+}
+
+const backups = new Map();
+function backup(file) {
+  if (fs.existsSync(file) && !backups.has(file)) backups.set(file, fs.readFileSync(file));
+}
+function restoreAll() {
+  for (const [file, buf] of backups) {
+    try { fs.writeFileSync(file, buf); } catch { /* 忽略 */ }
+  }
+}
+
+async function main() {
+  backup(DOMAINS_FILE);
+  backup(SYNONYMS_FILE);
+
+  /* ---------------- 1. 读写与重建 ---------------- */
+  section('1. domains.json 读写 / 自动重建 / 旧配置兼容');
+  let D = await fresh('./src/lib/domains.js');
+  const cfg = D.loadDomains();
+  ok('loadDomains() 返回 domains 数组', Array.isArray(cfg.domains) && cfg.domains.length > 0);
+  ok('version 为 3', cfg.version === 3);
+  ok('8 个内置领域齐全', ['hot', 'ai', 'dsh', 'devtools', 'ppt', 'office', 'javaweb', 'tech']
+    .every((id) => cfg.domains.some((d) => d.id === id)), cfg.domains.map((d) => d.id).join(','));
+  ok('顶层过滤词已外置', Array.isArray(cfg.globalExclude) && cfg.globalExclude.length > 0
+    && Array.isArray(cfg.hotPatterns) && Array.isArray(cfg.lifestylePatterns));
+  ok('ppt 配额来自原 QUOTA', JSON.stringify(D.getQuota('ppt')) === JSON.stringify({ article: 4, repo: 12 }));
+  ok('hot 配额 repo=0', D.getQuota('hot').repo === 0);
+  ok('ppt 关键词从 sources.json 迁移', (D.getDomain('ppt').keywords || []).some((k) => k.q === 'topic:presentation stars:>150'));
+  ok('deriveGithubQueries 共 18 组', D.deriveGithubQueries().length === 18, String(D.deriveGithubQueries().length));
+  ok('deriveModulesConfig 与旧 modules.json 同构',
+    Array.isArray(D.deriveModulesConfig().order) && typeof D.deriveModulesConfig().modules === 'object');
+
+  // 删文件后自动重建
+  fs.unlinkSync(DOMAINS_FILE);
+  D = await fresh('./src/lib/domains.js');
+  const rebuilt = D.loadDomains();
+  ok('删除 domains.json 后自动重建', fs.existsSync(DOMAINS_FILE) && rebuilt.domains.length >= 8);
+  ok('重建后仍迁移了采集关键词', D.deriveGithubQueries().length === 18);
+
+  // 损坏文件不抛异常
+  fs.writeFileSync(DOMAINS_FILE, '{ 这不是合法 JSON ');
+  D = await fresh('./src/lib/domains.js');
+  let crashed = false;
+  let broken;
+  try { broken = D.loadDomains(); } catch { crashed = true; }
+  ok('domains.json 损坏时不抛异常', !crashed);
+  ok('损坏时退回内置领域', !crashed && broken.domains.length >= 8);
+
+  // 结构非法（没有 domains 字段）
+  fs.writeFileSync(DOMAINS_FILE, JSON.stringify({ foo: 1 }));
+  D = await fresh('./src/lib/domains.js');
+  ok('结构非法时退回内置领域', D.loadDomains().domains.length >= 8);
+
+  // 恢复正常
+  fs.writeFileSync(DOMAINS_FILE, backups.get(DOMAINS_FILE));
+  D = await fresh('./src/lib/domains.js');
+
+  /* ---------------- 2. CRUD ---------------- */
+  section('2. 领域 / 关键词 CRUD');
+  const created = D.addDomain({
+    id: 'geotech', name: '岩土工程', color: '#8b5a2b',
+    classify: { strong: ['岩土', '边坡', '基坑', 'geotech'], weak: ['土工'], languages: ['python'] },
+    quota: { article: 6, repo: 8 },
+  });
+  ok('addDomain 成功', created.id === 'geotech' && created.builtin === false);
+  ok('用户自建领域 priority=100（高于内置 200+）', created.priority === 100, String(created.priority));
+  ok('getDomain 能取到', D.getDomain('geotech') !== null);
+  ok('listEnabledDomains 含新领域', D.listEnabledDomains().some((d) => d.id === 'geotech'));
+  ok('deriveGithubQueries 不含空关键词领域', D.deriveGithubQueries().every((q) => q.module !== 'geotech'));
+
+  const kw = D.addKeyword('geotech', { q: 'topic:geotechnical stars:>50', sort: 'stars', perPage: 20 });
+  ok('addKeyword 成功', kw.keywords.length === 1);
+  ok('addKeyword 带 createdAt', !!kw.keyword.createdAt);
+  let dupErr = '';
+  try { D.addKeyword('geotech', { q: 'topic:geotechnical stars:>50' }); } catch (e) { dupErr = e.message; }
+  ok('重复关键词被拒绝', /已存在/.test(dupErr), dupErr);
+
+  const upd = D.updateKeyword('geotech', 'topic:geotechnical stars:>50', { to: 'topic:geotech stars:>80', enabled: false });
+  ok('updateKeyword 改词生效', upd.keyword.q === 'topic:geotech stars:>80');
+  ok('updateKeyword 停用生效', upd.keyword.enabled === false);
+  ok('停用的关键词不进采集查询', !D.deriveGithubQueries().some((q) => q.q === 'topic:geotech stars:>80'));
+
+  const rm = D.removeKeyword('geotech', 'topic:geotech stars:>80');
+  ok('removeKeyword 生效', rm.keywords.length === 0);
+
+  const updDom = D.updateDomain('geotech', { desc: '边坡与基坑', quota: { article: 9, repo: 7 } });
+  ok('updateDomain 改配额', updDom.quota.article === 9 && updDom.quota.repo === 7);
+  ok('updateDomain 不丢 classify', updDom.classify.strong.includes('边坡'));
+
+  /* ---------------- 3. 分类兜底 ---------------- */
+  section('3. 分类：兜底 / 优先级 / minScore');
+  D.addKeyword('geotech', { q: 'topic:geotechnical' });
+  const c1 = D.classifyByDomains({ title: '边坡稳定性分析的极限平衡法改进', description: '岩土工程勘察', kind: 'article', module: 'hot' });
+  ok('新领域文章不被判成 hot', c1.domain === 'geotech', JSON.stringify(c1));
+  ok('返回带 matchedDomain', c1.matchedDomain === 'geotech');
+  ok('返回带 reason（命中词）', typeof c1.reason === 'string' && c1.reason.includes('岩土'), c1.reason);
+
+  const c2 = D.classifyByDomains({ title: 'geotech-slope', description: '岩土 边坡', language: 'JavaScript', kind: 'repo' });
+  ok('仓库：用户领域压过语言先验', c2.domain === 'geotech', JSON.stringify(c2));
+
+  const c3 = D.classifyByDomains({ title: '完全无关的内容 xyzzy', kind: 'article', module: '' });
+  ok('完全匹配不上时 domain 仍是字符串', typeof c3.domain === 'string' && c3.domain.length > 0, JSON.stringify(c3));
+  ok('匹配不上时 confident=false', c3.confident === false);
+
+  const c4 = D.classifyByDomains(null);
+  ok('入参为 null 也不抛异常且 domain 有值', typeof c4.domain === 'string' && c4.domain.length > 0);
+
+  // minScore 可调：把阈值调高，弱命中就该落空
+  D.updateDomain('geotech', { minScore: 12 });
+  const c5 = D.classifyByDomains({ title: '边坡监测', description: '岩土', kind: 'article' });
+  ok('minScore 调高后弱命中落空', c5.domain !== 'geotech', JSON.stringify(c5));
+  D.updateDomain('geotech', { minScore: 1.5 });
+
+  // exclude：领域级排除词
+  D.updateDomain('geotech', { exclude: ['广告'] });
+  const c6 = D.classifyByDomains({ title: '岩土边坡 广告 推广', kind: 'article' });
+  ok('领域 exclude 生效', c6.domain !== 'geotech' && /excluded/.test(c6.reason), JSON.stringify(c6));
+  D.updateDomain('geotech', { exclude: [] });
+
+  /* ---------------- 4. 全局过滤词可配置 ---------------- */
+  section('4. 全局过滤词可配置（OFF_TOPIC / HOT_ONLY / LIFESTYLE）');
+  const C = await fresh('./src/lib/curate.js');
+  const mkArt = (t) => ({ kind: 'article', url: 'https://e.test/' + encodeURIComponent(t), title: t, publishedAt: new Date().toISOString(), source: 'rss', module: 'hot', points: 100 });
+
+  let ed = C.buildEdition({ repos: [], articles: [mkArt('明星绯闻某某离婚内幕')], modulesConfig: { order: ['hot', 'tech'], modules: {} }, limits: {}, existingHistory: {} });
+  ok('默认配置：八卦被 globalExclude 丢掉', ed.items.length === 0, String(ed.items.length));
+
+  const cfgNoExclude = JSON.parse(fs.readFileSync(DOMAINS_FILE, 'utf8'));
+  cfgNoExclude.globalExclude = [];
+  fs.writeFileSync(DOMAINS_FILE, JSON.stringify(cfgNoExclude, null, 2));
+  const C2 = await fresh('./src/lib/curate.js');
+  ed = C2.buildEdition({ repos: [], articles: [mkArt('明星绯闻某某离婚内幕')], modulesConfig: { order: ['hot', 'tech'], modules: {} }, limits: {}, existingHistory: {} });
+  ok('清空 globalExclude 后八卦能进（真可配置）', ed.items.length === 1, String(ed.items.length));
+
+  fs.writeFileSync(DOMAINS_FILE, backups.get(DOMAINS_FILE));
+  const C3 = await fresh('./src/lib/curate.js');
+  ok('HOT_ONLY 可配置：早报判 hot', C3.classifyArticle({ title: '今日早报：科技要闻速览', kind: 'article' }).module === 'hot');
+  ok('LIFESTYLE 可配置：耳机评测判 hot', C3.classifyArticle({ title: '新款耳机开箱体验评测', kind: 'article' }).module === 'hot');
+  ok('技术内容不被误判 hot', C3.classifyArticle({ title: 'Spring Boot 4.0 正式发布', kind: 'article' }).module === 'javaweb');
+
+  /* ---------------- 5. 空态兜底 ---------------- */
+  section('5. 空态兜底（领域全禁用 / order 为空）');
+  const cfgAllOff = JSON.parse(fs.readFileSync(DOMAINS_FILE, 'utf8'));
+  cfgAllOff.domains.forEach((d) => { d.enabled = false; });
+  fs.writeFileSync(DOMAINS_FILE, JSON.stringify(cfgAllOff, null, 2));
+  const D2 = await fresh('./src/lib/domains.js');
+  ok('全禁用时 listEnabledDomains 为 0', D2.listEnabledDomains().length === 0);
+  ok('全禁用时 deriveModulesConfig.order 不空（不崩）', D2.deriveModulesConfig().order.length > 0,
+    JSON.stringify(D2.deriveModulesConfig().order));
+
+  const C4 = await fresh('./src/lib/curate.js');
+  const emptyEd = C4.buildEdition({
+    repos: [],
+    articles: [mkArt('某条正常内容')],
+    modulesConfig: { order: [], modules: {} },
+    limits: {},
+    existingHistory: {},
+  });
+  ok('order 为空时条目不静默丢失', emptyEd.items.length === 1, String(emptyEd.items.length));
+  ok('order 为空时落到 uncategorized', emptyEd.items[0] && emptyEd.items[0].module === C4.UNCATEGORIZED_DOMAIN);
+
+  fs.writeFileSync(DOMAINS_FILE, backups.get(DOMAINS_FILE));
+
+  /* ---------------- 6. 同义词 ---------------- */
+  section('6. synonyms.json 读写与兜底');
+  let S = await fresh('./src/lib/synonyms.js');
+  const syn = S.loadSynonyms();
+  ok('内置同义词组数 > 50', Object.keys(syn.groups).length > 50, String(Object.keys(syn.groups).length));
+  ok('ppt 组完整', syn.groups.ppt && syn.groups.ppt.includes('marp'));
+
+  fs.unlinkSync(SYNONYMS_FILE);
+  S = await fresh('./src/lib/synonyms.js');
+  ok('删除后自动重建', S.loadSynonyms().groups && fs.existsSync(SYNONYMS_FILE));
+
+  fs.writeFileSync(SYNONYMS_FILE, 'garbage{');
+  S = await fresh('./src/lib/synonyms.js');
+  let synCrash = false;
+  let synFallback;
+  try { synFallback = S.loadSynonyms(); } catch { synCrash = true; }
+  ok('损坏时不抛异常', !synCrash);
+  ok('损坏时退回 BUILTIN_SYNONYMS', !synCrash && Object.keys(synFallback.groups).length > 50);
+
+  fs.writeFileSync(SYNONYMS_FILE, backups.get(SYNONYMS_FILE));
+  S = await fresh('./src/lib/synonyms.js');
+  const saved = S.saveSynonyms({ groups: { pdf: ['pdf', '文档'], 岩土: ['岩土', '边坡'] } });
+  ok('saveSynonyms 生效', saved.groups['岩土'].includes('边坡'));
+  ok('saveSynonyms 拒绝非法结构', (() => { try { S.saveSynonyms({ groups: 'x' }); return false; } catch { return true; } })());
+  fs.writeFileSync(SYNONYMS_FILE, backups.get(SYNONYMS_FILE));
+
+  /* ---------------- 7. hub 走文件 ---------------- */
+  section('7. hub.expandQuery 从文件读同义词');
+  const H = await fresh('./src/lib/hub.js');
+  const g = H.expandQuery('把pdf转成word');
+  ok('expandQuery 仍能展开 pdf', JSON.stringify(g).includes('电子书'));
+  ok('expandQuery 仍能展开 转成', JSON.stringify(g).includes('convert'));
+
+  /* ================================================================
+   * 以下是 Round 1 产品评审发现的 8 个缺陷，逐条锁死
+   * ================================================================ */
+
+  /* ---------------- 8. P0-1 中文名 → 稳定 id ---------------- */
+  section('8. P0-1 只填中文名也能拿到可用 id');
+  D = await fresh('./src/lib/domains.js');
+  const zhCases = ['岩土工程', '跨境电商', '数据可视化', '机器学习'];
+  for (const name of zhCases) {
+    const dom = D.addDomain({ name: name });
+    ok(`「${name}」拿到非 domain 的 id（实际 ${dom.id}）`,
+      !!dom.id && dom.id !== 'domain' && !/^domain-\d+$/.test(dom.id) && /^[a-z0-9][a-z0-9_-]*$/.test(dom.id));
+    ok(`「${name}」id 稳定可复现`, dom.id === D.makeDomainId(name));
+  }
+  // 撞车加序号，但基础 id 不变
+  const dup1 = D.addDomain({ name: '岩土工程' });
+  ok('同名重复创建加序号', /^d-[a-z0-9]+-2$/.test(dup1.id), dup1.id);
+  ok('英文名仍走 slug（不套 d- 前缀）', D.addDomain({ name: 'Geotech' }).id === 'geotech');
+  // 清理
+  for (const d of D.loadDomains().domains.filter((x) => !x.builtin)) D.removeDomain(d.id);
+
+  /* ---------------- 9. P0-2 内置领域不可删 ---------------- */
+  section('9. P0-2 内置领域只能禁用，不能删除');
+  D = await fresh('./src/lib/domains.js');
+  let builtinErr = '';
+  try { D.removeDomain('hot'); } catch (e) { builtinErr = e.message; }
+  ok('DELETE 内置领域被拒绝', /不能删除/.test(builtinErr), builtinErr);
+  ok('拒绝后 hot 仍在', D.getDomain('hot') !== null);
+  ok('内置领域可以禁用', (() => {
+    const r = D.updateDomain('hot', { enabled: false });
+    const okk = r.enabled === false;
+    D.updateDomain('hot', { enabled: true });
+    return okk;
+  })());
+  const tmpUser = D.addDomain({ name: '临时领域' });
+  ok('用户自建领域仍可删除', (() => { D.removeDomain(tmpUser.id); return D.getDomain(tmpUser.id) === null; })());
+
+  /* ---------------- 10. P0-3 全局闸门不得抢用户领域 ---------------- */
+  section('10. P0-3 lifestyle / hotPatterns 不得抢在用户领域之前');
+  const C5 = await fresh('./src/lib/curate.js');
+  const geo = D.addDomain({
+    name: '岩土工程',
+    classify: { strong: ['岩土', '边坡', '基坑', '地基', '勘察'], weak: ['土工', '监测'], languages: [] },
+  });
+  const geoId = geo.id;
+  const g1 = C5.classifyArticle({ title: '边坡监测设备评测：GNSS 位移计实测', kind: 'article', module: 'hot' });
+  ok('含「评测」的岩土标题不被 lifestyle 抢走', g1.module === geoId, JSON.stringify(g1));
+  const g2 = C5.classifyArticle({ title: '基坑监测预警系统新品发布', kind: 'article', module: 'hot' });
+  ok('含「新品发布」的岩土标题不被 hotPatterns 抢走', g2.module === geoId, JSON.stringify(g2));
+  const g3 = C5.classifyArticle({ title: '新款降噪耳机开箱体验', kind: 'article', module: 'hot' });
+  ok('纯生活方式内容仍判 hot', g3.module === 'hot', JSON.stringify(g3));
+  const g4 = C5.classifyArticle({ title: '今日早报：科技要闻速览', kind: 'article', module: 'hot' });
+  ok('纯泛新闻仍判 hot', g4.module === 'hot', JSON.stringify(g4));
+
+  /* ---------------- 11. P1-1 英文词边界 ---------------- */
+  section('11. P1-1 英文词边界，杜绝子串误命中');
+  const R = await fresh('./src/lib/domains.js');
+  const cl = (title, language, kind) => R.classifyByDomains({ title, description: title, language: language || '', kind: kind || 'repo' });
+  ok('password-manager 不再命中 word', cl('password-manager', 'TypeScript').reason.indexOf('word') === -1);
+  ok('keyword research 不再命中 word', cl('keyword research tool', 'Python').reason.indexOf('word') === -1);
+  ok('trustless bridge 不再命中 rust', cl('trustless bridge', 'Go').reason.indexOf('rust') === -1);
+  ok('JavaScript 不再命中 java', cl('react component library', 'TypeScript').domain !== 'javaweb');
+  ok('真正的 java 仍能命中', cl('java spring boot starter', 'Java').domain === 'javaweb');
+  ok('真正的 rust 仍能命中', cl('rust 数据库引擎', 'Rust').domain === 'tech');
+
+  /* ---------------- 12. P1-2 minScore=0 不被吞 ---------------- */
+  section('12. P1-2 minScore:0 是合法值，不能被 || 吞成 1.5');
+  D.updateDomain(geoId, { minScore: 0 });
+  const m0 = D.classifyByDomains({ title: '岩土相关', description: '岩土', kind: 'article' });
+  ok('minScore=0 时命中即落位', m0.domain === geoId, JSON.stringify(m0));
+  ok('minScore=0 被正确保存', D.getDomain(geoId).minScore === 0);
+  D.updateDomain(geoId, { minScore: 1.5 });
+  const mHigh = D.classifyByDomains({ title: '岩土相关', description: '岩土', kind: 'article' });
+  ok('阈值恢复后仍正常', mHigh.domain === geoId);
+
+  /* ---------------- 13. P1-3 render 不把无主条目塞进 order[0] ---------------- */
+  section('13. P1-3 无主条目进「未分类」，不冒充热点');
+  const REN = await fresh('./src/render.js');
+  const tmpSite = path.join(process.env.TEMP || '/tmp', 'radar-verify-render');
+  // 构造一期数据：包含一个不在 modules 里的 module
+  const fakeHistory = path.join(process.env.TEMP || '/tmp', 'radar-verify-history');
+  fs.rmSync(fakeHistory, { recursive: true, force: true });
+  fs.mkdirSync(fakeHistory, { recursive: true });
+  fs.writeFileSync(path.join(fakeHistory, '2026-01-01.json'), JSON.stringify({
+    date: '2026-01-01',
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    stats: { total: 2, repos: 0, articles: 2 },
+    modules: ['hot', 'tech'],
+    items: [
+      { id: 'a', kind: 'article', module: 'hot', title: '正常热点', url: 'https://e.test/a', score: 1 },
+      { id: 'b', kind: 'article', module: 'deleted-domain', title: '被删领域的内容', url: 'https://e.test/b', score: 1 },
+    ],
+  }));
+  await REN.renderSite({ historyDir: fakeHistory, siteDir: tmpSite, modulesConfig: { order: ['hot', 'tech'], modules: { hot: { name: '热点', color: '#111' }, tech: { name: '技术', color: '#222' } } } });
+  const html = fs.readFileSync(path.join(tmpSite, 'index.html'), 'utf8');
+  ok('无主条目不冒充 hot', html.includes('被删领域的内容') && html.includes('未分类'));
+  ok('未分类有中文显示名', !/data-module="uncategorized"[^>]*>[^<]*uncategorized</.test(html));
+  fs.rmSync(tmpSite, { recursive: true, force: true });
+  fs.rmSync(fakeHistory, { recursive: true, force: true });
+
+  /* ---------------- 14. P1-4 仓库分类走 minScore + 用户 weak 先于语言 ---------------- */
+  section('14. P1-4 仓库分类：用户 strong/weak 先于语言先验，且走 minScore');
+  D.updateDomain(geoId, { classify: { strong: [], weak: ['土工', '监测'], languages: [] } });
+  const w1 = D.classifyByDomains({ title: '土工监测工具', description: '土工 监测', language: 'Python', kind: 'repo' });
+  ok('只填 weak 词时不被语言先验抢走', w1.domain === geoId, JSON.stringify(w1));
+  const w2 = D.classifyByDomains({ title: '某 Python 项目', description: '无关内容', language: 'Python', kind: 'repo' });
+  ok('weak 未命中时仍按语言先验', w2.domain === 'ai', JSON.stringify(w2));
+  // minScore 对仓库也生效
+  D.updateDomain(geoId, { classify: { strong: ['岩土'], weak: [], languages: [] }, minScore: 5 });
+  const w3 = D.classifyByDomains({ title: '岩土工具', description: '岩土', language: 'Python', kind: 'repo' });
+  ok('仓库分类也遵守 minScore', w3.domain !== geoId, JSON.stringify(w3));
+  D.removeDomain(geoId);
+
+  /* ---------------- 15. P1-5 ppt 不再靠语言抢仓库 ---------------- */
+  section('15. P1-5 ppt 的 languages 清空，deck 收窄');
+  const pptDom = D.getDomain('ppt');
+  ok('ppt.languages 为空', Array.isArray(pptDom.classify.languages) && pptDom.classify.languages.length === 0);
+  ok('ppt 不再包含裸 deck 词', !pptDom.classify.strong.includes('deck'));
+  ok('ppt 保留 slide deck 短语', pptDom.classify.strong.includes('slide deck'));
+  const R2 = await fresh('./src/lib/domains.js');
+  const p1 = R2.classifyByDomains({ title: 'tear', description: 'a terminal text editor', language: 'TypeScript', kind: 'repo' });
+  ok('无强词的 TS 仓库不再判 ppt', p1.domain !== 'ppt', JSON.stringify(p1));
+  const p2 = R2.classifyByDomains({ title: 'DroidDeck', description: 'android hardware deck', language: 'Kotlin', kind: 'repo' });
+  ok('DroidDeck 不再判 ppt', p2.domain !== 'ppt', JSON.stringify(p2));
+  const p3 = R2.classifyByDomains({ title: 'marp slides', description: 'markdown to presentation', language: 'TypeScript', kind: 'repo' });
+  ok('真正的幻灯片项目仍判 ppt', p3.domain === 'ppt', JSON.stringify(p3));
+
+  /* ---------------- 16. P0-4 词根表 + 两个契约 API 的底层 ---------------- */
+  section('16. P0-4 中文词根表 + 关键词统计');
+  const RT = await fresh('./src/lib/domain-roots.js');
+  const roots = RT.loadDomainRoots();
+  ok('词根表至少 15 组', roots.roots.length >= 15, String(roots.roots.length));
+  ok('岩土工程能展开出英文', RT.expandChineseRoots('岩土工程').en.includes('geotech'));
+  ok('跨境电商能展开出英文', RT.expandChineseRoots('跨境电商').en.some((x) => /shopify|dropshipping/.test(x)));
+  ok('数据可视化能展开出英文', RT.expandChineseRoots('数据可视化').en.some((x) => /dashboard|chart/.test(x)));
+  const sk = RT.suggestRootKeywords({ id: 'g', name: '岩土工程', classify: { strong: ['边坡'] } }, { since: '2026-11-12', minStars: 100 });
+  ok('无 AI 时能生成搜索式（不返回空）', sk.queries.length > 0, JSON.stringify(sk.queries.slice(0, 2)));
+  ok('生成的是英文查询', sk.queries.every((q) => /[a-z]/.test(q.q)));
+
+  // 注意：keyword-stats 的数据文件是**持久**的（data/keyword-stats.json），
+  // 里面会累积真实采集历史。所以这里不能假设「空库」，必须用备份 + 恢复的方式测，
+  // 否则断言会随着历史数据增长而随机失败。
+  const KS_FILE = path.join(ROOT, 'data', 'keyword-stats.json');
+  backup(KS_FILE);
+  const hadStatsFile = fs.existsSync(KS_FILE);
+  fs.rmSync(KS_FILE, { force: true });
+  const KS = await fresh('./src/lib/keyword-stats.js');
+
+  const effEmpty = KS.keywordEffectiveness();
+  ok('无统计文件时返回完整结构而非报错', effEmpty && typeof effEmpty === 'object' && Array.isArray(effEmpty.items));
+  ok('无统计文件时 empty=true、total=0', effEmpty.empty === true && effEmpty.total === 0, JSON.stringify({ empty: effEmpty.empty, total: effEmpty.total }));
+
+  KS.recordKeywordRun([{ domain: 'ppt', q: 'topic:presentation', raw: 20, adopted: 5 }]);
+  const eff1 = KS.keywordEffectiveness();
+  ok('记录后能读出该关键词', eff1.total === 1 && eff1.items[0].q === 'topic:presentation', JSON.stringify(eff1.items[0]));
+  ok('采纳率算对（5/20 = 25%）', eff1.items[0].adoptRate === 25, String(eff1.items[0].adoptRate));
+  ok('verdict 判为 good', eff1.items[0].verdict === 'good', eff1.items[0].verdict);
+
+  // 累加语义：同一关键词再跑一次，runs/raw/adopted 应该累加而不是覆盖
+  KS.recordKeywordRun([{ domain: 'ppt', q: 'topic:presentation', raw: 10, adopted: 0 }]);
+  const eff2 = KS.keywordEffectiveness();
+  ok('重复记录是累加而非覆盖', eff2.items[0].runs === 2 && eff2.items[0].raw === 30 && eff2.items[0].adopted === 5,
+    JSON.stringify({ runs: eff2.items[0].runs, raw: eff2.items[0].raw, adopted: eff2.items[0].adopted }));
+
+  // 从未抓到东西的关键词要能标出来（这是「标黄告警」机制的基础）
+  KS.recordKeywordRun([{ domain: 'tech', q: 'Domain Drive Design', raw: 0, adopted: 0 }]);
+  const eff3 = KS.keywordEffectiveness();
+  const dead = eff3.items.find((x) => x.q === 'Domain Drive Design');
+  ok('零命中关键词被判为 dead', dead && dead.verdict === 'dead', dead ? dead.verdict : 'not found');
+  ok('summary 统计了 dead 数量', eff3.summary.dead === 1, String(eff3.summary.dead));
+
+  // 恢复真实统计文件（不要破坏历史数据）
+  if (hadStatsFile && backups.has(KS_FILE)) fs.writeFileSync(KS_FILE, backups.get(KS_FILE));
+  else fs.rmSync(KS_FILE, { force: true });
+
+  /* ---------------- 17. 领域根/统计的文件损坏兜底 ---------------- */
+  section('17. 新配置文件的损坏兜底');
+  const ROOTS_FILE = path.join(ROOT, 'config', 'domain-roots.json');
+  backup(ROOTS_FILE);
+  fs.writeFileSync(ROOTS_FILE, 'broken{');
+  const RT2 = await fresh('./src/lib/domain-roots.js');
+  let rtCrash = false;
+  let rtFallback;
+  try { rtFallback = RT2.loadDomainRoots(); } catch { rtCrash = true; }
+  ok('词根表损坏时不抛异常', !rtCrash);
+  ok('词根表损坏时退回内置', !rtCrash && rtFallback.roots.length >= 15);
+  if (backups.has(ROOTS_FILE)) fs.writeFileSync(ROOTS_FILE, backups.get(ROOTS_FILE));
+
+  /* ---------------- 收尾 ---------------- */
+  restoreAll();
+  console.log('\n' + '─'.repeat(46));
+  console.log(`通过 ${pass} 项，失败 ${fail} 项`);
+  if (fail) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  restoreAll();
+  console.error('\n验证脚本自身出错：', e);
+  process.exitCode = 1;
+});

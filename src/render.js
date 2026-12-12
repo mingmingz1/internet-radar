@@ -197,10 +197,13 @@ function renderModule(mod, items, modulesConfig) {
 function renderPage({ edition, modulesConfig, archiveList, isLatest, prevDate, nextDate }) {
   const date = edition.date;
   const stats = edition.stats || {};
-  const generated = new Date(edition.generatedAt);
+  // 兜底：历史数据可能没有 generatedAt（旧版本写的），new Date(undefined) 会得到
+  // Invalid Date，Intl.format 直接抛 RangeError 把整页渲染搞崩。
+  const generated = edition.generatedAt ? new Date(edition.generatedAt) : new Date(date + 'T00:00:00Z');
+  const validGenerated = Number.isFinite(generated.getTime()) ? generated : new Date();
   const genStr = new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).format(generated);
+  }).format(validGenerated);
 
   // 今日精选：优先「重要度高 + 有真实热度」的条目，而不是单纯按内部分数
   const picks = [];
@@ -228,20 +231,38 @@ function renderPage({ edition, modulesConfig, archiveList, isLatest, prevDate, n
     if (!picks.includes(it)) picks.push(it);
   }
 
+  // 空态兜底：order 为空（用户把领域全禁用了）时不能出现 byModule[undefined]，
+  // 也不能让条目凭空消失——统一收进「未分类」桶。
+  //
+  // Round 1 P1-3 修正：原实现把「module 不在 order 里」的条目塞进 renderOrder[0]
+  // （当前是 hot），等于让被删领域的历史内容冒充热点。现在统一进 UNCAT。
+  const order = (modulesConfig && Array.isArray(modulesConfig.order) ? modulesConfig.order : []).filter(Boolean);
+  const modMeta = (modulesConfig && modulesConfig.modules) || {};
+  const UNCAT = 'uncategorized';
+  // 未分类要有中文显示名 / 图标 / 说明，不能把英文 id 甩给用户
+  const UNCAT_META = { name: '未分类', en: 'Uncategorized', icon: '◌', color: '#8b93a7', desc: '所属领域已被删除或禁用，这些内容暂时没有归属' };
+  const renderOrder = order.length ? order : [UNCAT];
   const byModule = {};
-  for (const mod of modulesConfig.order) byModule[mod] = [];
+  for (const mod of renderOrder) byModule[mod] = [];
   for (const it of edition.items) {
-    const mod = byModule[it.module] ? it.module : modulesConfig.order[0];
+    // 归属领域不存在 → 进未分类（而不是冒充 order[0]）
+    const mod = byModule[it.module] ? it.module : UNCAT;
+    if (!byModule[mod]) byModule[mod] = [];
     byModule[mod].push(it);
   }
-  for (const mod of modulesConfig.order) {
+  // 未分类桶只在真有内容时才出现在渲染顺序里
+  if (byModule[UNCAT] && byModule[UNCAT].length && renderOrder.indexOf(UNCAT) === -1) renderOrder.push(UNCAT);
+  for (const mod of renderOrder) {
+    if (!byModule[mod]) byModule[mod] = [];
     byModule[mod].sort((a, b) => b.score - a.score);
   }
 
-  const modChips = modulesConfig.order
+  const metaOf = (mod) => modMeta[mod] || (mod === UNCAT ? UNCAT_META : { color: '#888888', name: mod, en: '', icon: '•', desc: '' });
+
+  const modChips = renderOrder
     .filter((mod) => byModule[mod].length)
     .map((mod) => {
-      const m = modulesConfig.modules[mod];
+      const m = metaOf(mod);
       return `<button class="chip" data-module="${esc(mod)}"><span class="dot" style="color:${m.color}"></span>${esc(m.name)}<span class="num">${byModule[mod].length}</span></button>`;
     })
     .join('');
@@ -322,7 +343,7 @@ function renderPage({ edition, modulesConfig, archiveList, isLatest, prevDate, n
           <span class="pick-idx">${String(i + 1).padStart(2, '0')}</span>
           <span class="pick-title">${esc(p.kind === 'repo' ? p.repo : p.title)}</span>
           ${metric ? `<span class="pick-metric">${esc(metric)}</span>` : ''}
-          <span class="pick-mod" style="color:${modulesConfig.modules[p.module]?.color || '#888'}">${esc(modulesConfig.modules[p.module]?.name || p.module)}</span>
+          <span class="pick-mod" style="color:${metaOf(p.module).color}">${esc(metaOf(p.module).name)}</span>
         </a>`;
         }).join('')}
       </div>
@@ -358,7 +379,7 @@ function renderPage({ edition, modulesConfig, archiveList, isLatest, prevDate, n
     <span class="result-hint" id="resultHint"></span>
   </div>
 
-  ${modulesConfig.order.filter((mod) => byModule[mod].length).map((mod) => renderModule(mod, byModule[mod], modulesConfig)).join('')}
+  ${renderOrder.filter((mod) => byModule[mod].length).map((mod) => renderModule(mod, byModule[mod], { ...modulesConfig, modules: Object.fromEntries(renderOrder.map((k) => [k, metaOf(k)])) })).join('')}
 
   <div class="empty" id="empty">
     <div class="empty-mark">◌</div>

@@ -1,6 +1,10 @@
-// 整理流水线：时效准入 → 去重 → 打标 → 打分（星速 / 新鲜度）→ 按模块配额精选
+// 整理流水线：时效准入 → 去重 → 打标 → 打分（星速 / 新鲜度）→ 按领域配额精选
 import { cleanText, hashId, truncate } from './util.js';
 import { repoHeat, repoAgeDays, starVelocity } from './github.js';
+import {
+  classifyByDomains, getQuotaMap, deriveModulesConfig, hasClassifyRules,
+  getGlobalPatterns, DEFAULT_QUOTA, DEFAULT_MIN_SCORE,
+} from './domains.js';
 
 const TAG_RULES = [
   { tag: 'AI', re: /\b(ai|llm|gpt|agent|agentic|大模型|智能体|生成式|diffusion|rag|embedding|openai|claude)\b/i },
@@ -82,6 +86,12 @@ export const ARTICLE_MAX_AGE_DAYS = 30;
 /** 仓库最大可接受年龄（天）：老项目除非星速极高，否则不进当日收录 */
 export const REPO_MAX_AGE_DAYS = 120;
 
+/**
+ * 兜底领域 id：用户把所有领域都禁用 / 删光时，采集结果统一落到这里。
+ * 目的：不崩、不静默丢数据（设计契约 原则 1「兜底不是残废」）。
+ */
+export const UNCATEGORIZED_DOMAIN = 'uncategorized';
+
 function articleHeat(item) {
   const published = item.publishedAt ? Date.parse(item.publishedAt) : Date.now();
   const hours = Math.max(0, (Date.now() - published) / 3600000);
@@ -138,11 +148,13 @@ function clusterTopics(items, threshold = 0.34) {
   });
 }
 
-/** 能否把某条目借到目标模块：只用强信号，不用模糊 tag（tag 里出现 "Java" 不代表它是 Java 项目） */
+/** 能否把某条目借到目标领域：只用强信号，不用模糊 tag（tag 里出现 "Java" 不代表它是 Java 项目） */
 function moduleFit(item, module) {
   if (item.module === module) return true;
+  // 兜底的「未分类」领域接受任何条目：它是最后一道防线，不能还挑食
+  if (module === UNCATEGORIZED_DOMAIN) return true;
   if (item.kind === 'repo') {
-    // 仓库：必须重新分类后确实落在目标模块，才允许借位
+    // 仓库：必须重新分类后确实落在目标领域，才允许借位
     return classifyRepo(item) === module;
   }
   // 文章：按正文关键词重新判定，命中即视为相关
@@ -176,7 +188,11 @@ export function importanceOf(item) {
 }
 
 
-const QUOTA = {
+/**
+ * 配额表：内置副本，等价于原 QUOTA 常量。
+ * 运行时以 domains.json 为准（getQuotaMap），这张表只在 domains 不可用时兜底。
+ */
+export const BUILTIN_QUOTA = {
   hot: { article: 16, repo: 0 },
   ai: { article: 8, repo: 10 },
   dsh: { article: 4, repo: 12 },
@@ -187,8 +203,12 @@ const QUOTA = {
   tech: { article: 8, repo: 8 },
 };
 
-/* ---------- 文章内容分类：按关键词打分，来源只作为先验 ---------- */
-const MODULE_KEYWORDS = {
+/**
+ * 分类关键词表：内置副本，等价于原 MODULE_KEYWORDS 常量。
+ * 运行时以 domains.json 的 classify 规则为准（classifyByDomains），
+ * 这张表只在 domains.json 完全没有分类规则时兜底。
+ */
+export const BUILTIN_MODULE_KEYWORDS = {
   ai: [
     [/大模型|语言模型|多模态|智能体|agent(?!ic)|llm|gpt|claude|gemini|openai|anthropic|deepseek|qwen|llama|微调|推理|训练|生成式|aigc|提示词|rag|embedding|diffusion|文生图|文生视频|\bAI\b|人工智能/i, 3],
     [/模型|算法|神经网络|transformer|token|算力|gpu|nvidia|英伟达|开放权重|参数|推理|训练|benchmark|评测基准/i, 2.2],
@@ -218,22 +238,112 @@ const MODULE_KEYWORDS = {
   ],
 };
 
-/** 明显不属于「互联网 / 技术」圈子的内容，直接丢弃 */
-const OFF_TOPIC = /(明星|绯闻|离婚|结婚|综艺|电视剧|电影票房|足球|篮球|NBA|世界杯|彩票|星座|风水|减肥|养生|房价|楼盘|招聘|裁员补偿|车祸)/i;
+/**
+ * 明显不属于「互联网 / 技术」圈子的内容（原 OFF_TOPIC）。
+ * 运行时以 domains.json 的 globalExclude 为准，这里只是兜底副本。
+ */
+export const BUILTIN_OFF_TOPIC = /(明星|绯闻|离婚|结婚|综艺|电视剧|电影票房|足球|篮球|NBA|世界杯|彩票|星座|风水|减肥|养生|房价|楼盘|招聘|裁员补偿|车祸)/i;
 
-/** 泛新闻 / 汽车 / 消费电子：属于热点，不算技术模块 */
-const HOT_ONLY = /(早报|晚报|日报|周报|周刊|盘点|一览|速览|合集|roundup|weekly|新车|车型|纯电|混动|续航|座舱|智驾|自动驾驶|车机|SUV|轿车|手机发布|新品发布|开箱|体验评测|售价|预售|上市|主板|显卡|处理器|芯片|设备数|占比|出货量|亮相|曝光|官宣|发布会|鸿蒙|HarmonyOS|iOS|安卓|Windows 1[01])/i;
+/**
+ * 泛新闻 / 汽车 / 消费电子：属于热点，不算技术模块（原 HOT_ONLY）。
+ * 运行时以 domains.json 的 hotPatterns 为准，这里只是兜底副本。
+ */
+export const BUILTIN_HOT_ONLY = /(早报|晚报|日报|周报|周刊|盘点|一览|速览|合集|roundup|weekly|新车|车型|纯电|混动|续航|座舱|智驾|自动驾驶|车机|SUV|轿车|手机发布|新品发布|开箱|体验评测|售价|预售|上市|主板|显卡|处理器|芯片|设备数|占比|出货量|亮相|曝光|官宣|发布会|鸿蒙|HarmonyOS|iOS|安卓|Windows 1[01])/i;
 
-/** hot 模块的低质标题：纯情绪、纯提问、无信息量 */
+/**
+ * 消费电子 / 生活方式内容：只进 hot，不进技术模块（原 LIFESTYLE）。
+ * 运行时以 domains.json 的 lifestylePatterns 为准，这里只是兜底副本。
+ */
+export const BUILTIN_LIFESTYLE = /(戒指|手表|手环|耳机|音箱|相机|镜头|键盘|鼠标|充电宝|穿搭|咖啡|旅行|美食|酒店|家居|桌搭|好物|开箱|体验|评测|试玩|买了啥|新玩意|一日一技|派早报)/i;
+
 /** hot 模块的低质标题：纯情绪、纯提问、无信息量 */
 const LOW_QUALITY_TITLE = /^(别说了|天啊|震惊|无语|离谱|笑死|就这|真的吗|stop it|wow)|(会再临|是真的吗|怎么办|如何评价|你怎么看)/i;
 
-/** 消费电子 / 生活方式内容：只进 hot，不进技术模块 */
-const LIFESTYLE = /(戒指|手表|手环|耳机|音箱|相机|镜头|键盘|鼠标|充电宝|穿搭|咖啡|旅行|美食|酒店|家居|桌搭|好物|开箱|体验|评测|试玩|买了啥|新玩意|一日一技|派早报)/i;
+/**
+ * 运行时过滤规则：优先用 domains.json 的配置，取不到就用上面的内置正则兜底。
+ * 注意 domains 里存的是「词数组」，这里编译成正则以保证与原逻辑等价
+ * （原正则大小写不敏感，且对 SUV / Windows 11 这类大小写混写做了兼容）。
+ */
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 永不匹配的正则：用户把某个词表显式清空时用它，表示「这一条规则不生效」 */
+const NEVER_RE = /(?!)/;
+
+/**
+ * 把词数组编译成正则。
+ * 语义区分很重要：
+ *   - 传进来的不是数组（undefined / null）→ 说明配置不可用，用内置正则兜底
+ *   - 传进来是数组但为空           → 用户显式清空了这张表，表示「不过滤」，用 NEVER_RE
+ * 这两者混淆会导致「用户清空了排除词，内容却还是被内置词表拦掉」——功能变成假的可配置。
+ */
+function toRe(words, fallbackRe) {
+  if (!Array.isArray(words)) return fallbackRe;
+  const list = words.filter(function (w) { return w && String(w).trim(); });
+  if (!list.length) return NEVER_RE;
+  // 长词优先，避免「手机发布」被「手机」抢先截断这类问题
+  const sorted = list.slice().sort(function (a, b) { return String(b).length - String(a).length; });
+  try {
+    return new RegExp('(' + sorted.map(escapeRe).join('|') + ')', 'i');
+  } catch {
+    return fallbackRe;
+  }
+}
+
+let patternCache = { key: '', value: null };
+
+/** 取当前的全局过滤正则（按 domains.json 的 mtime 缓存） */
+function currentPatterns() {
+  let pats = null;
+  try {
+    pats = getGlobalPatterns();
+  } catch {
+    pats = null;
+  }
+  if (!pats) {
+    return { offTopic: BUILTIN_OFF_TOPIC, hotOnly: BUILTIN_HOT_ONLY, lifestyle: BUILTIN_LIFESTYLE };
+  }
+  const key = [
+    (pats.excludeWords || []).join('\u0001'),
+    (pats.hotWords || []).join('\u0001'),
+    (pats.lifestyleWords || []).join('\u0001'),
+  ].join('\u0002');
+  if (patternCache.value && patternCache.key === key) return patternCache.value;
+  const value = {
+    offTopic: toRe(pats.excludeWords, BUILTIN_OFF_TOPIC),
+    hotOnly: toRe(pats.hotWords, BUILTIN_HOT_ONLY),
+    lifestyle: toRe(pats.lifestyleWords, BUILTIN_LIFESTYLE),
+  };
+  patternCache = { key: key, value: value };
+  return value;
+}
+
+/** 当前配额表：domains 优先，内置兜底 */
+function currentQuota() {
+  try {
+    const map = getQuotaMap();
+    if (map && Object.keys(map).length) return map;
+  } catch { /* 走兜底 */ }
+  return BUILTIN_QUOTA;
+}
 
 /** 给一个仓库判定模块：靠标题 / 描述 / 语言，topics 权重最低（很多仓库会把所有支持的语言都塞进 topics） */
+/**
+ * 给一个仓库判定领域。
+ * 优先用 domains.json 的 classify 规则（用户可配）；domains 里一条规则都没有时，
+ * 退回下面这段等价于原 classifyRepo 的内置逻辑，保证功能不中断。
+ */
 export function classifyRepo(item) {
-  // 语言是最强的信号：一个 Rust 项目不会因为描述里提到 java 就变成 JavaWeb
+  // 1) 用户配置的领域规则优先
+  try {
+    if (hasClassifyRules()) {
+      const r = classifyByDomains({ ...item, kind: 'repo' });
+      if (r && r.domain) return r.domain;
+    }
+  } catch { /* 落到内置逻辑 */ }
+
+  // 2) 内置兜底：语言是最强的信号，一个 Rust 项目不会因为描述里提到 java 就变成 JavaWeb
   const lang = (item.language || '').toLowerCase();
   const head = [item.title, item.description].filter(Boolean).join(' ').toLowerCase();
   const topics = (item.topics || []).join(' ').toLowerCase();
@@ -282,20 +392,58 @@ export function isJunkRepo(item) {
   if (JUNK_DESC.test(item.description || '')) return true;
   return false;
 }
+
+/** 纯情绪 / 纯提问标题：只对 hot 领域生效 */
+const PURE_HOT_TECH_HINT = /大模型|agent|api|开源|github|开发|框架|数据库/i;
+
+/**
+ * 给一篇文章判定领域。
+ *
+ * 顺序很重要（Round 1 修正 P0-3）：
+ *   1. 先跑用户配置的领域分类（domains.json 的 classify）
+ *   2. 用户领域没命中（或不够确信）时，才用全局 lifestyle / hotPatterns 闸门判 hot
+ *
+ * 原实现把全局闸门放在最前面，导致「边坡监测设备评测」这种标题被 lifestyle 的
+ * 「评测」抢走判成 hot——词表虽然外置了，但优先级仍硬编码，用户改配置也没用。
+ */
 export function classifyArticle(item) {
   const title = `${item.title || ''} ${item.titleZh || ''}`;
   const text = `${title} ${item.summary || ''}`.slice(0, 400);
+  const pats = currentPatterns();
 
-  // 消费电子 / 生活方式 → 热点
-  if (LIFESTYLE.test(title) && !/大模型|agent|api|开源|github|开发|框架|数据库/i.test(title)) {
-    return { module: 'hot', confident: true };
+  // 1) 用户配置的领域规则优先（含每领域自己的 minScore）
+  let userHit = null;
+  try {
+    if (hasClassifyRules()) {
+      const r = classifyByDomains({ ...item, kind: 'article' });
+      if (r && r.domain) {
+        userHit = {
+          module: r.domain,
+          confident: r.confident !== false,
+          matchedDomain: r.matchedDomain || '',
+          reason: r.reason || '',
+        };
+        // 确信命中某个领域 → 直接返回，全局闸门无权覆盖
+        if (userHit.confident) return userHit;
+      }
+    }
+  } catch { /* 落到全局闸门 / 内置逻辑 */ }
+
+  // 2) 全局闸门：消费电子 / 生活方式 → 热点（词表来自 domains.json 的 lifestylePatterns）
+  if (pats.lifestyle.test(title) && !PURE_HOT_TECH_HINT.test(title)) {
+    return { module: 'hot', confident: true, matchedDomain: 'hot', reason: 'lifestyle' };
+  }
+  // 泛新闻 / 汽车 / 消费电子 → 热点（词表来自 domains.json 的 hotPatterns）
+  if (pats.hotOnly.test(title)) {
+    return { module: 'hot', confident: true, matchedDomain: 'hot', reason: 'hot-pattern' };
   }
 
-  // 泛新闻 / 汽车 / 消费电子 → 热点
-  if (HOT_ONLY.test(title)) return { module: 'hot', confident: true };
+  // 用户领域没命中但给了兜底结果 → 用它（不再往下走内置逻辑，避免两套规则打架）
+  if (userHit) return userHit;
 
+  // ---------- 内置兜底：与原 MODULE_KEYWORDS 打分逻辑等价 ----------
   const scores = {};
-  for (const [mod, rules] of Object.entries(MODULE_KEYWORDS)) {
+  for (const [mod, rules] of Object.entries(BUILTIN_MODULE_KEYWORDS)) {
     let s = 0;
     for (const [re, w] of rules) if (re.test(text)) s += w;
     scores[mod] = s;
@@ -315,7 +463,7 @@ export function classifyArticle(item) {
   const secondScore = ranked[1]?.[1] || 0;
   const rawKeyword = (() => {
     let best = 0;
-    for (const rules of Object.values(MODULE_KEYWORDS)) {
+    for (const rules of Object.values(BUILTIN_MODULE_KEYWORDS)) {
       let s = 0;
       for (const [re, w] of rules) if (re.test(text)) s += w;
       if (s > best) best = s;
@@ -323,7 +471,7 @@ export function classifyArticle(item) {
     return best;
   })();
 
-  if (rawKeyword < 1.5) {
+  if (rawKeyword < DEFAULT_MIN_SCORE) {
     // 没有明确技术特征 → 这是「资讯 / 热点」，不是技术干货
     return { module: 'hot', confident: false };
   }
@@ -333,7 +481,6 @@ export function classifyArticle(item) {
   }
   return { module: bestMod, confident: true };
 }
-
 export function buildEdition({ repos, articles, modulesConfig, limits, existingHistory }) {
   const now = new Date().toISOString();
   const seenUrls = new Set();
@@ -371,6 +518,9 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
 
   const candidates = [];
   const acceptedTitles = []; // 用于标题近似去重
+  // 全局过滤词（domains.json 可配）+ 配额表（domains.json 可配），内置兜底
+  const pats = currentPatterns();
+  const quotaMap = currentQuota();
 
   for (let raw of [...repos, ...articles]) {
     const url = normalizeUrl(raw.url);
@@ -409,14 +559,18 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
     }
     if (dup) continue;
 
-    // 文章按内容重新判定模块；跑偏的内容直接丢弃
+    // 文章按内容重新判定领域；跑偏的内容直接丢弃
     if (raw.kind === 'article') {
       const t = `${raw.title} ${raw.titleZh || ''}`;
-      if (OFF_TOPIC.test(t)) continue;
+      // 全局排除词：来自 domains.json 的 globalExclude（用户可配），内置正则兜底
+      if (pats.offTopic.test(t)) continue;
       const cls = classifyArticle(raw);
-      // hot 模块过滤掉纯情绪 / 纯提问标题
+      // hot 领域过滤掉纯情绪 / 纯提问标题
       if (LOW_QUALITY_TITLE.test(t.trim()) && (raw.title || '').length < 70) continue;
       raw = { ...raw, module: cls.module, classified: cls.confident };
+      // 分类诊断信息：只写有值的字段，避免把空串塞进历史数据
+      if (cls.matchedDomain) raw.matchedDomain = cls.matchedDomain;
+      if (cls.reason) raw.classifyReason = cls.reason;
     } else {
       // 仓库也按内容归类，否则新项目会全部堆在查询来源的模块里
       raw = { ...raw, module: classifyRepo(raw) };
@@ -461,18 +615,35 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
     candidates.push(item);
   }
 
+  /**
+   * 空态兜底（关键）：
+   * modulesConfig.order 可能为空——用户把所有领域都禁用/删光了。
+   * 原实现在这种情况下会把所有条目静默丢弃（一轮都不跑），这违反「兜底不是残废」。
+   * 这里显式补一个「未分类」领域，保证：
+   *   ① 不崩（byModule[undefined] 不会出现）
+   *   ② 不丢数据（条目仍然按配额入选）
+   */
+  let order = Array.isArray(modulesConfig && modulesConfig.order) ? modulesConfig.order.filter(Boolean) : [];
+  let implicitDomain = '';
+  if (!order.length) {
+    implicitDomain = UNCATEGORIZED_DOMAIN;
+    order = [implicitDomain];
+    // 兜底领域的展示信息：仅用于配额与分组，不写进 modules.json
+    quotaMap[implicitDomain] = { ...DEFAULT_QUOTA };
+  }
+
   const byModule = {};
   const usedIds = new Set();
 
-  // 第一轮：只取「本来就是该模块」的条目，遵守文章/仓库配额与来源多样性
+  // 第一轮：只取「本来就是该领域」的条目，遵守文章/仓库配额与来源多样性
   // 注意：不再强行凑满 perModule——宁可少而精，也不拿旧内容填坑
-  for (const mod of modulesConfig.order) {
-    const quota = QUOTA[mod] || { article: 6, repo: 8 };
+  for (const mod of order) {
+    const quota = quotaMap[mod] || DEFAULT_QUOTA;
     const own = candidates.filter((c) => c.module === mod && !usedIds.has(c.id)).sort((a, b) => b.score - a.score);
     const picked = [];
     const moduleCap = quota.article + quota.repo;
 
-    // 来源多样性：单个来源最多占本模块的 40%
+    // 来源多样性：单个来源最多占本领域的 40%
     const maxPerSource = Math.max(3, Math.round(moduleCap * 0.4));
     const sourceCount = new Map();
     const canTake = (c) => (sourceCount.get(c.source) || 0) < maxPerSource;
@@ -507,11 +678,24 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
     byModule[mod] = picked;
   }
 
-  // 第二轮：某模块内容太少时，从其它模块借严格相关的条目补位（同样受分数门槛约束）
-  for (const mod of modulesConfig.order) {
-    const target = QUOTA[mod] ? QUOTA[mod].article + QUOTA[mod].repo : 14;
+  // 兜底领域：把「分类结果不在 order 里」的条目收进来，避免静默丢失
+  if (implicitDomain) {
+    const rest = candidates
+      .filter((c) => !usedIds.has(c.id) && (c.score || 0) >= 0.35)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, DEFAULT_QUOTA.article + DEFAULT_QUOTA.repo);
+    for (const c of rest) {
+      usedIds.add(c.id);
+      byModule[implicitDomain].push({ ...c, module: implicitDomain });
+    }
+  }
+
+  // 第二轮：某领域内容太少时，从其它领域借严格相关的条目补位（同样受分数门槛约束）
+  for (const mod of order) {
+    const quota = quotaMap[mod] || DEFAULT_QUOTA;
+    const target = quota.article + quota.repo;
     const floor = Math.min(8, target);
-    if (byModule[mod].length >= floor) continue;
+    if (!byModule[mod] || byModule[mod].length >= floor) continue;
     const filler = candidates
       .filter((c) => !usedIds.has(c.id) && moduleFit(c, mod) && (c.score || 0) >= 0.4)
       .sort((a, b) => b.score - a.score);
@@ -523,7 +707,8 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
   }
 
   // 第三轮：话题聚类（同一事件的重复报道合并），仓库条目单独聚类
-  for (const mod of modulesConfig.order) {
+  for (const mod of order) {
+    if (!byModule[mod]) byModule[mod] = [];
     const arts = byModule[mod].filter((c) => c.kind === 'article');
     const repos = byModule[mod].filter((c) => c.kind === 'repo');
     const clustered = clusterTopics(arts).sort((a, b) => b.score - a.score);
@@ -537,5 +722,5 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
     it.importance = imp.level;
     it.importanceSignals = imp.signals;
   }
-  return { items, byModule, generatedAt: now };
+  return { items, byModule, generatedAt: now, implicitDomain };
 }

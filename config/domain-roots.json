@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "roots": [
+    {
+      "id": "geotech",
+      "zh": [
+        "岩土",
+        "边坡",
+        "基坑",
+        "土工",
+        "地基",
+        "勘察",
+        "隧道",
+        "地质"
+      ],
+      "en": [
+        "geotech",
+        "geotechnical",
+        "slope stability",
+        "soil mechanics",
+        "foundation engineering",
+        "landslide"
+      ]
+    },
+    {
+      "id": "ecommerce",
+      "zh": [
+        "跨境电商",
+        "独立站",
+        "选品",
+        "电商",
+        "店铺"
+      ],
+      "en": [
+        "cross-border ecommerce",
+        "dropshipping",
+        "shopify",
+        "ecommerce platform",
+        "product research"
+      ]
+    },
+    {
+      "id": "dataviz",
+      "zh": [
+        "数据可视化",
+        "图表",
+        "仪表盘",
+        "大屏"
+      ],
+      "en": [
+        "data visualization",
+        "chart",
+        "dashboard",
+        "d3",
+        "plotting library"
+      ]
+    },
+    {
+      "id": "ml",
+      "zh": [
+        "机器学习",
+        "深度学习",
+        "神经网络",
+        "模型训练"
+      ],
+      "en": [
+        "machine learning",
+        "deep learning",
+        "neural network",
+        "pytorch",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "llm",
+      "zh": [
+        "大模型",
+        "大语言模型",
+        "提示词",
+        "智能体"
+      ],
+      "en": [
+        "large language model",
+        "llm",
+        "prompt engineering",
+        "ai agent",
+        "rag"
+      ]
+    },
+    {
+      "id": "pdf",
+      "zh": [
+        "PDF",
+        "文档转换",
+        "电子书"
+      ],
+      "en": [
+        "pdf converter",
+        "pdf editor",
+        "pdf parser",
+        "document conversion"
+      ]
+    },
+    {
+      "id": "slides",
+      "zh": [
+        "PPT",
+        "幻灯片",
+        "演示",
+        "汇报"
+      ],
+      "en": [
+        "presentation",
+        "slide deck",
+        "markdown slides",
+        "marp",
+        "reveal.js"
+      ]
+    },
+    {
+      "id": "office",
+      "zh": [
+        "办公",
+        "表格",
+        "文档",
+        "笔记"
+      ],
+      "en": [
+        "office suite",
+        "spreadsheet",
+        "markdown notes",
+        "note taking",
+        "productivity"
+      ]
+    },
+    {
+      "id": "devtools",
+      "zh": [
+        "开发工具",
+        "命令行",
+        "编辑器",
+        "终端"
+      ],
+      "en": [
+        "developer tools",
+        "cli",
+        "terminal",
+        "code editor",
+        "tui"
+      ]
+    },
+    {
+      "id": "javaweb",
+      "zh": [
+        "Java",
+        "后端",
+        "微服务",
+        "Spring"
+      ],
+      "en": [
+        "java",
+        "spring boot",
+        "microservice",
+        "jvm",
+        "backend framework"
+      ]
+    },
+    {
+      "id": "database",
+      "zh": [
+        "数据库",
+        "向量数据库",
+        "存储引擎"
+      ],
+      "en": [
+        "database",
+        "vector database",
+        "storage engine",
+        "sql",
+        "key value store"
+      ]
+    },
+    {
+      "id": "cloudnative",
+      "zh": [
+        "云原生",
+        "容器",
+        "K8s",
+        "运维"
+      ],
+      "en": [
+        "kubernetes",
+        "cloud native",
+        "container",
+        "devops",
+        "docker"
+      ]
+    },
+    {
+      "id": "security",
+      "zh": [
+        "安全",
+        "加密",
+        "隐私",
+        "渗透"
+      ],
+      "en": [
+        "security",
+        "encryption",
+        "privacy",
+        "penetration testing",
+        "vulnerability"
+      ]
+    },
+    {
+      "id": "frontend",
+      "zh": [
+        "前端",
+        "组件库",
+        "网页"
+      ],
+      "en": [
+        "frontend",
+        "component library",
+        "react",
+        "vue",
+        "css framework"
+      ]
+    },
+    {
+      "id": "mobile",
+      "zh": [
+        "移动端",
+        "安卓",
+        "iOS",
+        "小程序"
+      ],
+      "en": [
+        "android",
+        "ios",
+        "mobile app",
+        "flutter",
+        "react native"
+      ]
+    },
+    {
+      "id": "game",
+      "zh": [
+        "游戏",
+        "游戏引擎",
+        "独立游戏"
+      ],
+      "en": [
+        "game engine",
+        "game development",
+        "indie game",
+        "godot",
+        "unity"
+      ]
+    },
+    {
+      "id": "aiimage",
+      "zh": [
+        "文生图",
+        "图像生成",
+        "绘图"
+      ],
+      "en": [
+        "text to image",
+        "image generation",
+        "diffusion model",
+        "stable diffusion"
+      ]
+    },
+    {
+      "id": "video",
+      "zh": [
+        "视频",
+        "剪辑",
+        "播放器"
+      ],
+      "en": [
+        "video editor",
+        "video player",
+        "ffmpeg",
+        "video processing"
+      ]
+    },
+    {
+      "id": "audio",
+      "zh": [
+        "音频",
+        "音乐",
+        "语音"
+      ],
+      "en": [
+        "audio",
+        "music",
+        "speech recognition",
+        "text to speech",
+        "tts"
+      ]
+    },
+    {
+      "id": "hardware",
+      "zh": [
+        "嵌入式",
+        "单片机",
+        "物联网",
+        "硬件"
+      ],
+      "en": [
+        "embedded",
+        "iot",
+        "microcontroller",
+        "firmware",
+        "arduino"
+      ]
+    },
+    {
+      "id": "scraping",
+      "zh": [
+        "爬虫",
+        "数据采集",
+        "抓取"
+      ],
+      "en": [
+        "web scraping",
+        "crawler",
+        "spider",
+        "data extraction"
+      ]
+    },
+    {
+      "id": "monitor",
+      "zh": [
+        "监控",
+        "可观测性",
+        "日志"
+      ],
+      "en": [
+        "monitoring",
+        "observability",
+        "logging",
+        "metrics",
+        "tracing"
+      ]
+    }
+  ]
+}

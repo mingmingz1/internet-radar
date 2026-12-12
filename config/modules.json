@@ -1,5 +1,14 @@
 {
-  "order": ["hot", "ai", "dsh", "devtools", "ppt", "office", "javaweb", "tech"],
+  "order": [
+    "hot",
+    "ai",
+    "dsh",
+    "devtools",
+    "ppt",
+    "office",
+    "javaweb",
+    "tech"
+  ],
   "modules": {
     "hot": {
       "name": "互联网热点",

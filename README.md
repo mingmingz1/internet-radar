@@ -276,11 +276,15 @@ internet-radar/
 ├── _launcher.ps1        # 启动逻辑（勿改）
 ├── start.sh             # Linux/macOS
 ├── config/
-│   ├── modules.json     # 8 个模块定义
-│   ├── sources.json     # 数据源
+│   ├── domains.json     # ★ 领域配置（唯一事实来源：展示/关键词/分类/配额）
+│   ├── synonyms.json    # ★ 同义词表（搜索时扩展查询）
+│   ├── modules.json     # 由 domains.json 自动派生（保留给旧代码/前端读）
+│   ├── keywords.json    # 全局追加关键词
+│   ├── sources.json     # 数据源（domains 无关键词时用它的内置查询兜底）
 │   └── install.json     # 安装配置（首次运行自动生成）
 ├── scripts/
 │   ├── setup-mcp.js     # 生成 MCP 配置
+│   ├── verify-domains.mjs # 领域配置回归验证（node scripts/verify-domains.mjs）
 │   └── package.js       # 打包分发
 ├── src/
 │   ├── server.js        # 本地服务（零依赖）
@@ -305,6 +309,68 @@ internet-radar/
 | `POST /api/collect/cancel` | 终止采集（杀进程树 + 释放锁） |
 
 MCP 里对应 `radar_collect` 和 `radar_collect_cancel`。采集是独立子进程，终止会真的杀掉进程树。
+
+---
+
+## 领域配置（domains.json）
+
+**`config/domains.json` 是领域配置的唯一事实来源**，取代了原来硬编码在代码里的三张表：
+
+| 原来写在哪 | 现在 | 用户能改吗 |
+| --- | --- | --- |
+| `curate.js` 的 `QUOTA` 常量 | 每个领域的 `quota` | ✅ |
+| `curate.js` 的 `MODULE_KEYWORDS` 正则 | 每个领域的 `classify.strong / weak / languages` | ✅ |
+| `curate.js` 的 `OFF_TOPIC / HOT_ONLY / LIFESTYLE` | 顶层 `globalExclude / hotPatterns / lifestylePatterns` | ✅ |
+| `modules.json` 的展示信息 | 每个领域的 `name/en/icon/color/desc` | ✅ |
+| `sources.json` 的 `github.queries` | 每个领域的 `keywords[]` | ✅ |
+
+### 为什么 `modules.json` 还留着
+
+`modules.json` 保留但**降级为派生文件**：`loadDomains()` / `saveDomains()` 每次都会把它按当前领域配置重新写一遍。
+这样做的理由：
+
+- 前端 `web/src/theme.js`、`render.js`、部分 API 响应仍在读 `{ order, modules }` 这个结构，直接删会连锁改动；
+- 派生而不是删掉，能保证「旧代码读到的永远是当前配置」，不会出现两份配置打架；
+- 用户手改 `modules.json` 会在下次 `loadDomains()` 时被覆盖——这是**有意的**，避免出现「改了没生效」的困惑。
+
+派生规则：只包含 `enabled: true` 的领域；如果一个都没启用，退回全部领域（避免渲染层拿到空 order 崩掉）。
+
+### 分类冲突怎么裁决
+
+一条内容同时命中多个领域时，按以下顺序：
+
+1. **分数高**（`strong` 命中数 × 3 + `weak` 命中数 × 1.2）
+2. **`priority` 小**（用户自建领域默认 100，内置领域 200+ → 新领域天然优先）
+3. **在 `domains` 数组里靠前**
+
+每个领域还有自己的 `minScore`（默认 1.5）：低于阈值视为「没有本领域特征」，走兜底。
+这一条是原实现的致命 bug 修复——原来阈值全局硬编码 1.5，用户新领域的词不在任何规则里，
+得分恒为 0，**所有内容都会被判成 hot**。
+
+### 空态兜底
+
+领域全部禁用 / 删光时不会崩，也不会静默丢数据：
+
+- `deriveModulesConfig()` 退回全部领域（`order` 永不为空）
+- 万一 `order` 真的为空（直接调 `buildEdition` 的场景），采集结果统一落到 `uncategorized` 领域
+
+### 配置接口
+
+| 接口 | 作用 |
+| --- | --- |
+| `GET /api/domains` | 列出全部领域 + 派生的 modules / queries |
+| `POST /api/domains` | 新建领域 |
+| `PATCH /api/domains/:id` | 修改领域（含 classify / quota / minScore / priority / exclude） |
+| `DELETE /api/domains/:id` | 删除领域（至少保留一个） |
+| `POST /api/domains/:id/keywords` | 添加采集关键词 |
+| `DELETE /api/domains/:id/keywords?q=...` | 删除采集关键词（也支持 body `{q}`） |
+| `PATCH /api/domains/:id/keywords` | 改词 / 启停（body `{from, to, enabled}`） |
+| `POST /api/domains/classify` | 分类诊断：给标题看会落到哪个领域、为什么 |
+| `GET /api/domains/meta/patterns` | 查看全局过滤词 |
+| `GET /api/synonyms` | 同义词表 |
+| `PUT /api/synonyms` | 整体保存同义词表 |
+
+回归验证：`node scripts/verify-domains.mjs`（55 项断言，覆盖兜底 / CRUD / 分类 / 空态）。
 
 ---
 

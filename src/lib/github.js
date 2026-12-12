@@ -93,6 +93,11 @@ export async function collectGitHub(config, options) {
     }
   }
 
+  // 逐查询明细：供关键词效果统计使用（哪个词真的抓到了东西）。
+  // 不传 opt.onQueryDone 时行为与原来完全一致，不影响任何现有调用方。
+  const queryStats = [];
+  const onQueryDone = typeof opt.onQueryDone === 'function' ? opt.onQueryDone : null;
+
   for (let i = 0; i < queries.length; i++) {
     const query = queries[i];
     if (i > 0) await sleep(SEARCH_GAP_MS);
@@ -114,13 +119,19 @@ export async function collectGitHub(config, options) {
         added++;
       }
       log(`  GitHub «${query.q}» → ${added} 个`);
+      const stat = { module: query.module || '', q: query.q, raw: items.length, added: added, ok: true };
+      queryStats.push(stat);
+      if (onQueryDone) onQueryDone(stat);
     } catch (err) {
       errors.push(`github:${query.q}: ${err.message}`);
       log(`  GitHub «${query.q}» 失败：${err.message}`);
+      const stat = { module: query.module || '', q: query.q, raw: 0, added: 0, ok: false, error: err.message };
+      queryStats.push(stat);
+      if (onQueryDone) onQueryDone(stat);
     }
   }
 
-  return { items: collected, errors };
+  return { items: collected, errors, queryStats };
 }
 
 /** 仓库年龄（天），从 created_at 算起 */

@@ -183,7 +183,8 @@ const TOOLS = [
   },
   {
     name: 'radar_modules',
-    description: '列出雷达的 8 个模块及各自说明。不确定该搜哪个模块时先调这个。',
+    // 模块数量由 config/domains.json 决定，用户可增删，所以描述里不写死数字
+    description: '列出雷达当前启用的领域（模块）及各自说明。不确定该搜哪个领域时先调这个。',
     inputSchema: { type: 'object', properties: {} }
   },
   {

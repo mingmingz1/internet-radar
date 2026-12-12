@@ -94,7 +94,20 @@ export const api = {
   sources: function () { return req('/sources'); },
   aihot: function (what) { return req('/aihot' + (what ? '?what=' + encodeURIComponent(what) : '')); },
   getKeywords: function () { return req('/keywords'); },
-  saveKeywords: function (body) { return req('/keywords', { method: 'POST', body: body }); }
+  saveKeywords: function (body) { return req('/keywords', { method: 'POST', body: body }); },
+
+  // 领域配置（domains.json）与同义词表（synonyms.json）
+  domains: function () { return req('/domains'); },
+  addDomain: function (body) { return req('/domains', { method: 'POST', body: body }); },
+  updateDomain: function (id, body) { return req('/domains/' + encodeURIComponent(id), { method: 'PATCH', body: body }); },
+  removeDomain: function (id) { return req('/domains/' + encodeURIComponent(id), { method: 'DELETE' }); },
+  addDomainKeyword: function (id, body) { return req('/domains/' + encodeURIComponent(id) + '/keywords', { method: 'POST', body: body }); },
+  removeDomainKeyword: function (id, q) { return req('/domains/' + encodeURIComponent(id) + '/keywords?q=' + encodeURIComponent(q), { method: 'DELETE' }); },
+  updateDomainKeyword: function (id, body) { return req('/domains/' + encodeURIComponent(id) + '/keywords', { method: 'PATCH', body: body }); },
+  domainPatterns: function () { return req('/domains/meta/patterns'); },
+  classifyPreview: function (body) { return req('/domains/classify', { method: 'POST', body: body }); },
+  synonyms: function () { return req('/synonyms'); },
+  saveSynonyms: function (body) { return req('/synonyms', { method: 'PUT', body: body }); }
 };
 
 export function watchJob(jobId, onEvent, onEnd) {

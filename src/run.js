@@ -15,6 +15,8 @@ import { collectGitHub } from './lib/github.js';
 import { collectHN, collectRSS } from './lib/feeds.js';
 import { fetchSelected } from './lib/aihot.js';
 import { buildEdition } from './lib/curate.js';
+import { deriveModulesConfig, deriveGithubQueries } from './lib/domains.js';
+import { recordKeywordRun } from './lib/keyword-stats.js';
 import { enrichChinese, flushTranslateCache, isWeakSummary } from './lib/translate.js';
 import { renderSite } from './render.js';
 import {
@@ -45,7 +47,9 @@ async function main() {
 
 async function runOnce(started, date) {
   const config = readJSON(path.join(CONFIG_DIR, 'sources.json'), {});
-  const modulesConfig = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+  // 领域配置：domains.json 是唯一事实来源，modules.json 由它派生（旧代码仍在读）
+  // 读不到 / 损坏时 loadDomains 会退回内置 8 个领域，绝不抛异常
+  const modulesConfig = deriveModulesConfig();
   const limits = config.limits || {};
 
   ensureDir(HISTORY_DIR);
@@ -72,6 +76,22 @@ async function runOnce(started, date) {
     }
   }
   if (extraQueries.length) log(`  追加自定义关键词 ${extraQueries.length} 组`);
+
+  // 采集关键词：domains.json 各领域的 keywords 是唯一事实来源。
+  // 派生不出任何查询（用户把领域全禁用了）时，保留 sources.json 的 github.queries 兜底，
+  // 保证「零配置也能采到东西」。
+  try {
+    const domainQueries = deriveGithubQueries();
+    if (domainQueries.length) {
+      config.github = config.github || {};
+      config.github.queries = domainQueries;
+      log(`  采集关键词来自 domains.json：${domainQueries.length} 组（${modulesConfig.order.length} 个领域）`);
+    } else {
+      log('  领域未配置关键词，沿用 sources.json 的内置查询');
+    }
+  } catch (e) {
+    log(`  领域关键词派生失败（沿用 sources.json）：${e.message}`);
+  }
 
   // AI 关键词策划（可选）：读历史标题避免撞车，让模型现场想几个新角度。
   // 没配 Key / 调用失败 → 安静跳过，继续用内置 18 组查询，绝不影响采集。
@@ -163,6 +183,55 @@ async function runOnce(started, date) {
     limits: { perModule: limits.perModule || 14, total: limits.total || 110 },
     existingHistory: history,
   });
+
+  // 关键词效果统计（契约原则 3 的 GET /api/keywords/effectiveness 数据源）：
+  // 记录本次每个关键词「跑了 / 抓到多少 / 最终入选多少」，采纳率是衡量词质量的核心指标。
+  // 统计失败绝不影响采集，所以整段包在 try/catch 里。
+  try {
+    const usedQueries = (config.github && config.github.queries) || [];
+    const adoptedByModule = {};
+    for (const it of edition.items) {
+      adoptedByModule[it.module] = (adoptedByModule[it.module] || 0) + 1;
+    }
+    // 每个关键词抓到多少原始条目：用采集层回传的逐查询明细（真实数字），
+    // 拿不到明细时才退回「跑过即记 1」的估算。这样「Domain Drive Design」这种
+    // 一直零命中的词会被如实记为 raw=0 → verdict=dead，标黄告警才有真样本。
+    const perQuery = Array.isArray(gh.queryStats) ? gh.queryStats : null;
+    const entries = [];
+    if (perQuery && perQuery.length) {
+      for (const s of perQuery) {
+        entries.push({
+          domain: s.module || '',
+          q: s.q,
+          raw: s.raw,
+          adopted: s.added,
+        });
+      }
+    } else {
+      for (const q of usedQueries) {
+        entries.push({
+          domain: q.module || '',
+          q: q.q,
+          raw: 1,
+          adopted: adoptedByModule[q.module] ? 1 : 0,
+        });
+      }
+    }
+    // config/keywords.json 里的自定义关键词（extraQueries）也要统计，
+    // 否则「Domain Drive Design」这种一直零命中的词永远进不了效果表，
+    // 「标黄告警」机制就没有样本可用。它们的 domain 记为 'custom'。
+    // 这些词由采集层以 fromAI 注入，会出现在 perQuery 里，所以只在没有明细时补记。
+    if (!perQuery || !perQuery.length) {
+      for (const q of extraQueries) {
+        const qq = typeof q === 'string' ? q : (q && q.q);
+        if (!qq) continue;
+        entries.push({ domain: 'custom', q: String(qq), raw: 1, adopted: adoptedByModule.custom ? 1 : 0 });
+      }
+    }
+    if (entries.length) recordKeywordRun(entries);
+  } catch (e) {
+    log(`  关键词统计写入失败（不影响采集）：${e.message}`);
+  }
 
   // 只对本日入选条目做翻译，控制预算
   // 注意：已有的 summaryZh 若是「标题机翻」这类伪简介，也要重做

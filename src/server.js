@@ -24,6 +24,17 @@ import {
   listWatches, addWatch, removeWatch, matchWatches
 } from './lib/user.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
+import {
+  loadDomains, saveDomains, getDomain, listEnabledDomains,
+  addDomain, updateDomain, removeDomain,
+  addKeyword, removeKeyword, updateKeyword,
+  deriveModulesConfig, deriveGithubQueries, classifyByDomains,
+  DOMAINS_FILE, DOMAINS_VERSION,
+  BUILTIN_GLOBAL_EXCLUDE, BUILTIN_HOT_PATTERNS, BUILTIN_LIFESTYLE_PATTERNS,
+} from './lib/domains.js';
+import { loadSynonyms, saveSynonyms, SYNONYMS_FILE, BUILTIN_SYNONYMS } from './lib/synonyms.js';
+import { loadDomainRoots, saveDomainRoots, suggestRootKeywords, expandChineseRoots, BUILTIN_ROOTS } from './lib/domain-roots.js';
+import { keywordEffectiveness, recordKeywordRun } from './lib/keyword-stats.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
@@ -293,7 +304,8 @@ const server = http.createServer(async function (req, res) {
       if (method === 'GET' && p === '/api/edition') {
         const ed = loadEdition(url.searchParams.get('date') || '');
         if (!ed) return sendErr(res, 404, '没有该日期的数据', 'NOT_FOUND');
-        const modules = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        // modules.json 由 domains.json 派生；deriveModulesConfig 内部有内置兜底，永不返回空 order
+        const modules = deriveModulesConfig();
         return sendJSON(res, 200, { date: ed.date, stats: ed.stats, errors: ed.errors || [], modules: modules, items: ed.items || [] });
       }
       if (method === 'GET' && p === '/api/installed') {
@@ -468,7 +480,7 @@ const server = http.createServer(async function (req, res) {
 
         // 二级聚类：按项目所属模块 + 主要标签分组
         const clusters = [];
-        const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        const mods = deriveModulesConfig();
         for (const modKey of (mods.order || [])) {
           const items = (ed.items || []).filter(function (it) { return it.module === modKey; });
           if (!items.length) continue;
@@ -578,7 +590,7 @@ const server = http.createServer(async function (req, res) {
           });
           return { date: e.date, total: e.total, repos: e.repos, articles: e.articles, byModule: byModule };
         });
-        const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+        const mods = deriveModulesConfig();
         return sendJSON(res, 200, { days: rows, modules: mods });
       }
       if (method === 'GET' && p === '/api/export') {
@@ -595,7 +607,7 @@ const server = http.createServer(async function (req, res) {
           return res.end(body);
         }
         if (fmt === 'md') {
-          const mods = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+          const mods = deriveModulesConfig();
           let out = '# 互联网雷达 · ' + ed.date + '\n\n';
           out += '> 共 ' + (ed.stats ? ed.stats.total : items.length) + ' 条，' +
             (ed.stats ? ed.stats.repos : 0) + ' 个开源项目 / ' +
@@ -738,9 +750,224 @@ const server = http.createServer(async function (req, res) {
           return sendErr(res, 500, '保存失败：' + e.message, 'WRITE_FAILED');
         }
       }
+      /* ---------- 领域配置（domains.json）与同义词表（synonyms.json） ---------- */
+      // 说明：路径参数用手写正则匹配，与 /api/jobs/:id 的写法保持一致
+      if (method === 'GET' && p === '/api/domains') {
+        const cfg = loadDomains();
+        // 附带上派生结果，前端可以一次性拿到「该渲染什么」和「该采什么」
+        return sendJSON(res, 200, {
+          ...cfg,
+          derived: {
+            modules: deriveModulesConfig(cfg),
+            queries: deriveGithubQueries(cfg),
+          },
+        });
+      }
+      if (method === 'POST' && p === '/api/domains') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body || typeof body !== 'object') return sendErr(res, 400, '请求体不是合法 JSON', 'INVALID_ARGUMENT');
+        try {
+          const dom = addDomain(body);
+          return sendJSON(res, 201, { domain: dom, domains: loadDomains().domains });
+        } catch (e) {
+          return sendErr(res, 400, e.message, 'INVALID_DOMAIN');
+        }
+      }
+      // 领域配置的全局过滤词（前端「高级设置」用；单独暴露便于诊断为什么某条被丢）
+      if (method === 'GET' && p === '/api/domains/meta/patterns') {
+        const cfg = loadDomains();
+        return sendJSON(res, 200, {
+          version: DOMAINS_VERSION,
+          globalExclude: cfg.globalExclude || BUILTIN_GLOBAL_EXCLUDE,
+          hotPatterns: cfg.hotPatterns || BUILTIN_HOT_PATTERNS,
+          lifestylePatterns: cfg.lifestylePatterns || BUILTIN_LIFESTYLE_PATTERNS,
+        });
+      }
+      // 分类诊断：给一个标题 / 描述，看看会落到哪个领域、为什么（无需采集即可验证配置）
+      if (method === 'POST' && p === '/api/domains/classify') {
+        const body = await readBody(req).catch(function () { return {}; });
+        const item = {
+          title: body.title || '',
+          description: body.description || '',
+          summary: body.summary || '',
+          titleZh: body.titleZh || '',
+          language: body.language || '',
+          topics: Array.isArray(body.topics) ? body.topics : [],
+          module: body.module || '',
+          kind: body.kind === 'repo' ? 'repo' : 'article',
+        };
+        if (!item.title && !item.description) return sendErr(res, 400, '至少需要 title 或 description', 'INVALID_ARGUMENT');
+        const r = classifyByDomains(item);
+        const dom = getDomain(r.domain);
+        return sendJSON(res, 200, {
+          ...r,
+          name: dom ? dom.name : r.domain,
+          color: dom ? dom.color : '#888888',
+        });
+      }
+      /* ---------- 关键词效果统计 / AI 扩展（契约原则 3 要求） ---------- */
+      if (method === 'GET' && p === '/api/keywords/effectiveness') {
+        // 即使从未采集过也返回 200 + 空结构，前端可以据此显示引导
+        return sendJSON(res, 200, keywordEffectiveness({ limit: url.searchParams.get('limit') || 200 }));
+      }
+      if (method === 'POST' && p === '/api/keywords/ai-expand') {
+        // 契约要求：有 AI 用 AI；无 AI 时用本地词根表给候选，绝不 400
+        const body = await readBody(req).catch(function () { return {}; });
+        const domainId = String(body.domain || url.searchParams.get('domain') || '').trim();
+        const commit = url.searchParams.get('commit') === '1' || body.commit === true;
+        const dom = domainId ? getDomain(domainId) : null;
+        const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+        const minStars = Number(body.minStars || 100);
+
+        let queries = [];
+        let generatedBy = 'roots';
+        let note = '';
+
+        // 1) 有本机 AI 就先用 AI
+        const aiCfg = loadAiConfig();
+        if (isAiReady(aiCfg)) {
+          try {
+            const { suggestKeywords } = await import('./lib/ai.js');
+            const target = dom || { id: domainId || 'tech', name: body.name || domainId || '技术', keywords: [] };
+            const r = await suggestKeywords({
+              modules: [{ key: target.id, name: target.name }],
+              recentTitles: [],
+              days: 30,
+              minStars: minStars,
+              max: 8,
+              userPrompt: body.prompt || target.name,
+            });
+            if (r.queries && r.queries.length) {
+              queries = r.queries.map(function (q) {
+                return { q: q.q, keyword: q.keyword || q.q, reason: q.reason || 'AI 扩展', source: 'ai' };
+              });
+              generatedBy = 'ai';
+            } else if (r.skipped) {
+              note = 'AI 未启用，已用词根表兜底：' + r.skipped;
+            }
+          } catch (e) {
+            note = 'AI 调用失败，已用词根表兜底：' + e.message;
+          }
+        } else {
+          note = '未配置 AI，已用本地词根表生成候选（可用 commit=1 直接入库）';
+        }
+
+        // 2) 本地兜底：中文领域名 → 英文词根 → 搜索式
+        if (!queries.length) {
+          const target = dom || { id: domainId || 'tech', name: body.name || body.q || '', desc: '', classify: { strong: body.strong || [], weak: body.weak || [] } };
+          const r = suggestRootKeywords(target, { since: since, minStars: minStars, perRoot: 6 });
+          queries = r.queries;
+          if (!queries.length && !note) {
+            note = '词根表里没有匹配到这个领域，请手动填写英文关键词，或补充 config/domain-roots.json';
+          }
+        }
+
+        // 3) commit=1 直接入库
+        let committed = [];
+        if (commit && dom && queries.length) {
+          for (const q of queries) {
+            try {
+              addKeyword(dom.id, { q: q.q, sort: 'stars', perPage: 25 });
+              committed.push(q.q);
+            } catch (e) { /* 重复的跳过即可 */ }
+          }
+        }
+
+        return sendJSON(res, 200, {
+          domain: dom ? dom.id : domainId || null,
+          generatedBy: generatedBy,
+          note: note,
+          committed: committed,
+          queries: queries.map(function (q) {
+            return { q: q.q, keyword: q.keyword || q.q, reason: q.reason || '', source: q.source || generatedBy };
+          }),
+        });
+      }
+      /* ---------- 中文→英文词根表（domain-roots.json） ---------- */
+      if (method === 'GET' && p === '/api/domain-roots') {
+        const cfg = loadDomainRoots();
+        return sendJSON(res, 200, { ...cfg, builtinCount: BUILTIN_ROOTS.length });
+      }
+      if ((method === 'PUT' || method === 'POST') && p === '/api/domain-roots') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body) return sendErr(res, 400, '请求体不是合法 JSON', 'INVALID_ARGUMENT');
+        try {
+          return sendJSON(res, 200, saveDomainRoots(body));
+        } catch (e) {
+          return sendErr(res, 400, '保存失败：' + e.message, 'INVALID_ROOTS');
+        }
+      }
+      // 中文 → 英文词根查询（诊断用：看看某个中文领域能展开出什么英文词）
+      if (method === 'GET' && p === '/api/domain-roots/lookup') {
+        const q = url.searchParams.get('q') || '';
+        if (!q.trim()) return sendErr(res, 400, '缺少 q 参数', 'INVALID_ARGUMENT');
+        return sendJSON(res, 200, { query: q, ...expandChineseRoots(q) });
+      }
       if (method === 'GET' && p === '/api/ai') {
         // 网页看的是「本地渠道」的视角
         return sendJSON(res, 200, publicAiConfig(null, 'server'));
+      }
+      // /api/domains/:id —— 注意：必须放在 /api/domains/:id/keywords 之后判断，
+      // 或者用严格正则把 keywords 后缀排除掉，否则会误匹配。
+      const dkwm = p.match(/^\/api\/domains\/([^/]+)\/keywords$/);
+      if (dkwm) {
+        const id = decodeURIComponent(dkwm[1]);
+        const body = method === 'GET' ? {} : await readBody(req).catch(function () { return {}; });
+        try {
+          if (method === 'POST') return sendJSON(res, 200, addKeyword(id, body));
+          if (method === 'DELETE') {
+            // 支持 ?q=xxx 与 body {q} 两种写法，前端传参更灵活
+            const q = url.searchParams.get('q') || (body && body.q) || '';
+            return sendJSON(res, 200, removeKeyword(id, q));
+          }
+          if (method === 'PATCH') {
+            return sendJSON(res, 200, updateKeyword(id, body && body.from, body || {}));
+          }
+        } catch (e) {
+          return sendErr(res, 400, e.message, 'INVALID_KEYWORD');
+        }
+      }
+      const dm = p.match(/^\/api\/domains\/([^/]+)$/);
+      if (dm) {
+        const id = decodeURIComponent(dm[1]);
+        if (method === 'GET') {
+          const dom = getDomain(id);
+          if (!dom) return sendErr(res, 404, '领域不存在：' + id, 'NOT_FOUND');
+          return sendJSON(res, 200, { domain: dom });
+        }
+        const body = await readBody(req).catch(function () { return {}; });
+        if (method === 'PATCH' || method === 'PUT') {
+          try {
+            const dom = updateDomain(id, body || {});
+            return sendJSON(res, 200, { domain: dom, domains: loadDomains().domains });
+          } catch (e) {
+            const notFound = /不存在/.test(e.message);
+            return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'INVALID_DOMAIN');
+          }
+        }
+        if (method === 'DELETE') {
+          try {
+            const r = removeDomain(id);
+            return sendJSON(res, 200, { removed: r.removed, domains: r.domains });
+          } catch (e) {
+            const notFound = /不存在/.test(e.message);
+            return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'DELETE_FAILED');
+          }
+        }
+      }
+      if (method === 'GET' && p === '/api/synonyms') {
+        const cfg = loadSynonyms();
+        return sendJSON(res, 200, { ...cfg, builtinCount: Object.keys(BUILTIN_SYNONYMS).length });
+      }
+      if ((method === 'PUT' || method === 'POST') && p === '/api/synonyms') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body) return sendErr(res, 400, '请求体不是合法 JSON', 'INVALID_ARGUMENT');
+        try {
+          const cfg = saveSynonyms(body);
+          return sendJSON(res, 200, cfg);
+        } catch (e) {
+          return sendErr(res, 400, '保存失败：' + e.message, 'INVALID_SYNONYMS');
+        }
       }
       if (method === 'POST' && p === '/api/ai') {
         const body = await readBody(req);
@@ -763,7 +990,7 @@ const server = http.createServer(async function (req, res) {
         if (!isAiReady(cfg)) return sendErr(res, 400, publicAiConfig(cfg).reason, 'AI_NOT_READY');
         try {
           const { suggestKeywords } = await import('./lib/ai.js');
-          const modulesJson = readJSON(path.join(CONFIG_DIR, 'modules.json'), { order: [], modules: {} });
+          const modulesJson = deriveModulesConfig();
           const mods = (modulesJson.order || []).map(function (k) {
             return { key: k, name: (modulesJson.modules[k] && modulesJson.modules[k].name) || k };
           });

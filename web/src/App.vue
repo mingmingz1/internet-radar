@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, provide } from 'vue';
 import { api, watchJob } from './api.js';
+import { setModuleTheme } from './theme.js';
 import RadarView from './components/RadarView.vue';
 import InstalledView from './components/InstalledView.vue';
 import JobsView from './components/JobsView.vue';
@@ -122,8 +123,22 @@ async function loadStats() {
 
 let healthTimer = null;
 
+/**
+ * 领域主题色：从 /api/domains 读用户配置的颜色。
+ * 读不到就保持 theme.js 里的内置 8 色兜底，界面不会变灰也不会报错。
+ * 这是 Round 1 唯一的「前端接线」——领域管理界面下一轮做。
+ */
+async function loadDomainTheme() {
+  try {
+    const r = await api.domains();
+    setModuleTheme(r);
+    bump(); // 颜色变化后让各视图重算样式
+  } catch (e) { /* 接口不可用时用内置色兜底 */ }
+}
+
 onMounted(async function () {
   await probeHealth();
+  await loadDomainTheme();
   await loadAiFlag();
   // 每 30 秒复查，服务恢复后指示灯自动变绿
   healthTimer = setInterval(probeHealth, 30000);

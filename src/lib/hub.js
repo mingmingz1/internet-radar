@@ -2,73 +2,16 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { DATA_DIR, readJSON, today } from './util.js';
+import { getSynonymMap } from './synonyms.js';
 import { install, planInstall, listInstalled, loadConfig } from './installer.js';
 
 const HISTORY_DIR = path.join(DATA_DIR, 'history');
 const MODULES_FILE = path.join(DATA_DIR, '..', 'config', 'modules.json');
 
 // ===== 同义词表：把用户 / AI 的说法映射到数据里真实存在的词 =====
-const SYNONYMS = {
-  pdf: ['pdf', 'document', '电子书', 'reader'],
-  word: ['word', 'docx', 'document'],
-  excel: ['excel', 'xlsx', '表格', 'spreadsheet', '表单'],
-  ppt: ['ppt', 'slide', 'presentation', '演示', '幻灯片', 'deck', 'keynote', 'marp'],
-  slide: ['slide', 'ppt', '演示', '幻灯片', 'presentation'],
-  office: ['office', '办公', '文档', 'word', 'excel', 'ppt', 'wps'],
-  转换: ['转换', 'convert', '导出', 'export', 'format'],
-  转成: ['转换', 'convert', '导出', 'export'],
-  convert: ['convert', '转换', '导出', 'export'],
-  截图: ['截图', 'screenshot', 'ocr', '剪贴板', 'clipboard'],
-  screenshot: ['screenshot', '截图', 'ocr'],
-  笔记: ['笔记', 'note', 'notion', 'obsidian', 'logseq'],
-  note: ['note', '笔记', 'notion', 'obsidian'],
-  下载: ['下载', 'download', 'aria2', 'idm', 'youtube-dl', 'yt-dlp'],
-  download: ['download', '下载', 'aria2', 'yt-dlp'],
-  ai: ['ai', 'llm', 'gpt', 'agent', '大模型', '智能体', '生成式', 'claude', 'deepseek'],
-  llm: ['llm', 'ai', 'gpt', '大模型', '模型', 'model'],
-  agent: ['agent', '智能体', 'ai', 'dsh', 'mcp', 'automation'],
-  命令行: ['cli', 'terminal', '命令行', 'shell', 'tui', '终端'],
-  cli: ['cli', 'terminal', '命令行', 'shell', 'tui'],
-  编辑器: ['editor', 'ide', '编辑器', 'vim', 'neovim', 'vscode', 'code'],
-  editor: ['editor', 'ide', '编辑器', 'vim', 'vscode', 'code'],
-  数据库: ['database', '数据库', 'sql', 'postgres', 'mysql', 'sqlite', 'redis'],
-  database: ['database', '数据库', 'sql', 'postgres', 'mysql'],
-  前端: ['frontend', '前端', 'react', 'vue', 'svelte', 'css', 'tailwind'],
-  react: ['react', 'vue', '前端', 'frontend', 'next', 'nuxt'],
-  视频: ['video', '视频', 'ffmpeg', '剪辑', '播放器', 'player'],
-  video: ['video', '视频', 'ffmpeg', 'player'],
-  音频: ['audio', '音频', '音乐', 'music', 'ffmpeg', '录音'],
-  图片: ['image', '图片', '照片', 'photo', '压缩', 'compress', '格式转换'],
-  image: ['image', '图片', 'photo', 'compress'],
-  压缩: ['压缩', 'zip', '7z', 'rar', 'compress', 'archive'],
-  搜索: ['search', '搜索', '检索', 'find', 'grep', 'ripgrep'],
-  search: ['search', '搜索', 'find', 'grep', 'ripgrep'],
-  效率: ['productivity', '效率', '提效', 'automation', 'workflow', '自动化'],
-  productivity: ['productivity', '效率', 'automation', 'workflow'],
-  监控: ['monitor', '监控', '性能', 'performance', 'benchmark', 'top', 'htop'],
-  monitor: ['monitor', '监控', 'performance', 'benchmark'],
-  安全: ['security', '安全', '加密', 'encrypt', '密码', 'password', 'vault'],
-  security: ['security', '安全', 'encrypt', 'vault'],
-  网络: ['network', '网络', 'proxy', '代理', 'dns', '抓包', 'capture'],
-  network: ['network', '网络', 'proxy', 'dns', 'capture'],
-  云: ['cloud', '云', 'kubernetes', 'k8s', 'docker', '容器', 'container'],
-  docker: ['docker', 'kubernetes', 'k8s', 'container', '容器', '云原生'],
-  测试: ['test', '测试', 'testing', 'e2e', 'unit'],
-  test: ['test', '测试', 'testing', 'e2e'],
-  部署: ['deploy', '部署', 'ci', 'cd', 'devops', 'pipeline'],
-  deploy: ['deploy', '部署', 'devops', 'ci'],
-  mcp: ['mcp', 'model context protocol', 'agent', 'dsh'],
-  dsh: ['deepseek', 'harness', 'dsh', 'deepseek harness', 'mcp'],
-  java: ['java', 'spring', 'springboot', 'jvm', 'kotlin', 'javaweb'],
-  spring: ['spring', 'springboot', 'java', 'javaweb', 'boot'],
-  rust: ['rust', 'cargo', 'crates', 'rustlang'],
-  go: ['go', 'golang'],
-  python: ['python', 'pip', 'pypi'],
-  git: ['git', 'github', '版本控制', 'version control', 'diff', 'commit'],
-  markdown: ['markdown', 'md', 'mdx', '文档'],
-  api: ['api', 'rest', 'graphql', '接口', 'sdk'],
-  docker: ['docker', 'kubernetes', 'k8s', '容器', 'container', '云原生', 'cloud'],
-};
+// 数据源：config/synonyms.json（用户可编辑，PUT /api/synonyms 保存）。
+// 兜底：文件不存在 / 解析失败 / 结构非法时，loadSynonyms() 会退回 synonyms.js 里的
+// BUILTIN_SYNONYMS 常量副本（即原来硬编码在这里的那张表），搜索扩展功能不中断。
 
 // 停用词：查询里出现但无区分度，直接丢弃
 const STOPWORDS = new Set([
@@ -164,6 +107,8 @@ function slim(it) {
 /** 把一句话拆成「同义词组」：每组内任一词命中即算 */
 export function expandQuery(query) {
   const q = String(query || '').toLowerCase().trim();
+  // 每次调用都重新取一次：用户改了 synonyms.json 无需重启服务
+  const SYNONYMS = getSynonymMap();
   if (!q) return [];
 
   // 1) 先按标点和空白切
