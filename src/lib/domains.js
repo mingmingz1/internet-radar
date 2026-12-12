@@ -310,6 +310,26 @@ function toQuota(input) {
   return { article: num(q.article, DEFAULT_QUOTA.article), repo: num(q.repo, DEFAULT_QUOTA.repo) };
 }
 
+/**
+ * 关键词效果统计（契约 4.4）：{ runs, raw, adopted, lastHitAt }。
+ * zeroStreak 是「连续多少次采集 adopted === 0」的计数，用于判定 verdict: dead。
+ */
+export function toKeywordStats(input) {
+  const s = input && typeof input === 'object' ? input : {};
+  const num = function (v) {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+  };
+  const zs = Number(s.zeroStreak);
+  return {
+    runs: num(s.runs),
+    raw: num(s.raw),
+    adopted: num(s.adopted),
+    lastHitAt: typeof s.lastHitAt === 'string' ? s.lastHitAt.slice(0, 40) : '',
+    zeroStreak: Number.isFinite(zs) && zs >= 0 ? Math.min(999, Math.round(zs)) : 0,
+  };
+}
+
 function toKeyword(input) {
   const k = typeof input === 'string' ? { q: input } : (input && typeof input === 'object' ? input : null);
   if (!k) return null;
@@ -320,6 +340,8 @@ function toKeyword(input) {
     enabled: k.enabled !== false,
     source: str(k.source, 20) || 'manual',
   };
+  // 效果统计：只有真出现过才写，避免把每个内置词都塞一个全 0 的 stats
+  if (k.stats && typeof k.stats === 'object') out.stats = toKeywordStats(k.stats);
   // 采集参数：从 sources.json 迁移过来的查询会带上这两个字段，用于保持原采集行为
   if (k.sort) out.sort = str(k.sort, 20);
   if (k.perPage != null) {
@@ -328,6 +350,34 @@ function toKeyword(input) {
   }
   if (k.createdAt) out.createdAt = str(k.createdAt, 40);
   return out;
+}
+
+/**
+ * 时效准入策略（契约 4.3 的延伸，Round 2 新增）。
+ *
+ * 背景：原 curate.js 的三档星速门槛（365天→300/天、90天→100/天、30天→30/天）
+ * 是给「AI / 开发工具」这类高热度赛道设计的。垂直领域（岩土、水利、测绘、
+ * 医学影像、法律、财会…）的仓库都是「几百星、几年历史、稳定维护」，
+ * 星速永远是个位数，100% 会被清掉——用户建完领域永远看不到内容。
+ *
+ * 所以时效策略改成**按领域可配**：
+ *   strict  —— 现行三档门槛（内置领域默认，保持原有质量）
+ *   relaxed —— 放宽到 age>730 才要求 vel>=20（用户自建领域默认）
+ *   off     —— 完全不看年龄/星速，只保留 stars 底线与 isJunkRepo
+ *
+ * 注意：无论哪种模式，isJunkRepo 都必须照跑——那是质量底线，不是时效策略。
+ */
+export const FRESHNESS_MODES = ['strict', 'relaxed', 'off'];
+/** 内置领域的默认策略：维持原行为 */
+export const DEFAULT_FRESHNESS_BUILTIN = 'strict';
+/** 用户自建领域的默认策略：垂直领域必须放宽，否则永远采不到内容 */
+export const DEFAULT_FRESHNESS_USER = 'relaxed';
+
+/** 规范化 freshness：非法值按 builtin 决定默认值 */
+function toFreshness(input, builtin) {
+  const s = str(input, 10).toLowerCase();
+  if (FRESHNESS_MODES.indexOf(s) !== -1) return s;
+  return builtin ? DEFAULT_FRESHNESS_BUILTIN : DEFAULT_FRESHNESS_USER;
 }
 
 /** 把任意输入整理成一个合法领域；id 不合法时用 fallbackId */
@@ -373,6 +423,8 @@ export function sanitizeDomain(input, fallbackId) {
     priority: Number.isFinite(priority) && priority >= 0
       ? Math.min(999, Math.round(priority))
       : (builtin ? 200 + (CLASSIFY_PRIORITY.indexOf(id) === -1 ? 50 : CLASSIFY_PRIORITY.indexOf(id)) : DEFAULT_PRIORITY),
+    // 时效准入策略：内置默认 strict（维持原行为），自建默认 relaxed（垂直领域要能采到东西）
+    freshness: toFreshness(d.freshness, builtin),
   };
 }
 
@@ -642,6 +694,63 @@ export function getQuotaMap() {
 export function getQuota(id) {
   const d = getDomain(id);
   return (d && d.quota) || { ...DEFAULT_QUOTA };
+}
+
+/**
+ * 时效准入策略表：{ 领域id: 'strict' | 'relaxed' | 'off' }。
+ * curate.js 用它决定某个仓库该按哪套年龄/星速门槛过滤。
+ * 找不到的领域按 strict 处理（保守：不认识的东西不要放宽）。
+ */
+export function getFreshnessMap() {
+  const map = {};
+  for (const d of loadDomains().domains) {
+    map[d.id] = d.freshness || (d.builtin ? DEFAULT_FRESHNESS_BUILTIN : DEFAULT_FRESHNESS_USER);
+  }
+  return map;
+}
+
+/** 单个领域的时效策略（找不到按 strict，永不返回 undefined） */
+export function getFreshness(id) {
+  const d = getDomain(id);
+  if (!d) return DEFAULT_FRESHNESS_BUILTIN;
+  return d.freshness || (d.builtin ? DEFAULT_FRESHNESS_BUILTIN : DEFAULT_FRESHNESS_USER);
+}
+
+/**
+ * 判断一个仓库是否通过「时效准入」。
+ *
+ * 这是从 curate.js 抽出来的纯函数，目的是让它可被单元测试直接覆盖，
+ * 而不必构造整条 buildEdition 流水线。
+ *
+ * @param {number} ageDays 仓库年龄（天）
+ * @param {number} velocity 星速（星/天）
+ * @param {string} mode strict | relaxed | off
+ * @returns {{ pass: boolean, reason: string }}
+ */
+export function freshnessGate(ageDays, velocity, mode) {
+  const age = Number(ageDays);
+  const vel = Number(velocity);
+  const a = Number.isFinite(age) ? age : 9999;
+  const v = Number.isFinite(vel) ? vel : 0;
+
+  // off：完全不看年龄与星速（stars 底线和 isJunkRepo 在别处照常生效）
+  if (mode === 'off') return { pass: true, reason: 'off' };
+
+  // relaxed：只对「非常老且几乎不动」的仓库设一道很低的门槛
+  if (mode === 'relaxed') {
+    if (a > 730 && v < 20) return { pass: false, reason: 'relaxed:age>730&vel<20' };
+    return { pass: true, reason: 'relaxed' };
+  }
+
+  // strict：现行三档门槛，原样保留
+  if (a > 365) {
+    if (v < 300) return { pass: false, reason: 'strict:age>365&vel<300' };
+  } else if (a > 90) {
+    if (v < 100) return { pass: false, reason: 'strict:age>90&vel<100' };
+  } else if (a > 30) {
+    if (v < 30) return { pass: false, reason: 'strict:age>30&vel<30' };
+  }
+  return { pass: true, reason: 'strict' };
 }
 
 /* ------------------------------------------------------------------ */

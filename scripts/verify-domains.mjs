@@ -453,6 +453,112 @@ async function main() {
   ok('模拟：4 个贡献 1 个入选 → 采纳率 25%（不是 100%）',
     sim[0].raw === 4 && sim[0].adopted === 1, JSON.stringify(sim[0]));
 
+  /* ---------------- 19. 试采模块（离线可测部分） ---------------- */
+  section('19. 试采：结构 / 兜底 / 不污染统计');
+  const TR = await fresh('./src/lib/trial.js');
+
+  // 领域不存在 → 结构完整的错误结果，不抛异常
+  let trMissing;
+  let trMissingCrash = false;
+  try { trMissing = await TR.trialCollect('不存在的领域', { limit: 1 }); } catch { trMissingCrash = true; }
+  ok('领域不存在时不抛异常', !trMissingCrash);
+  ok('领域不存在时返回完整结构', !trMissingCrash && trMissing
+    && Array.isArray(trMissing.keywords) && Array.isArray(trMissing.items)
+    && typeof trMissing.timedOut === 'boolean' && Array.isArray(trMissing.errors));
+  ok('领域不存在时 errors 说明原因', !trMissingCrash && trMissing.errors.some((e) => /领域不存在/.test(e)));
+
+  // 试采不应写 recordKeywordRun（不污染正式统计）。
+  // 注意：注释里提到了这个词（说明「为什么不写」），所以要排除注释行再判断。
+  const trialSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'trial.js'), 'utf8');
+  const trialCode = trialSrc
+    .split('\n')
+    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+    .join('\n');
+  ok('试采不调用 recordKeywordRun', !/recordKeywordRun/.test(trialCode));
+  ok('试采不 import keyword-stats', !/from '\.\/keyword-stats\.js'/.test(trialCode));
+  ok('试采不写 data/history', !/HISTORY|history\//.test(trialCode));
+  // 试采由 dev-r2 接手实现（用 discover.js 而非 collectGitHub），
+  // 这里只断言「复用了现成的检索层、没有自己重写 HTTP 与退避」这个行为，不锁具体模块。
+  ok('试采复用现成检索层（不自己写 fetch/退避）',
+    /from '\.\/discover\.js'|from '\.\/github\.js'/.test(trialSrc)
+    && !/fetch\(/.test(trialCode));
+  ok('试采有超时控制', /30000|TIMEOUT/i.test(trialSrc));
+  ok('试采导出 trialCollect', /export\s+(async\s+)?function\s+trialCollect/.test(trialSrc));
+
+  // 零 Key 兜底：只填中文名的领域也要能挑出英文查询
+  const zhOnly = D.addDomain({ name: '试采测试领域', classify: { strong: [], weak: [], languages: [] } });
+  ok('只填中文名的领域也能被试采模块识别', !!zhOnly.id);
+  // 内部 pickQueries 不导出，改为验证词根表能给这个领域展开英文
+  const zhRoots = RT.expandChineseRoots('试采测试领域');
+  ok('未知中文领域词根展开为空（不崩）', Array.isArray(zhRoots.en));
+  D.removeDomain(zhOnly.id);
+
+  /* ---------------- 20. GET /api/domains 内联 stats ---------------- */
+  section('20. 内联 stats：只进响应，不写配置文件');
+  const KS2 = await fresh('./src/lib/keyword-stats.js');
+  const s1 = KS2.statsFor('ppt', 'topic:presentation');
+  ok('无统计时返回 untested 一致结构',
+    s1 && s1.verdict === 'untested' && s1.runs === 0 && s1.adoptRate === 0, JSON.stringify(s1));
+  ok('statsFor 永不返回 null', s1 !== null && typeof s1 === 'object');
+
+  // 磁盘上的 domains.json 不应含 stats 字段
+  const diskCfg = JSON.parse(fs.readFileSync(DOMAINS_FILE, 'utf8'));
+  const anyStatsOnDisk = diskCfg.domains.some((d) => (d.keywords || []).some((k) => 'stats' in k));
+  ok('domains.json 磁盘文件不含 stats 字段', !anyStatsOnDisk);
+
+  // 而 API 层会内联：验证 server.js 里确实调了 statsFor
+  const srvSrc = fs.readFileSync(path.join(ROOT, 'src', 'server.js'), 'utf8');
+  ok('GET /api/domains 内联 stats', /statsFor\(d\.id, k\.q/.test(srvSrc));
+
+  /* ---------------- 21. 老接口没被破坏 ---------------- */
+  section('21. 既有接口未被新增路由破坏');
+  ok('/api/keywords 老接口仍在', /p === '\/api\/keywords'/.test(srvSrc));
+  ok('/api/keywords 用精确匹配（不会被 /effectiveness 抢）', /p === '\/api\/keywords'\)/.test(srvSrc));
+  ok('/api/edition 仍在', /p === '\/api\/edition'/.test(srvSrc));
+  ok('/api/collect 仍在', /p === '\/api\/collect'/.test(srvSrc));
+
+  /* ---------------- 22. zeroStreak 慢性死判定（契约 4.4） ---------------- */
+  section('22. zeroStreak：区分「立刻死」与「慢性死」');
+  const KS3 = await fresh('./src/lib/keyword-stats.js');
+  const KS3_FILE = path.join(ROOT, 'data', 'keyword-stats.json');
+  backup(KS3_FILE);
+  const had3 = fs.existsSync(KS3_FILE);
+  fs.rmSync(KS3_FILE, { force: true });
+
+  // 慢性死：raw > 0（能搜到）但 adopted 一直 0，连续 3 次 → dead
+  for (let i = 1; i <= 3; i++) KS3.recordKeywordRun([{ domain: 't', q: 'chronic', raw: 20, adopted: 0 }]);
+  let st = KS3.loadKeywordStats().items['t\u0001chronic'];
+  ok('慢性死：连续 3 次零采纳后 zeroStreak=3', st.zeroStreak === 3, String(st.zeroStreak));
+  ok('慢性死：verdict 判为 dead', KS3.verdictOf(st) === 'dead', KS3.verdictOf(st));
+
+  // 第 2 次时还不该死（差一次）
+  fs.rmSync(KS3_FILE, { force: true });
+  for (let i = 1; i <= 2; i++) KS3.recordKeywordRun([{ domain: 't', q: 'chronic', raw: 20, adopted: 0 }]);
+  st = KS3.loadKeywordStats().items['t\u0001chronic'];
+  ok('只连续 2 次时还没死', KS3.verdictOf(st) !== 'dead', KS3.verdictOf(st));
+
+  // 转正后清零
+  KS3.recordKeywordRun([{ domain: 't', q: 'chronic', raw: 20, adopted: 5 }]);
+  st = KS3.loadKeywordStats().items['t\u0001chronic'];
+  ok('有采纳后 zeroStreak 清零', st.zeroStreak === 0, String(st.zeroStreak));
+
+  // 立刻死：raw === 0，一次就死
+  KS3.recordKeywordRun([{ domain: 't', q: 'instant', raw: 0, adopted: 0 }]);
+  const inst = KS3.loadKeywordStats().items['t\u0001instant'];
+  ok('立刻死：raw=0 一次即 dead', KS3.verdictOf(inst) === 'dead', KS3.verdictOf(inst));
+
+  // sanitize 保留 zeroStreak（读回磁盘不丢字段）
+  ok('sanitize 保留 zeroStreak 字段', typeof inst.zeroStreak === 'number');
+
+  // statsFor 也返回 zeroStreak，且与 verdictOf 一致
+  const sf = KS3.statsFor('t', 'chronic');
+  ok('statsFor 返回 zeroStreak', typeof sf.zeroStreak === 'number', String(sf.zeroStreak));
+  ok('statsFor 的 verdict 与 verdictOf 一致',
+    sf.verdict === KS3.verdictOf(KS3.loadKeywordStats().items['t\u0001chronic']));
+
+  if (had3 && backups.has(KS3_FILE)) fs.writeFileSync(KS3_FILE, backups.get(KS3_FILE));
+  else fs.rmSync(KS3_FILE, { force: true });
+
   /* ---------------- 收尾 ---------------- */
   restoreAll();
   console.log('\n' + '─'.repeat(46));

@@ -34,7 +34,8 @@ import {
 } from './lib/domains.js';
 import { loadSynonyms, saveSynonyms, SYNONYMS_FILE, BUILTIN_SYNONYMS } from './lib/synonyms.js';
 import { loadDomainRoots, saveDomainRoots, suggestRootKeywords, expandChineseRoots, BUILTIN_ROOTS } from './lib/domain-roots.js';
-import { keywordEffectiveness, recordKeywordRun } from './lib/keyword-stats.js';
+import { keywordEffectiveness, recordKeywordRun, loadKeywordStats, statsFor } from './lib/keyword-stats.js';
+import { trialCollect } from './lib/trial.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
@@ -754,9 +755,22 @@ const server = http.createServer(async function (req, res) {
       // 说明：路径参数用手写正则匹配，与 /api/jobs/:id 的写法保持一致
       if (method === 'GET' && p === '/api/domains') {
         const cfg = loadDomains();
+        // 关键词统计内联进响应：前端一个请求就能拿到「配了什么词 + 这些词效果如何」。
+        // 注意 stats 只在响应里内联，**不写进 domains.json**——配置文件保持干净，
+        // 采集时的高频统计只落 data/keyword-stats.json。
+        const kwStats = loadKeywordStats();
+        const domains = cfg.domains.map(function (d) {
+          return {
+            ...d,
+            keywords: (d.keywords || []).map(function (k) {
+              return { ...k, stats: statsFor(d.id, k.q, kwStats) };
+            }),
+          };
+        });
         // 附带上派生结果，前端可以一次性拿到「该渲染什么」和「该采什么」
         return sendJSON(res, 200, {
           ...cfg,
+          domains: domains,
           derived: {
             modules: deriveModulesConfig(cfg),
             queries: deriveGithubQueries(cfg),
@@ -804,6 +818,29 @@ const server = http.createServer(async function (req, res) {
           name: dom ? dom.name : r.domain,
           color: dom ? dom.color : '#888888',
         });
+      }
+      /* ---------- 领域试采（trial）：POST /api/domains/:id/trial ---------- */
+      // 必须放在通用 /api/domains/:id 匹配器之前，否则会被它先吃掉请求体
+      {
+        const m = p.match(/^\/api\/domains\/([^/]+)\/trial$/);
+        if (method === 'POST' && m) {
+          const body = await readBody(req).catch(function () { return {}; });
+          const limit = Number(body.limit || url.searchParams.get('limit') || 2);
+          try {
+            const r = await trialCollect(decodeURIComponent(m[1]), { limit: limit });
+            // 领域不存在时用 404，其它情况（含超时）一律 200 —— 超时不是错误
+            if (r.errors.length === 1 && /领域不存在/.test(r.errors[0])) {
+              return sendErr(res, 404, r.errors[0], 'DOMAIN_NOT_FOUND');
+            }
+            return sendJSON(res, 200, r);
+          } catch (e) {
+            // 试采绝不应该 500：兜底成一个结构完整的空结果
+            return sendJSON(res, 200, {
+              domain: decodeURIComponent(m[1]), name: '', keywords: [], items: [],
+              timedOut: false, elapsedMs: 0, errors: ['试采失败：' + e.message],
+            });
+          }
+        }
       }
       /* ---------- 关键词效果统计 / AI 扩展（契约原则 3 要求） ---------- */
       if (method === 'GET' && p === '/api/keywords/effectiveness') {

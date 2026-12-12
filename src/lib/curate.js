@@ -3,7 +3,7 @@ import { cleanText, hashId, truncate } from './util.js';
 import { repoHeat, repoAgeDays, starVelocity } from './github.js';
 import {
   classifyByDomains, getQuotaMap, deriveModulesConfig, hasClassifyRules,
-  getGlobalPatterns, DEFAULT_QUOTA, DEFAULT_MIN_SCORE,
+  getGlobalPatterns, getFreshnessMap, freshnessGate, DEFAULT_QUOTA, DEFAULT_MIN_SCORE,
 } from './domains.js';
 
 const TAG_RULES = [
@@ -521,6 +521,18 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
   // 全局过滤词（domains.json 可配）+ 配额表（domains.json 可配），内置兜底
   const pats = currentPatterns();
   const quotaMap = currentQuota();
+  // 时效准入策略表（domains.json 可配）：内置领域 strict，自建领域 relaxed。
+  // 为什么需要它：原来的三档星速门槛是给高热度赛道设计的，垂直领域
+  // （岩土 / 水利 / 医学影像…）的仓库星速永远是个位数，会被 100% 清掉，
+  // 用户建完领域永远看不到内容。详见 domains.js 的 FRESHNESS_MODES 注释。
+  let freshnessMap = {};
+  try {
+    freshnessMap = getFreshnessMap();
+  } catch { freshnessMap = {}; }
+  const freshnessOf = function (moduleId) {
+    const m = freshnessMap[moduleId];
+    return m === 'off' || m === 'relaxed' ? m : 'strict';
+  };
 
   for (let raw of [...repos, ...articles]) {
     const url = normalizeUrl(raw.url);
@@ -528,17 +540,13 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
 
     /* ---- 时效准入：这是「要新」的第一道硬门槛 ---- */
     if (raw.kind === 'repo') {
+      // 质量底线：所有领域、所有时效策略下都必须过，不受 freshness 影响
       if (isJunkRepo(raw)) continue;
       const age = repoAgeDays(raw);
       const vel = starVelocity(raw);
-      // 分档准入：越老的项目，要求越猛的星速才配占一个位置
-      if (age > 365) {
-        if (vel < 300) continue; // 一年以上：除非真在爆发，否则淘汰
-      } else if (age > 90) {
-        if (vel < 100) continue;
-      } else if (age > 30) {
-        if (vel < 30) continue;
-      }
+      // 分档准入：越老的项目，要求越猛的星速才配占一个位置。
+      // 具体门槛由该领域的 freshness 策略决定（strict 沿用原三档，relaxed/off 放宽）。
+      if (!freshnessGate(age, vel, freshnessOf(raw.module)).pass) continue;
       raw = { ...raw, repoAge: Math.round(age), velocity: Math.round(vel) };
     } else {
       const pub = raw.publishedAt ? Date.parse(raw.publishedAt) : null;

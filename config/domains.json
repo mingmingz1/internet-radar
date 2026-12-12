@@ -121,7 +121,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 207
+      "priority": 207,
+      "freshness": "strict"
     },
     {
       "id": "ai",
@@ -213,7 +214,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 203
+      "priority": 203,
+      "freshness": "strict"
     },
     {
       "id": "dsh",
@@ -277,7 +279,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 202
+      "priority": 202,
+      "freshness": "strict"
     },
     {
       "id": "devtools",
@@ -354,7 +357,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 204
+      "priority": 204,
+      "freshness": "strict"
     },
     {
       "id": "ppt",
@@ -413,7 +417,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 200
+      "priority": 200,
+      "freshness": "strict"
     },
     {
       "id": "office",
@@ -480,7 +485,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 201
+      "priority": 201,
+      "freshness": "strict"
     },
     {
       "id": "javaweb",
@@ -544,7 +550,8 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 205
+      "priority": 205,
+      "freshness": "strict"
     },
     {
       "id": "tech",
@@ -636,7 +643,53 @@
       },
       "exclude": [],
       "minScore": 1.5,
-      "priority": 206
+      "priority": 206,
+      "freshness": "strict"
+    },
+    {
+      "id": "d-probe-geo",
+      "name": "岩土工程",
+      "en": "岩土工程",
+      "icon": "•",
+      "color": "#888888",
+      "desc": "",
+      "enabled": true,
+      "builtin": false,
+      "keywords": [
+        {
+          "q": "geotech",
+          "enabled": true,
+          "source": "manual"
+        },
+        {
+          "q": "geotechnical",
+          "enabled": true,
+          "source": "manual"
+        }
+      ],
+      "classify": {
+        "strong": [
+          "岩土",
+          "边坡",
+          "基坑",
+          "geotech",
+          "geotechnical",
+          "slope stability"
+        ],
+        "weak": [
+          "土工",
+          "地基"
+        ],
+        "languages": []
+      },
+      "quota": {
+        "article": 6,
+        "repo": 8
+      },
+      "exclude": [],
+      "minScore": 1.5,
+      "priority": 100,
+      "freshness": "relaxed"
     }
   ]
 }

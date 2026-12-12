@@ -106,6 +106,30 @@ export const api = {
   updateDomainKeyword: function (id, body) { return req('/domains/' + encodeURIComponent(id) + '/keywords', { method: 'PATCH', body: body }); },
   domainPatterns: function () { return req('/domains/meta/patterns'); },
   classifyPreview: function (body) { return req('/domains/classify', { method: 'POST', body: body }); },
+
+  /**
+   * 立即试采：只跑这个领域的 1-2 个关键词，30 秒硬超时。
+   * 传 id 走已保存的领域；传 draft（{name, keywords, classify...}）可以直接试采还没保存的草稿。
+   * 返回 { domain, keywords, items[], timedOut, elapsedMs, errors[], note, fromRoots, droppedChinese }
+   */
+  trialCollect: function (idOrDraft, opts) {
+    const o = opts || {};
+    const body = { limit: o.limit || 2 };
+    if (idOrDraft && typeof idOrDraft === 'object') body.draft = idOrDraft;
+    const id = typeof idOrDraft === 'string' ? idOrDraft : (idOrDraft && idOrDraft.id) || '';
+    // 草稿没有 id 时用占位 id，后端会以 body.draft 为准
+    return req('/domains/' + encodeURIComponent(id || '_draft') + '/trial', { method: 'POST', body: body });
+  },
+
+  /** 采集诊断：这个领域为什么采不到内容（6 个断点，用人话说明） */
+  diagnoseDomain: function (id) { return req('/domains/' + encodeURIComponent(id) + '/diagnose'); },
+
+  /** 关键词效果统计：{ empty, total, summary, items[] }。empty=true 是正常状态（还没采集过） */
+  keywordEffectiveness: function () { return req('/keywords/effectiveness'); },
+
+  /** AI 扩展关键词；无 Key 时返回词根表候选（不是错误） */
+  aiExpandKeywords: function (body) { return req('/keywords/ai-expand', { method: 'POST', body: body || {} }); },
+
   synonyms: function () { return req('/synonyms'); },
   saveSynonyms: function (body) { return req('/synonyms', { method: 'PUT', body: body }); }
 };

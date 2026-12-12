@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-12T10:52:08.245Z",
+  "items": {
+    "tech\u0001Domain Drive Design": {
+      "runs": 1,
+      "raw": 14,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "Domain Drive Design"
+    },
+    "tech\u0001ppt": {
+      "runs": 1,
+      "raw": 25,
+      "adopted": 1,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "ppt"
+    },
+    "tech\u0001power point": {
+      "runs": 1,
+      "raw": 22,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "power point"
+    },
+    "ai\u0001created:>=2026-11-04 stars:>800": {
+      "runs": 1,
+      "raw": 30,
+      "adopted": 4,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "ai",
+      "q": "created:>=2026-11-04 stars:>800"
+    },
+    "ai\u0001created:>=2026-09-05 stars:>3000": {
+      "runs": 1,
+      "raw": 25,
+      "adopted": 4,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "ai",
+      "q": "created:>=2026-09-05 stars:>3000"
+    },
+    "ai\u0001topic:ai-agents created:>=2026-09-05 stars:>400": {
+      "runs": 1,
+      "raw": 15,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "ai",
+      "q": "topic:ai-agents created:>=2026-09-05 stars:>400"
+    },
+    "dsh\u0001created:>=2026-09-05 stars:>300": {
+      "runs": 1,
+      "raw": 0,
+      "adopted": 0,
+      "lastHitAt": "",
+      "domain": "dsh",
+      "q": "created:>=2026-09-05 stars:>300"
+    },
+    "dsh\u0001topic:mcp created:>=2026-06-07 stars:>300": {
+      "runs": 1,
+      "raw": 18,
+      "adopted": 2,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "dsh",
+      "q": "topic:mcp created:>=2026-06-07 stars:>300"
+    },
+    "dsh\u0001deepseek harness": {
+      "runs": 1,
+      "raw": 13,
+      "adopted": 3,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "dsh",
+      "q": "deepseek harness"
+    },
+    "devtools\u0001created:>=2026-09-05 stars:>800": {
+      "runs": 1,
+      "raw": 0,
+      "adopted": 0,
+      "lastHitAt": "",
+      "domain": "devtools",
+      "q": "created:>=2026-09-05 stars:>800"
+    },
+    "devtools\u0001topic:developer-tools created:>=2026-06-07 stars:>500": {
+      "runs": 1,
+      "raw": 18,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "devtools",
+      "q": "topic:developer-tools created:>=2026-06-07 stars:>500"
+    },
+    "ppt\u0001topic:presentation stars:>150": {
+      "runs": 1,
+      "raw": 23,
+      "adopted": 3,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "ppt",
+      "q": "topic:presentation stars:>150"
+    },
+    "ppt\u0001markdown slides created:>=2025-12-04 stars:>200": {
+      "runs": 1,
+      "raw": 0,
+      "adopted": 0,
+      "lastHitAt": "",
+      "domain": "ppt",
+      "q": "markdown slides created:>=2025-12-04 stars:>200"
+    },
+    "office\u0001created:>=2026-06-07 stars:>500": {
+      "runs": 1,
+      "raw": 9,
+      "adopted": 1,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "office",
+      "q": "created:>=2026-06-07 stars:>500"
+    },
+    "office\u0001topic:productivity stars:>1500": {
+      "runs": 1,
+      "raw": 24,
+      "adopted": 1,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "office",
+      "q": "topic:productivity stars:>1500"
+    },
+    "javaweb\u0001topic:spring-boot stars:>400": {
+      "runs": 1,
+      "raw": 0,
+      "adopted": 0,
+      "lastHitAt": "",
+      "domain": "javaweb",
+      "q": "topic:spring-boot stars:>400"
+    },
+    "javaweb\u0001created:>=2025-12-04 stars:>300": {
+      "runs": 1,
+      "raw": 18,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "javaweb",
+      "q": "created:>=2025-12-04 stars:>300"
+    },
+    "tech\u0001created:>=2026-11-04 stars:>500": {
+      "runs": 1,
+      "raw": 0,
+      "adopted": 0,
+      "lastHitAt": "",
+      "domain": "tech",
+      "q": "created:>=2026-11-04 stars:>500"
+    },
+    "tech\u0001topic:database created:>=2025-12-04 stars:>800": {
+      "runs": 1,
+      "raw": 13,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "topic:database created:>=2025-12-04 stars:>800"
+    },
+    "tech\u0001topic:wasm stars:>1500": {
+      "runs": 1,
+      "raw": 14,
+      "adopted": 0,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "topic:wasm stars:>1500"
+    },
+    "tech\u0001topic:rust created:>=2026-09-05 stars:>500": {
+      "runs": 1,
+      "raw": 7,
+      "adopted": 4,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "topic:rust created:>=2026-09-05 stars:>500"
+    },
+    "tech\u0001created:>=2026-12-05 stars:>=200": {
+      "runs": 1,
+      "raw": 37,
+      "adopted": 14,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "created:>=2026-12-05 stars:>=200"
+    },
+    "tech\u0001created:>=2026-11-12 stars:>=200": {
+      "runs": 1,
+      "raw": 11,
+      "adopted": 3,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "created:>=2026-11-12 stars:>=200"
+    },
+    "tech\u0001created:>=2026-09-13 stars:>=200": {
+      "runs": 1,
+      "raw": 10,
+      "adopted": 1,
+      "lastHitAt": "2026-12-12T10:52:08.245Z",
+      "domain": "tech",
+      "q": "created:>=2026-09-13 stars:>=200"
+    }
+  }
+}
