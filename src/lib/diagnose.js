@@ -20,6 +20,9 @@ import path from 'node:path';
 import { DATA_DIR, readJSON } from './util.js';
 import { expandChineseRoots } from './domain-roots.js';
 import { loadKeywordStats, statsFor } from './keyword-stats.js';
+// 资讯源也是采集来源（Round 4 C4）：诊断必须知道它，否则「0 关键词 + 3 资讯源」
+// 会被误判成「采不到内容」。
+import { loadFeeds, feedBelongsTo } from './sources.js';
 
 const HISTORY_DIR = path.join(DATA_DIR, 'history');
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -137,6 +140,23 @@ export function diagnoseDomain(domain, opts) {
   const latest = history[0] || null;
   const collected = latest ? latest.collected : 0;
 
+  /**
+   * 该领域名下的资讯源数量（Round 4 C4）。
+   *
+   * 为什么必须有：Round 3 之后「资讯源」也是一条采集来源，但 diagnose 只统计关键词。
+   * 结果一个「0 个关键词 + 3 个资讯源、实际入选 14 条」的领域被诊断成
+   * 「采不到内容 / 不会为它搜索任何内容」——Round 4 造出了「有源却说没源」的反向误导。
+   * 有资讯源时不能报 bad，要降级成「只靠资讯源采集」的提示。
+   */
+  const feedCount = (function () {
+    try {
+      const all = loadFeeds().feeds;
+      return all.filter(function (f) {
+        return f.enabled !== false && feedBelongsTo(f, id);
+      }).length;
+    } catch { return 0; }
+  })();
+
   /* ---------- 断点 1：没配 query ---------- */
   if (!keywords.length) {
     // 领域名 / 描述本身是中文时，给出可点的英文候选（零 Key 兜底的核心价值）
@@ -144,14 +164,28 @@ export function diagnoseDomain(domain, opts) {
     try {
       suggest = expandChineseRoots([d.name, d.desc].filter(Boolean).join(' ')).en.slice(0, 4);
     } catch { suggest = []; }
-    add('no-keyword', '这个领域还没有配置关键词，采集时不会为它搜索任何内容。', {
-      suggest: suggest,
-      action: 'trial',
-    });
-    if (suggest.length) {
-      suggestions.push('点「立即试采」可以直接用词根表生成的英文词（' + suggest.join(' / ') + '）先看看效果。');
+    if (feedCount > 0) {
+      // 有资讯源：这不是「采不到内容」，只是没有 GitHub 关键词。
+      // 用 info 级提示，且不参与 bad 判定（下面 status 用 hasInfoOnly 排除）。
+      add('no-keyword-feed-only',
+        '这个领域没有配置 GitHub 关键词，采集时只靠 ' + feedCount + ' 个资讯源拿文章，'
+        + '不会搜索开源项目。想要项目内容，可以加几个英文关键词。', {
+          level: 'info',
+          feedCount: feedCount,
+          suggest: suggest,
+          action: 'trial',
+        });
+      suggestions.push('想要 GitHub 项目内容：在关键词面板加 1-2 个英文词（比如上面这些候选）。');
     } else {
-      suggestions.push('在关键词面板里给这个领域加一个英文关键词，例如 geotech。');
+      add('no-keyword', '这个领域还没有配置关键词，采集时不会为它搜索任何内容。', {
+        suggest: suggest,
+        action: 'trial',
+      });
+      if (suggest.length) {
+        suggestions.push('点「立即试采」可以直接用词根表生成的英文词（' + suggest.join(' / ') + '）先看看效果。');
+      } else {
+        suggestions.push('在关键词面板里给这个领域加一个英文关键词，例如 geotech。');
+      }
     }
   }
 
@@ -293,7 +327,16 @@ export function diagnoseDomain(domain, opts) {
     suggestions.push('再采集一次，或者把关键词放宽一点（降低星数门槛）。');
   }
 
-  const status = collected > 0 ? (reasons.length ? 'warn' : 'ok') : (reasons.length ? 'bad' : 'idle');
+  /**
+   * 状态判定（C4）。
+   * level:'info' 的提示（「没有关键词，只靠 N 个资讯源采集」）不算问题——
+   * 它只是说明采集来源有限，不代表采不到内容。原来的 `reasons.length ? 'bad'`
+   * 会把这种正常情况判成「采不到内容」，而实际入选了 14 条。
+   */
+  const problems = reasons.filter(function (r) { return r.level !== 'info'; });
+  const status = collected > 0
+    ? (problems.length ? 'warn' : 'ok')
+    : (problems.length ? 'bad' : 'idle');
 
   return {
     domain: id,
@@ -304,7 +347,9 @@ export function diagnoseDomain(domain, opts) {
     // 最近几期的入选数，前端可以画个小趋势
     history: history,
     status: status,
-    healthy: reasons.length === 0,
+    // 该领域名下的资讯源数量：前端和关键词数并列显示，说明「采集来源有哪些」
+    feedCount: feedCount,
+    healthy: problems.length === 0,
     reasons: reasons,
     suggestions: suggestions.slice(0, 5),
     // 关键词层面的明细：前端不用再算一遍

@@ -40,7 +40,7 @@ import { trialCollect } from './lib/trial.js';
 import { diagnoseDomain } from './lib/diagnose.js';
 import {
   loadFeeds, getFeed, addFeed, updateFeed, removeFeed,
-  discoverFeeds, testFeed, restoreBuiltinFeeds,
+  discoverFeeds, testFeed, restoreBuiltinFeeds, feedBelongsTo,
 } from './lib/sources.js';
 import {
   suggestFeedsForDomain, applySuggestedFeeds, verifyDomainFeeds,
@@ -776,14 +776,17 @@ const server = http.createServer(async function (req, res) {
         // 归属到各领域的资讯源数量（Round 4）：卡片上要显示「N 个资讯源」。
         // 同样只内联、不落盘：feeds.json 才是唯一事实来源，避免两处数据打架。
         // 口径 = **该领域名下的全部源**（含已禁用的）。这与点进去看到的列表一致：
-        // 卡片说「3 个资讯源」，点进去就该正好是 3 行。如果这里只算启用的，
-        // 禁用过一个源后卡片会显示 2、列表里却是 3 行，用户会以为哪边算错了。
-        // 启用/禁用状态由列表里每行的徽标表达，不需要在数量上再做一次减法。
+        // 卡片说「3 个资讯源」，点进去就该正好是 3 行。
+        // 用 feedBelongsTo 而不是比较 f.domain：一个源可以同时归属多个领域
+        // （ScienceDaily 地球科学被 earth/water/gis 共享），只比 domain 会让
+        // 后订阅的领域永远显示 0 个源（C2）。
         const feedCounts = {};
         try {
-          for (const f of loadFeeds().feeds) {
-            if (!f.domain) continue;
-            feedCounts[f.domain] = (feedCounts[f.domain] || 0) + 1;
+          const allFeeds = loadFeeds().feeds;
+          for (const d of cfg.domains) {
+            let n = 0;
+            for (const f of allFeeds) if (feedBelongsTo(f, d.id)) n++;
+            if (n) feedCounts[d.id] = n;
           }
         } catch { /* 源配置读不到就不显示数量，不影响领域列表 */ }
         const domains = cfg.domains.map(function (d) {
@@ -1175,7 +1178,14 @@ const server = http.createServer(async function (req, res) {
         if (method === 'DELETE') {
           try {
             const r = removeDomain(id);
-            return sendJSON(res, 200, { removed: r.removed, domains: r.domains });
+            // 带上联动明细（C6）：前端据此提示「这个领域有 N 个资讯源，已一并停用」。
+            // 不带的话，用户删完领域完全不知道那 3 个源已经不再抓了。
+            return sendJSON(res, 200, {
+              removed: r.removed,
+              domains: r.domains,
+              feedsDisabled: r.feedsDisabled || 0,
+              feedsUnlinked: r.feedsUnlinked || 0,
+            });
           } catch (e) {
             const notFound = /不存在/.test(e.message);
             return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'DELETE_FAILED');

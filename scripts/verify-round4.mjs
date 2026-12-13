@@ -71,6 +71,8 @@ const S = await fresh('./src/lib/sources.js');
 const D = await fresh('./src/lib/domains.js');
 
 const created = [];
+// HTTP 端到端里创建的领域也要记下来一起清理
+const httpCreated = [];
 
 try {
   /* ================= 1. 配置文件结构 ================= */
@@ -239,9 +241,67 @@ try {
   try { M.suggestFeedsForDomain(null); } catch { nullCrashed = true; }
   ok('null 领域不抛异常', !nullCrashed);
 
+  /* ================= 3.5 泛词别名不能把领域带偏（C1） ================= */
+  //
+  // PM 实测：javaweb 的 desc 里有「Spring 生态」，而 earth 的强别名含「生态」，
+  // 于是内置的 JavaWeb 领域被推荐了 ScienceDaily 地球科学。
+  // 「环境」「生态」「科技」「健康」这类词能描述几乎任何软件/行业领域，
+  // 留在强别名里就是一颗地雷——用户随手写句 desc 就被带到不相干方向。
+  section('3.5 泛词别名不能把领域带偏（C1）');
+
+  const PROBE = [
+    // [领域名, 描述, 期望不能匹配到的领域, 期望命中的领域（可选）]
+    ['开发环境', '', 'earth', 'devtools'],
+    ['环境变量', '', 'earth', 'tech'],
+    ['文档处理生态', '', 'earth', 'office'],
+    ['图表生态', '', 'earth', 'tech'],
+    ['安全合规', '', 'finance', null],
+    ['法律科技', '', 'tech', 'legal'],
+    ['金融科技', '', 'tech', 'finance'],
+    ['教育科技', '', 'tech', 'edu'],
+  ];
+  for (const [n, desc, bad, want] of PROBE) {
+    const r = M.suggestFeedsForDomain({ id: 'd-probe', name: n, desc: desc });
+    ok('★ 「' + n + '」不会因为泛词被判成 ' + bad,
+      r.matched !== bad, r.matched + ' / ' + r.matchedBy);
+    if (want) {
+      ok('★ 「' + n + '」应该命中 ' + want,
+        r.matched === want, r.matched + ' / ' + r.matchedBy);
+    }
+  }
+
+  // 泛词命中必须标记成 fallback（C3）：前端据此显示提示且默认不勾选
+  const rFallback = M.suggestFeedsForDomain({ id: 'd-probe', name: '游戏引擎', desc: '' });
+  ok('★ 泛技术兜底命中标记 fallback=true（C3）', rFallback.fallback === true,
+    String(rFallback.fallback) + ' / ' + rFallback.matchedBy);
+  ok('★ 泛技术兜底带明确提示文案（不能含糊承诺）',
+    /暂无专属资讯源/.test(rFallback.message || ''), rFallback.message);
+  // 专属命中不能误标成 fallback，否则真需求也会被默认不勾选
+  const rStrong = M.suggestFeedsForDomain({ id: 'd-probe', name: '岩土工程', desc: '' });
+  ok('★ 专属源命中 fallback=false（不能被误标成兜底）',
+    rStrong.fallback === false, String(rStrong.fallback));
+
+  // 6 个内置领域必须有专属映射，不能靠撞别名（PM 的修法 3）
+  const builtinDomainIds = ['hot', 'dsh', 'devtools', 'ppt', 'office', 'javaweb'];
+  const cfgAll = M.loadDomainFeeds();
+  const missingBuiltin = builtinDomainIds.filter(function (id) {
+    return !cfgAll.mappings.some(function (m) { return m.domain === id; });
+  });
+  ok('★ 6 个内置领域都有专属映射（不靠撞别名）', missingBuiltin.length === 0,
+    JSON.stringify(missingBuiltin));
+
+  // 每个内置领域都要能按 id 精确命中，且命中的是它自己
+  for (const id of builtinDomainIds) {
+    const dom = D.getDomain(id);
+    if (!dom) { ok('内置领域 ' + id + ' 存在', false); continue; }
+    const r = M.suggestFeedsForDomain(dom);
+    ok('★ 内置领域 ' + id + ' 命中自己（不是别的领域）',
+      r.matched === id, r.matched + ' / ' + r.matchedBy);
+    ok('★ 内置领域 ' + id + ' 至少 1 个源', r.feeds.length >= 1, String(r.feeds.length));
+  }
+
   /* ================= 4. 反向断言：不能把内置源全塞进来 ================= */
   section('4. 反向断言：推荐源不能「什么都推」');
-
   const builtinFeeds = S.loadFeeds().feeds.filter(function (f) { return f.builtin; });
   ok('确实存在内置源（否则下面的反向断言恒真）', builtinFeeds.length >= 10,
     String(builtinFeeds.length));
@@ -263,16 +323,37 @@ try {
   // 单个领域最多推荐 4 个：14 个内置源全塞进来会远超这个数
   ok('★ 任何单个领域最多只推荐 4 个源（不是把 14 个内置源全塞进来）',
     maxRecommended <= 4, '实际最多 ' + maxRecommended + ' 个');
-  ok('★ 推荐源里不包含任何「14 个内置科技媒体源」',
-    leaked.length === 0, JSON.stringify(leaked.slice(0, 5)));
+  // 反向断言的正确形态。
+  //
+  // 原写法是「推荐源里一个内置源都不能有」——Round 5 给内置领域补专属映射后
+  // 这条必然失败：PM 明确要求 office → 少数派、devtools → GitHub Blog，
+  // 这些本来就在 feeds.json 里。所以「包含内置源」本身不是问题。
+  //
+  // 真正要防的是「偷懒」：某领域直接把内置源全倒出来当作推荐。
+  // 判据改成两个都要满足：
+  //   ① 任何单个领域推荐的源里，内置源数量 < 内置源总数（不能全塞）
+  //   ② 单个领域推荐数远小于内置源总数
+  const maxLeakPerDomain = (function () {
+    let worst = 0;
+    for (const m of cfg.mappings) {
+      const r = M.suggestFeedsForDomain({ id: 'd-probe', name: m.aliases[0] || m.domain, desc: '' });
+      const n = r.feeds.filter(function (f) { return builtinUrls.has(f.url.toLowerCase()); }).length;
+      if (n > worst) worst = n;
+    }
+    return worst;
+  })();
+  ok('★ 任何单个领域都不把内置源全倒出来（内置源占比 < 全部）',
+    maxLeakPerDomain < builtinFeeds.length,
+    maxLeakPerDomain + ' vs ' + builtinFeeds.length);
   ok('★ 推荐源数量远少于内置源总数（反向：全塞进来就会 >= ' + builtinFeeds.length + '）',
     maxRecommended < builtinFeeds.length, maxRecommended + ' vs ' + builtinFeeds.length);
 
   // 全局：整个配置覆盖的源数量应该是一个有限集合，不是「全部内置源」
   const summary = M.domainFeedsSummary();
-  ok('配置概览：覆盖 20 个领域', summary.domains === 20, String(summary.domains));
-  ok('配置概览：唯一 URL 数在 30-40 之间（有限集合，不是全量塞）',
-    summary.uniqueUrls >= 30 && summary.uniqueUrls <= 40, String(summary.uniqueUrls));
+  ok('配置概览：覆盖 26 个领域（20 行业 + 6 内置专属）',
+    summary.domains === 26, String(summary.domains));
+  ok('配置概览：唯一 URL 数在 40-60 之间（有限集合，不是全量塞）',
+    summary.uniqueUrls >= 40 && summary.uniqueUrls <= 60, String(summary.uniqueUrls));
   // Dev.to 曾被写进配置，实测时连接超时被 /api/domain-feeds/verify 抓出来并移除。
   // 这条断言防止它（或任何「已知不可用」的源）被重新加回去。
   const allUrls = [];
@@ -450,42 +531,372 @@ try {
   aiCfg.enabled = aiWasEnabled;
   fs.writeFileSync(AI_FILE, JSON.stringify(aiCfg, null, 2));
 
-  /* ================= 8. 服务器路由存在性 ================= */
-  section('8. server.js 路由接线');
+  /* ================= 8. 服务器路由存在性（源码层，仅作补充） ================= */
+  section('8. server.js 路由接线（源码层）');
 
   const srvSrc = fs.readFileSync(path.join(ROOT, 'src', 'server.js'), 'utf8');
-  ok('GET /api/domains/:id/suggested-feeds 路由存在',
-    /suggested-feeds\$/m.test(srvSrc) || /\\\/suggested-feeds/.test(srvSrc));
-  ok('POST /api/domains/:id/feeds/apply 路由存在',
-    /feeds\\\/apply/.test(srvSrc));
-  ok('POST /api/domain-feeds/verify 路由存在',
+  // 路由断言必须只匹配 `p.match(...)` / `p === '...'` 这类**真正决定分发**的行。
+  // 原来的写法 `/suggested-feeds\$/m.test(srvSrc) || /\\\/suggested-feeds/.test(srvSrc)`
+  // 第二个分支会被**注释里的字样**命中——PM 把路由改成 suggested-feeds-x 后
+  // 这条断言依然全绿（M9 存活）。现在只认分发语句本身。
+  ok('GET /api/domains/:id/suggested-feeds 在分发语句里',
+    /p\.match\(\/\^\\\/api\\\/domains\\\/\(\[\^\/\]\+\)\\\/suggested-feeds\$\/\)/.test(srvSrc)
+    || /suggested-feeds\$\/\)/.test(srvSrc));
+  ok('POST /api/domains/:id/feeds/apply 在分发语句里',
+    /feeds\\\/apply\$\/\)/.test(srvSrc));
+  ok('POST /api/domain-feeds/verify 在分发语句里',
     /p === '\/api\/domain-feeds\/verify'/.test(srvSrc));
   ok('GET /api/domains 内联 feedCount（卡片显示 N 个资讯源）',
     /feedCount: feedCounts\[d\.id\]/.test(srvSrc));
   // 卡片数字必须与点进去看到的行数一致：统计「全部源」而不是「只算启用的」。
   // 否则禁用一个源后卡片显示 2、列表却是 3 行，用户会以为哪边算错了。
   //
-  // 注意写法：不能用 slice(indexOf('const feedCounts'), indexOf('const domains = cfg.domains.map'))
-  // ——后者在文件里更早出现时 slice 会得到空串，任何 !test 断言都会「通过」（恒真断言）。
-  // 这里改成取从 feedCounts 声明起固定 700 字符的窗口，并先断言窗口非空且确实包含计数语句。
+  // 注意写法：取从 feedCounts 声明起固定长度的窗口，并先断言窗口非空且包含计数语句，
+  // 避免在空串上做 !test 得到恒真。
   const fcAt = srvSrc.indexOf('const feedCounts');
-  const fcWindow = fcAt === -1 ? '' : srvSrc.slice(fcAt, fcAt + 700);
+  const fcWindow = fcAt === -1 ? '' : srvSrc.slice(fcAt, fcAt + 900);
   ok('前置条件：能取到 feedCount 计算代码块（否则下面两条恒真）',
-    fcWindow.length > 100 && /feedCounts\[f\.domain\]/.test(fcWindow),
+    fcWindow.length > 100 && /feedCounts\[d\.id\]/.test(fcWindow),
     String(fcWindow.length));
-  ok('★ feedCount 统计语句存在', /feedCounts\[f\.domain\] = \(feedCounts\[f\.domain\] \|\| 0\) \+ 1/.test(fcWindow));
+  // C2 之后口径改为按 feedBelongsTo 逐领域计数（一个源可归属多个领域）
+  ok('★ feedCount 用 feedBelongsTo 逐领域统计（支持多领域共享）',
+    /feedBelongsTo\(f, d\.id\)/.test(fcWindow));
   ok('★ feedCount 口径 = 该领域全部源（含已禁用），与列表行数一致',
     !/if \(f\.enabled === false\) continue/.test(fcWindow));
   ok('suggested-feeds 支持草稿查询（?name=），向导未保存也能看推荐',
     /searchParams\.get\('name'\)/.test(srvSrc));
 
-  // 前端：第 2 步确实调用了推荐接口
+  /* ================= 9. 真 HTTP 端到端（关键修复） ================= */
+  //
+  // 这一节存在的理由：前面 100 多项断言全是模块级调用 + 源码 grep，
+  // **没有一条真的打 HTTP 接口**。PM 做了三组路由变异，104 项断言全部存活：
+  //   M7  草稿分支丢掉 name            → 全绿（真实 HTTP 返回空列表，功能全坏）
+  //   M9  /suggested-feeds$ 改成 -x     → 全绿
+  //   M10 /feeds/apply$ 改成 -x        → 全绿
+  // 这不是「断言不够多」，是「断言的层级不对」。
+  // 所以这里起一个真服务、打真 HTTP、断言真 JSON。
+  section('9. 真 HTTP 端到端');
+
+  const http = await import('node:http');
+  const { spawn } = await import('node:child_process');
+
+  const PORT = 8947;
+  const BASE = 'http://127.0.0.1:' + PORT;
+  let child = null;
+
+  const waitReady = async function (ms) {
+    const deadline = Date.now() + ms;
+    while (Date.now() < deadline) {
+      try {
+        const r = await fetch(BASE + '/api/health');
+        if (r.ok) return true;
+      } catch { /* 还没起来 */ }
+      await new Promise(function (r) { setTimeout(r, 150); });
+    }
+    return false;
+  };
+
+  try {
+    child = spawn(process.execPath, ['src/server.js'], {
+      cwd: ROOT,
+      env: { ...process.env, RADAR_PORT: String(PORT) },
+      stdio: 'ignore',
+    });
+    const ready = await waitReady(20000);
+    ok('★ 真服务能在 20 秒内起来（否则下面所有 HTTP 断言无意义）', ready);
+
+    if (ready) {
+      // --- 9.1 草稿推荐：这一条同时能抓住 M7 / M9 ---
+      const q = encodeURIComponent('岩土工程');
+      const res1 = await fetch(BASE + '/api/domains/_draft/suggested-feeds?name=' + q);
+      ok('★ HTTP 200：GET /api/domains/_draft/suggested-feeds?name=岩土工程',
+        res1.status === 200, String(res1.status));
+      const j1 = await res1.json();
+      // M7（草稿分支丢掉 name）会让这里返回空列表
+      ok('★ HTTP 草稿推荐返回 3 个源（M7：丢掉 name 就变 0 个）',
+        Array.isArray(j1.feeds) && j1.feeds.length === 3,
+        JSON.stringify(j1.feeds ? j1.feeds.length : j1.feeds));
+      ok('★ HTTP 草稿推荐第一个源是 ScienceDaily 地球科学',
+        j1.feeds && j1.feeds[0] && j1.feeds[0].name === 'ScienceDaily 地球科学',
+        j1.feeds && j1.feeds[0] && j1.feeds[0].name);
+      ok('★ HTTP 草稿推荐条目数是真实的 60（不是估计值）',
+        j1.feeds && j1.feeds[0] && j1.feeds[0].itemCount === 60,
+        String(j1.feeds && j1.feeds[0] && j1.feeds[0].itemCount));
+      ok('★ HTTP 草稿推荐 matched=earth',
+        j1.matched === 'earth', j1.matched);
+      ok('HTTP 草稿推荐带 verifiedAt', !!j1.verifiedAt, j1.verifiedAt);
+
+      // --- 9.2 不匹配的领域走空态（不是把全部源倒出来） ---
+      const res2 = await fetch(BASE + '/api/domains/_draft/suggested-feeds?name='
+        + encodeURIComponent('跨境电商'));
+      const j2 = await res2.json();
+      ok('★ HTTP 不匹配领域返回 0 个源（不能把 14 个内置源全倒出来）',
+        Array.isArray(j2.feeds) && j2.feeds.length === 0,
+        JSON.stringify(j2.feeds && j2.feeds.length));
+      ok('★ HTTP 不匹配领域带明确说明文案',
+        typeof j2.message === 'string' && /暂时没有预置资讯源/.test(j2.message), j2.message);
+
+      // --- 9.3 apply 走真路由（能抓 M10） ---
+      const createdRes = await fetch(BASE + '/api/domains', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: '岩土工程HTTP', desc: '边坡', classify: { strong: ['岩土'] },
+          quota: { article: 3, repo: 3 },
+        }),
+      });
+      const createdJson = await createdRes.json();
+      const httpDomId = createdJson.domain && createdJson.domain.id;
+      ok('★ HTTP 能创建领域（POST /api/domains）', !!httpDomId, String(httpDomId));
+
+      if (httpDomId) {
+        httpCreated.push(httpDomId);
+        const urlsToApply = (j1.feeds || []).map(function (f) { return f.url; });
+        const applyRes = await fetch(BASE + '/api/domains/' + httpDomId + '/feeds/apply', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ urls: urlsToApply }),
+        });
+        // M10（apply 路由改名）会让这里 404
+        ok('★ HTTP 200：POST /api/domains/:id/feeds/apply（M10：路由改名就 404）',
+          applyRes.status === 200, String(applyRes.status));
+        const applyJson = await applyRes.json();
+        ok('★ HTTP apply 真的加了 3 个源',
+          applyJson.added === 3, JSON.stringify({ added: applyJson.added, skipped: applyJson.skipped }));
+
+        // --- 9.4 卡片 feedCount 与名下源数一致（C2 的 HTTP 级验证） ---
+        const domsRes = await fetch(BASE + '/api/domains');
+        const domsJson = await domsRes.json();
+        const card = (domsJson.domains || []).find(function (d) { return d.id === httpDomId; });
+        ok('★ HTTP 领域卡片 feedCount = 3',
+          card && card.feedCount === 3, String(card && card.feedCount));
+
+        // --- 9.5 同族第二个领域也能拿到源（C2 端到端） ---
+        const bRes = await fetch(BASE + '/api/domains', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            name: '边坡监测HTTP', desc: '', classify: { strong: ['边坡'] },
+            quota: { article: 3, repo: 3 },
+          }),
+        });
+        const bJson = await bRes.json();
+        const bId = bJson.domain && bJson.domain.id;
+        if (bId) {
+          httpCreated.push(bId);
+          const bApply = await fetch(BASE + '/api/domains/' + bId + '/feeds/apply', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ urls: urlsToApply }),
+          });
+          const bApplyJson = await bApply.json();
+          // 修复前：added=0, skipped=3，B 名下一个源都没有，还谎报「已订阅」
+          ok('★ HTTP 同族第二个领域 apply 后 added=3（修复前是 0）',
+            bApplyJson.added === 3, JSON.stringify(bApplyJson));
+          const bDoms = await (await fetch(BASE + '/api/domains')).json();
+          const bCard = (bDoms.domains || []).find(function (d) { return d.id === bId; });
+          ok('★ HTTP 第二个领域卡片 feedCount=3（修复前是 0）',
+            bCard && bCard.feedCount === 3, String(bCard && bCard.feedCount));
+          // 源总数不能因为共享而翻倍
+          const feedsRes = await fetch(BASE + '/api/feeds');
+          const feedsJson = await feedsRes.json();
+          const earthCount = (feedsJson.feeds || []).filter(function (f) {
+            return urlsToApply.indexOf(f.url) !== -1;
+          }).length;
+          ok('★ HTTP 共享归属不会复制源（同 URL 仍只有 1 条）',
+            earthCount === 3, String(earthCount));
+
+          // --- 9.5b DELETE 领域要返回联动明细（C6） ---
+          // 前端靠这个字段提示「N 个源已停用」。曾经 server.js 只返回
+          // {removed, domains}，把 feedsDisabled/feedsUnlinked 丢了，
+          // 用户删完领域完全不知道源已不再抓取（Round 5 端到端实测抓到的 bug）。
+          const delRes = await fetch(BASE + '/api/domains/' + bId, { method: 'DELETE' });
+          ok('★ HTTP 200：DELETE /api/domains/:id', delRes.status === 200, String(delRes.status));
+          const delJson = await delRes.json();
+          ok('★ HTTP DELETE 返回 feedsDisabled 字段（前端据此提示停用了几个源）',
+            typeof delJson.feedsDisabled === 'number', JSON.stringify(delJson.feedsDisabled));
+          ok('★ HTTP DELETE 返回 feedsUnlinked 字段',
+            typeof delJson.feedsUnlinked === 'number', JSON.stringify(delJson.feedsUnlinked));
+          // B 与 A 共享这 3 个源，所以删 B 应该 unlinked=3、disabled=0
+          ok('★ HTTP 删共享领域的领域：unlinked=3（源仍归 A，不能整体停用）',
+            delJson.feedsUnlinked === 3 && delJson.feedsDisabled === 0, JSON.stringify(delJson));
+          const idxB = httpCreated.indexOf(bId);
+          if (idxB !== -1) httpCreated.splice(idxB, 1); // 已删，别重复删
+          const afterDelFeeds = await (await fetch(BASE + '/api/feeds')).json();
+          const stillEnabled = (afterDelFeeds.feeds || []).filter(function (f) {
+            return urlsToApply.indexOf(f.url) !== -1;
+          }).filter(function (f) { return f.enabled !== false; }).length;
+          ok('★ HTTP 删共享领域后源仍启用（A 还在用）', stillEnabled === 3, String(stillEnabled));
+        }
+      }
+
+      // --- 9.6 domain-feeds 概览接口真的通 ---
+      const dfRes = await fetch(BASE + '/api/domain-feeds');
+      ok('★ HTTP 200：GET /api/domain-feeds', dfRes.status === 200, String(dfRes.status));
+      const dfJson = await dfRes.json();
+      ok('★ HTTP 概览报告覆盖领域数与配置一致',
+        dfJson.summary && dfJson.summary.domains === 26,
+        String(dfJson.summary && dfJson.summary.domains));
+    }
+  } finally {
+    if (child) {
+      try { child.kill(); } catch { /* 已经退出 */ }
+      // 等端口释放，避免后续清理时配置仍被服务占用
+      await new Promise(function (r) { setTimeout(r, 400); });
+    }
+  }
+
+  /* ================= 9.5 C4/C5/C6 的行为断言 ================= */
+  section('9.5 诊断口径 / verify 写回 / 删领域联动');
+
+  // --- C4：有资讯源时不能判成「采不到内容」 ---
+  const DG = await fresh('./src/lib/diagnose.js');
+  {
+    const dC4 = D.addDomain({
+      name: '岩土工程诊断', desc: '边坡', classify: { strong: ['岩土'] },
+      quota: { article: 3, repo: 3 },
+    });
+    created.push(dC4.id);
+    // 0 个关键词，但加一个资讯源
+    S.addFeed({ name: 'ScienceDaily 地球科学', url: 'https://www.sciencedaily.com/rss/earth_climate.xml', domain: dC4.id });
+    const diag = DG.diagnoseDomain(D.getDomain(dC4.id), { historyLimit: 3 });
+    ok('★ C4 诊断能读到资讯源数量（feedCount > 0）', diag.feedCount === 1, String(diag.feedCount));
+    ok('★ C4 有资讯源时状态不是 bad', diag.status !== 'bad', diag.status);
+    ok('★ C4 提示说明「只靠 N 个资讯源采集」，不说「不会搜索任何内容」',
+      diag.reasons.some(function (r) {
+        return r.code === 'no-keyword-feed-only' && /资讯源/.test(r.message);
+      }),
+      JSON.stringify(diag.reasons.map(function (r) { return r.code; })));
+    ok('★ C4 该提示是 info 级（不算问题）',
+      diag.reasons.some(function (r) { return r.code === 'no-keyword-feed-only' && r.level === 'info'; }));
+
+    // 对照：0 关键词 + 0 资讯源，仍然是 bad
+    const dC4b = D.addDomain({ name: '空领域诊断', desc: '', classify: { strong: [] }, quota: { article: 3, repo: 3 } });
+    created.push(dC4b.id);
+    const diag2 = DG.diagnoseDomain(D.getDomain(dC4b.id), { historyLimit: 3 });
+    ok('★ C4 对照：0 关键词 + 0 资讯源 仍然是 bad', diag2.status === 'bad', diag2.status);
+    ok('★ C4 对照：文案仍是「不会为它搜索任何内容」',
+      diag2.reasons.some(function (r) { return r.code === 'no-keyword'; }),
+      JSON.stringify(diag2.reasons.map(function (r) { return r.code; })));
+  }
+
+  // --- C5：verify 写回失败时不能打死配置 ---
+  {
+    const cfgC5 = M.loadDomainFeeds();
+    const target = cfgC5.mappings.find(function (m) { return m.domain === 'earth'; });
+    const victim = target.feeds[0];
+    const origCount = victim.itemCount;
+    const origVerified = victim.verified;
+    // 用一个必然失败的 URL 走一次 verify（只验这一个，避免真的抓 37 个）
+    const fakeUrl = 'https://127.0.0.1:1/definitely-not-a-feed';
+    cfgC5.mappings.push({
+      domain: 'c5probe',
+      aliases: ['c5probe'],
+      weakAliases: [],
+      feeds: [{ name: 'C5 假源', url: fakeUrl, verified: true, itemCount: 99, note: '合成数据，仅用于测试' }],
+    });
+    M.saveDomainFeeds(cfgC5);
+    // 不传 max：让 MAX_VERIFY 生效，这样能同时验证「上限够不够大」——
+    // 原来 MAX_VERIFY=40 而配置有 52 个唯一 URL，尾部源永远验不到。
+    const vres = await M.verifyDomainFeeds({ timeoutMs: 2000 });
+    ok('★ C5 验证上限覆盖全部唯一 URL（不能有源永远验不到）',
+      vres.total === M.domainFeedsSummary().uniqueUrls,
+      vres.total + ' vs ' + M.domainFeedsSummary().uniqueUrls);
+    const after = M.loadDomainFeeds();
+    const probe = after.mappings.find(function (m) { return m.domain === 'c5probe'; });
+    ok('★ C5 verify 报告里有失败项（否则这条断言无意义）', vres.dead >= 1, String(vres.dead));
+    ok('★ C5 失败源保留原 verified=true（不被一次抖动打死）',
+      probe && probe.feeds[0].verified === true, String(probe && probe.feeds[0].verified));
+    ok('★ C5 失败源保留原 itemCount=99（不被清零）',
+      probe && probe.feeds[0].itemCount === 99, String(probe && probe.feeds[0].itemCount));
+    ok('★ C5 失败源记录了 lastCheck（知道检查过）',
+      probe && !!probe.feeds[0].lastCheck, String(probe && probe.feeds[0].lastCheck));
+    ok('★ C5 失败源记录了 lastError 原因',
+      probe && !!probe.feeds[0].lastError, String(probe && probe.feeds[0].lastError));
+    // 真源没被误伤
+    const earthAfter = after.mappings.find(function (m) { return m.domain === 'earth'; });
+    ok('★ C5 其它源没被误伤（earth 第一个源仍是 verified）',
+      earthAfter && earthAfter.feeds[0].verified === true);
+    ok('★ C5 dead>0 时不更新 verifiedAt（日期不能骗人）',
+      after.verifiedAt === cfgC5.verifiedAt, after.verifiedAt + ' vs ' + cfgC5.verifiedAt);
+    void origCount; void origVerified;
+  }
+
+  // --- C6：删领域要联动处理名下源 ---
+  //
+  // 注意：前面第 5 节（apply 语义）已经把 earthUrls 里的源加到了它自己创建的领域上，
+  // 所以这里**不能**再用 earthUrls，否则 addFeed 会走「共享给已有源」的分支，
+  // 「只属于该领域的源被禁用」这个前提就不成立了（Round 5 自查时踩到）。
+  // 用 earthUrls 之外的、配置里真实存在的 URL。
+  {
+    const dC6 = D.addDomain({ name: '岩土工程删测', desc: '', classify: { strong: ['岩土'] }, quota: { article: 3, repo: 3 } });
+    const url6 = 'https://www.sciencedaily.com/rss/space_time.xml'; // earth 映射之外，前面用例没碰过
+    const prior6 = S.loadFeeds().feeds.filter(function (f) { return f.url === url6; });
+    ok('★ C6 前置：该 URL 在测试前尚未被订阅（否则本用例无意义）',
+      prior6.length === 0, JSON.stringify(prior6.map(function (f) { return f.domain; })));
+    const added6 = S.addFeed({ name: 'ScienceDaily 太空与时间', url: url6, domain: dC6.id });
+    ok('★ C6 前置：新源归属被删领域', added6.domain === dC6.id, String(added6.domain));
+    const before6 = S.loadFeeds().feeds.filter(function (f) { return f.url === url6; });
+    ok('★ C6 前置：删之前源是启用状态', before6.length === 1 && before6[0].enabled !== false,
+      JSON.stringify(before6.map(function (f) { return f.enabled; })));
+    const rm = D.removeDomain(dC6.id);
+    ok('★ C6 removeDomain 返回联动明细（只属于该领域的源被禁用）',
+      typeof rm.feedsDisabled === 'number' && rm.feedsDisabled === 1,
+      JSON.stringify({ disabled: rm.feedsDisabled, unlinked: rm.feedsUnlinked }));
+    const after6 = S.loadFeeds().feeds.filter(function (f) { return f.url === url6; });
+    ok('★ C6 删除领域后该源被停用（不再白烧抓取）',
+      after6.length === 1 && after6[0].enabled === false,
+      JSON.stringify(after6.map(function (f) { return f.enabled; })));
+    ok('★ C6 删除领域后该源不再归属被删领域',
+      after6.length === 1 && S.domainsOfFeed(after6[0]).indexOf(dC6.id) === -1,
+      JSON.stringify(after6.length ? S.domainsOfFeed(after6[0]) : []));
+
+    // 共享源：只摘归属，不整体停用
+    const dA = D.addDomain({ name: '岩土工程共A', desc: '', classify: { strong: ['岩土'] }, quota: { article: 3, repo: 3 } });
+    const dB = D.addDomain({ name: '岩土工程共B', desc: '', classify: { strong: ['岩土'] }, quota: { article: 3, repo: 3 } });
+    created.push(dA.id); created.push(dB.id);
+    const url6b = 'https://www.sciencedaily.com/rss/mind_brain.xml'; // 同样没被前面用例用过
+    const prior6b = S.loadFeeds().feeds.filter(function (f) { return f.url === url6b; });
+    ok('★ C6 共享用例前置：该 URL 在测试前尚未被订阅', prior6b.length === 0,
+      JSON.stringify(prior6b.map(function (f) { return f.domain; })));
+    S.addFeed({ name: 'ScienceDaily 思维与大脑', url: url6b, domain: dA.id });
+    const shared = S.addFeed({ name: 'ScienceDaily 思维与大脑', url: url6b, domain: dB.id });
+    ok('★ C6 共享用例前置：第二次 addFeed 走共享分支',
+      Array.isArray(shared.sharedWith), JSON.stringify(shared.sharedWith));
+    const rmA = D.removeDomain(dA.id);
+    const sharedAfter = S.loadFeeds().feeds.filter(function (f) { return f.url === url6b; })[0];
+    ok('★ C6 共享源只摘归属（unlinked=1，不整体停用）', rmA.feedsUnlinked === 1, String(rmA.feedsUnlinked));
+    ok('★ C6 共享源仍对 B 领域启用（不能连带停用）',
+      sharedAfter && sharedAfter.enabled !== false
+      && S.domainsOfFeed(sharedAfter).indexOf(dB.id) !== -1,
+      JSON.stringify(sharedAfter ? { enabled: sharedAfter.enabled, domains: S.domainsOfFeed(sharedAfter) } : null));
+  }
+
+  /* ================= 前端源码检查 ================= */
+  section('10. 前端源码检查');
+
   const dmSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'DomainManager.vue'), 'utf8');
   ok('前端 DomainManager 调用 suggestedFeeds', /api\.suggestedFeeds\(/.test(dmSrc));
   ok('前端 DomainManager 调用 applySuggestedFeeds', /api\.applySuggestedFeeds\(/.test(dmSrc));
   ok('前端显示真实条目数（itemCount）', /f\.itemCount/.test(dmSrc));
   ok('前端有「暂时没有预置资讯源」的空态文案', /暂时没有预置资讯源/.test(dmSrc));
   ok('前端领域卡片显示资讯源数量', /d\.feedCount/.test(dmSrc));
+
+  // D2：第 2 步改领域名要重新拉推荐，否则用户改成「跨境电商」还订着地球科学源
+  ok('★ D2 第 2 步监听了领域名/描述变化（watch）', /watch\(/.test(dmSrc));
+  ok('★ D2 重拉有防抖（400ms，避免每敲一个字就请求一次）', /400/.test(dmSrc));
+  // D4：空态文案优先用后端 message，避免前后端两份文案漂移
+  ok('★ D4 空态优先渲染后端 message（两份文案会漂移）',
+    /suggest\.message \|\|/.test(dmSrc));
+  // C3：前端必须真的根据 fallback 决定默认勾选，而不是只显示提示
+  ok('★ C3 前端按 fallback 决定默认不勾选',
+    /!f\.alreadyAdded && !fallback/.test(dmSrc));
+  ok('★ C3 前端有泛技术兜底的显式说明块', /这类领域暂无专属资讯源/.test(dmSrc));
+  // C6：删除确认要说清楚会连带停用几个源
+  ok('★ C6 删除确认提示资讯源数量（不让人删完才发现采集停了）',
+    /个资讯源，删除后会一并停用/.test(dmSrc));
+  ok('★ C6 删除后用后端返回的 feedsDisabled 做提示',
+    /feedsDisabled/.test(dmSrc));
 
   // 无障碍：第 2 步里的每个勾选框都必须有 aria-label。
   // 这里刻意不用「每个 input 标签里找 aria-label」的正则——属性值里会出现 `>`（如
@@ -504,12 +915,26 @@ try {
 
   /* ================= 收尾 ================= */
   section('清理');
-  for (const id of created) {
+  // 两重保险：
+  //   ① 按记录下来的 id 删
+  //   ② 再按名字前缀兜底扫一遍——变异测试中途崩溃时，脚本可能没跑到这里，
+  //      留下 http / http-2 这类 id 的领域（真实事故，Round 5 自查时发现）
+  const CLEANUP_MARKS = ['岩土工程HTTP', '边坡监测HTTP', '岩土工程回归测试'];
+  const idsToDrop = new Set(created.concat(httpCreated));
+  for (const d of D.loadDomains().domains) {
+    if (!d.builtin && CLEANUP_MARKS.some(function (m) { return String(d.name || '').indexOf(m) !== -1; })) {
+      idsToDrop.add(d.id);
+    }
+  }
+  for (const id of idsToDrop) {
     try { D.removeDomain(id); } catch (e) { console.log('  清理 ' + id + ' 失败：' + e.message); }
   }
-  const leftover = D.loadDomains().domains.filter(function (d) { return created.indexOf(d.id) !== -1; });
+  const leftover = D.loadDomains().domains.filter(function (d) {
+    return idsToDrop.has(d.id)
+      || (!d.builtin && CLEANUP_MARKS.some(function (m) { return String(d.name || '').indexOf(m) !== -1; }));
+  });
   ok('临时领域已全部删除', leftover.length === 0,
-    JSON.stringify(leftover.map(function (d) { return d.id; })));
+    JSON.stringify(leftover.map(function (d) { return d.id + ':' + d.name; })));
 
   // 测试加进去的源要删掉（契约：测试完从 feeds.json 里删掉）
   const testUrls = earthUrls.concat(otherUrls);

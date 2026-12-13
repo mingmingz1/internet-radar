@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_DIR, fetchText, log, readJSON, writeJSON } from './util.js';
-import { normalizeFeedUrl, loadFeeds, addFeed } from './sources.js';
+import { normalizeFeedUrl, loadFeeds, addFeed, feedBelongsTo } from './sources.js';
 import { getDomain } from './domains.js';
 import { parseFeed } from './rss.js';
 
@@ -29,7 +29,12 @@ export const DOMAIN_FEEDS_VERSION = 1;
 /** 单个推荐源验证时的超时（毫秒）。比采集短：这是「点一下看看活没活」，不是正式采集 */
 export const VERIFY_TIMEOUT_MS = 15000;
 /** 一次最多验证多少个源（防止配置被写进几百个源时卡死接口） */
-const MAX_VERIFY = 40;
+// 一次最多验证多少个源。
+// 原来写死 40，但配置扩到 26 个领域 / 52 个唯一 URL 后，尾部 12 个源
+// 永远不会被验证到——「重新验证」按钮点下去，那 12 个源永远显示旧数据，
+// 而用户完全看不出来（Round 5 自查时被 C5 测试抓到）。
+// 改成跟随配置规模，并留一个硬上限防止配置被写坏后无限抓。
+const MAX_VERIFY = 120;
 
 /**
  * 内置兜底表：只放**已实测可用**的 5 类（地球/医学/工程材料/生物/技术）。
@@ -119,6 +124,11 @@ function toFeed(input) {
     verified: f.verified === true,
     itemCount: Number.isFinite(count) && count > 0 ? Math.round(count) : 0,
     note: str(f.note, 120),
+    // lastCheck / lastError（C5）：记录「上次什么时候检查过、那次为什么没通过」。
+    // 这两个字段必须进白名单，否则写回后再读就被过滤掉，等于没记
+    // （Round 5 自查时被测试抓出来的真实 bug）。
+    lastCheck: str(f.lastCheck, 20),
+    lastError: str(f.lastError, 200),
   };
 }
 
@@ -349,12 +359,24 @@ export function matchDomainFeed(domain, cfg) {
   }
 
   if (bestStrong) {
-    return { matched: bestStrong.mapping.domain, matchedBy: 'alias:' + bestStrong.hit, mapping: bestStrong.mapping };
+    return {
+      matched: bestStrong.mapping.domain,
+      matchedBy: 'alias:' + bestStrong.hit,
+      viaWeak: false,
+      mapping: bestStrong.mapping,
+    };
   }
   if (bestWeak) {
-    return { matched: bestWeak.mapping.domain, matchedBy: 'alias:' + bestWeak.hit, mapping: bestWeak.mapping };
+    // viaWeak: 命中来自 weakAliases。这类命中必须让上层知道，
+    // 因为「环境」「生态」「科技」这种泛词兜出来的源不是专属源（C3）。
+    return {
+      matched: bestWeak.mapping.domain,
+      matchedBy: 'alias:' + bestWeak.hit,
+      viaWeak: true,
+      mapping: bestWeak.mapping,
+    };
   }
-  return { matched: '', matchedBy: '', mapping: null };
+  return { matched: '', matchedBy: '', viaWeak: false, mapping: null };
 }
 
 /* ------------------------------------------------------------------ */
@@ -384,16 +406,25 @@ export function suggestFeedsForDomain(domain) {
       domain: str(d.id, 40),
       matched: '',
       matchedBy: '',
+      // 没匹配到不是「兜底」，两个标记都明确给 false，
+      // 前端不用区分 undefined / false 两种情况。
+      viaWeak: false,
+      fallback: false,
       feeds: [],
       message: NO_MATCH_MESSAGE,
       verifiedAt: cfg.verifiedAt || '',
     };
   }
 
-  // 已经在 feeds.json 里的源标 alreadyAdded，前端据此置灰而不是让用户重复点
-  let existing = new Set();
+  // 已经在**本领域**名下的源标 alreadyAdded，前端据此置灰。
+  // 注意判据是「是否归属本领域」，不是「URL 是否存在于 feeds.json」——
+  // 同一个 URL 可能已归属别的领域（ScienceDaily 地球科学被 earth/water/gis 共享），
+  // 那种情况下本领域还没订阅，必须能继续勾选（C2）。
+  let ownedUrls = new Set();
   try {
-    existing = new Set(loadFeeds().feeds.map(function (f) { return f.url.toLowerCase(); }));
+    for (const f of loadFeeds().feeds) {
+      if (feedBelongsTo(f, hit.mapping ? d.id : '')) ownedUrls.add(f.url.toLowerCase());
+    }
   } catch { /* 读不到配置就当全都没加过，不影响推荐 */ }
 
   const feeds = hit.mapping.feeds.map(function (f) {
@@ -402,18 +433,28 @@ export function suggestFeedsForDomain(domain) {
       url: f.url,
       itemCount: f.itemCount,
       verified: f.verified === true,
-      alreadyAdded: existing.has(f.url.toLowerCase()),
+      alreadyAdded: ownedUrls.has(f.url.toLowerCase()),
       note: f.note,
     };
   });
+
+  // 来源标注（C3）：命中来自弱别名时，这批源只是「泛领域兜底」，不是专属源。
+  // 前端必须据此显示提示并默认不勾选——留空是明确告知，兜底是含糊承诺。
+  // 注意 hit.viaWeak 在「完全没匹配到」时可能是 undefined，统一收敛成布尔值，
+  // 避免前端拿到 undefined 后 `=== true` 判断为 false 却又不等于 false 的模糊状态。
+  const viaWeak = hit.viaWeak === true && !!hit.mapping;
 
   return {
     domain: str(d.id, 40),
     matched: hit.matched,
     matchedBy: hit.matchedBy,
+    viaWeak: viaWeak,
+    fallback: viaWeak,
     feeds: feeds,
     message: feeds.length
-      ? ''
+      ? (viaWeak
+        ? '这类领域暂无专属资讯源，以下是泛技术源，可自行决定是否订阅。'
+        : '')
       : NO_MATCH_MESSAGE,
     verifiedAt: cfg.verifiedAt || '',
   };
@@ -458,6 +499,7 @@ export function applySuggestedFeeds(domainId, urls) {
   const index = recommendedIndex(cfg);
 
   const addedItems = [];
+  const sharedItems = [];
   const skippedItems = [];
   const failedItems = [];
 
@@ -482,9 +524,14 @@ export function applySuggestedFeeds(domainId, urls) {
         domain: dom.id,
         builtin: false,
       });
-      addedItems.push(feed);
+      // addFeed 在「URL 已存在但归属别的领域」时会返回带 sharedWith 的对象，
+      // 表示这个源被追加了本领域归属（多领域共享），不是新建
+      if (Array.isArray(feed.sharedWith)) sharedItems.push({ url: url, name: feed.name, feed: feed });
+      else addedItems.push(feed);
     } catch (e) {
-      // 「已经添加过」是可预期的正常情况，归到 skipped；其它才是 failed
+      // 「本领域已经添加过」是可预期的正常情况，归到 skipped；其它才是 failed。
+      // 关键区分（C2）：skipped 只表示「本领域已经有它了」，绝不表示
+      // 「被别的领域占了所以加不上」——后者现在会走 shared 分支，不会被静默丢弃。
       if (/已经添加过|已被另一个源占用/.test(e.message)) skippedItems.push({ url: url, name: known.name });
       else failedItems.push({ url: url, reason: e.message });
     }
@@ -492,17 +539,20 @@ export function applySuggestedFeeds(domainId, urls) {
 
   const parts = [];
   if (addedItems.length) parts.push('已订阅 ' + addedItems.length + ' 个源');
-  if (skippedItems.length) parts.push(skippedItems.length + ' 个之前已经加过');
+  if (sharedItems.length) parts.push(sharedItems.length + ' 个源同时对口多个领域，已追加本领域归属');
+  if (skippedItems.length) parts.push(skippedItems.length + ' 个本领域之前已经订阅');
   if (failedItems.length) parts.push(failedItems.length + ' 个没能加上');
   const message = parts.length ? parts.join('，') + '。下次采集就会生效。' : '没有选中任何源。';
 
   return {
     domain: dom.id,
-    added: addedItems.length,
+    added: addedItems.length + sharedItems.length,
+    shared: sharedItems.length,
     skipped: skippedItems.length,
     failed: failedItems.length,
-    feeds: addedItems,
+    feeds: addedItems.concat(sharedItems.map(function (x) { return x.feed; })),
     addedItems: addedItems,
+    sharedItems: sharedItems,
     skippedItems: skippedItems,
     failedItems: failedItems,
     message: message,
@@ -571,10 +621,25 @@ export async function verifyDomainFeeds(opts) {
   const alive = results.filter(function (r) { return r.ok; }).length;
   const dead = results.length - alive;
 
+  // 写回策略（C5 修正）。
+  //
+  // 原来的写法是「成功失败都写回」：抓失败就把该源位打成 verified:false / itemCount:0。
+  // 后果是一次网络抖动（GIS Lounge 15s 超时）就**永久污染配置**：
+  // 这个源从此在推荐里显示「未验证」，用户永远不知道它其实是好的。
+  // 更糟的是 verifiedAt 因为 dead>0 不更新，留下「日期是旧的、源标记是死的」混合状态。
+  //
+  // 现在：
+  //   成功 → 刷新 verified / itemCount / lastCheck（真数据，可以覆盖）
+  //   失败 → **保留原 verified / itemCount**，只写 lastCheck 记录「这次没抓到」
+  //          —— 一次抖动不该抹掉上次的真实结果
+  // 想强制标记为死源，显式传 { markDead: true }。
   let updated = 0;
+  let keptOnFailure = 0;
   if (o.update !== false && results.length) {
     try {
       const byUrl = new Map(results.map(function (r) { return [r.url, r]; }));
+      const today = new Date().toISOString().slice(0, 10);
+      const markDead = o.markDead === true;
       const next = {
         ...cfg,
         mappings: cfg.mappings.map(function (m) {
@@ -583,14 +648,23 @@ export async function verifyDomainFeeds(opts) {
             feeds: m.feeds.map(function (f) {
               const r = byUrl.get(f.url);
               if (!r) return f;
-              updated++;
-              return { ...f, verified: r.ok, itemCount: r.ok ? r.itemCount : 0 };
+              if (r.ok) {
+                updated++;
+                return { ...f, verified: true, itemCount: r.itemCount, lastCheck: today };
+              }
+              if (markDead) {
+                updated++;
+                return { ...f, verified: false, itemCount: 0, lastCheck: today };
+              }
+              // 失败但没要求标记死源：保留原值，只记一笔「这次检查没通过」
+              keptOnFailure++;
+              return { ...f, lastCheck: today, lastError: str(r.reason, 200) };
             }),
           };
         }),
       };
       // 只有全部成功时才更新「最后验证日期」——否则这个日期会骗人
-      if (dead === 0) next.verifiedAt = new Date().toISOString().slice(0, 10);
+      if (dead === 0) next.verifiedAt = today;
       saveDomainFeeds(next);
     } catch (e) {
       log('  推荐源验证结果写回失败（不影响本次结果）：' + e.message);
@@ -605,6 +679,8 @@ export async function verifyDomainFeeds(opts) {
     dead: dead,
     results: results,
     updated: updated,
+    // 有多少源位因为「本次没抓到」而保留了原值（不是被删掉，只是没更新）
+    keptOnFailure: keptOnFailure,
     verifiedAt: (o.update !== false && dead === 0) ? new Date().toISOString().slice(0, 10) : (cfg.verifiedAt || ''),
   };
 }

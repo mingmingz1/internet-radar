@@ -22,9 +22,6 @@
         "地质灾害",
         "地球科学",
         "地球",
-        "环境",
-        "生态",
-        "环保",
         "geotech",
         "geotechnical",
         "slope stability",
@@ -38,28 +35,38 @@
         "environmental",
         "geoscience"
       ],
-      "weakAliases": [],
+      "weakAliases": [
+        "环境",
+        "生态",
+        "环保"
+      ],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "综合地球科学新闻，更新频繁"
+          "note": "综合地球科学新闻，更新频繁",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Phys.org 地球科学",
           "url": "https://phys.org/rss-feed/earth-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "地球科学方向的研究进展摘要"
+          "note": "地球科学方向的研究进展摘要",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 地球科学",
           "url": "https://www.nature.com/ngeo.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "顶刊地球科学，条目少但都是硬研究"
+          "note": "顶刊地球科学，条目少但都是硬研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -95,21 +102,27 @@
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "含水文、洪涝、水资源方向的研究报道"
+          "note": "含水文、洪涝、水资源方向的研究报道",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 气候变化",
           "url": "https://www.nature.com/nclimate.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "气候变化与极端水文事件的研究进展"
+          "note": "气候变化与极端水文事件的研究进展",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 可持续",
           "url": "https://www.nature.com/natsustain.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "水资源管理与可持续发展相关研究"
+          "note": "水资源管理与可持续发展相关研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -144,14 +157,18 @@
           "url": "https://www.constructiondive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
-          "note": "建筑与施工行业新闻，偏欧美市场动态"
+          "note": "建筑与施工行业新闻，偏欧美市场动态",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "ScienceDaily 工程材料",
           "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "材料与结构相关的工程研究报道"
+          "note": "材料与结构相关的工程研究报道",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -161,7 +178,6 @@
         "医学",
         "医学影像",
         "医疗",
-        "健康",
         "临床",
         "病历",
         "电子健康档案",
@@ -191,28 +207,36 @@
         "mri",
         "diagnosis"
       ],
-      "weakAliases": [],
+      "weakAliases": [
+        "健康"
+      ],
       "feeds": [
         {
           "name": "ScienceDaily 健康医学",
           "url": "https://www.sciencedaily.com/rss/health_medicine.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "综合医学健康新闻，更新频繁"
+          "note": "综合医学健康新闻，更新频繁",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 医学",
           "url": "https://www.nature.com/nm.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "顶刊医学研究，条目少但质量高"
+          "note": "顶刊医学研究，条目少但质量高",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "IEEE Spectrum 生物医学",
           "url": "https://spectrum.ieee.org/feeds/topic/biomedical.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "医疗器械与生物医学工程方向，偏工程视角"
+          "note": "医疗器械与生物医学工程方向，偏工程视角",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -247,21 +271,27 @@
           "url": "https://www.nature.com/nbt.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "生物技术与方法学研究"
+          "note": "生物技术与方法学研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Phys.org 生物",
           "url": "https://phys.org/rss-feed/biology-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "生物学研究进展摘要"
+          "note": "生物学研究进展摘要",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "ScienceDaily 动植物",
           "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "植物、动物与生态方向的研究报道"
+          "note": "植物、动物与生态方向的研究报道",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -296,14 +326,18 @@
           "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "偏作物与土壤科学研究，不含农机与农产品行情"
+          "note": "偏作物与土壤科学研究，不含农机与农产品行情",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Phys.org 生物",
           "url": "https://phys.org/rss-feed/biology-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "偏农业生物技术研究，不含农事操作"
+          "note": "偏农业生物技术研究，不含农事操作",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -336,21 +370,27 @@
           "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "材料、能源与工程方向的研究报道"
+          "note": "材料、能源与工程方向的研究报道",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 材料",
           "url": "https://www.nature.com/nmat.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "顶刊材料科学研究"
+          "note": "顶刊材料科学研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 材料综述",
           "url": "https://www.nature.com/natrevmats.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "材料领域综述文章，适合了解大方向"
+          "note": "材料领域综述文章，适合了解大方向",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -381,14 +421,18 @@
           "url": "https://phys.org/rss-feed/chemistry-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "化学研究进展摘要"
+          "note": "化学研究进展摘要",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 化学",
           "url": "https://www.nature.com/nchem.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "顶刊化学研究"
+          "note": "顶刊化学研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -426,21 +470,27 @@
           "url": "https://phys.org/rss-feed/physics-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "物理学研究进展摘要"
+          "note": "物理学研究进展摘要",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 物理",
           "url": "https://www.nature.com/nphys.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "顶刊物理研究"
+          "note": "顶刊物理研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "ScienceDaily 太空与时间",
           "url": "https://www.sciencedaily.com/rss/space_time.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "天体物理与宇宙学方向"
+          "note": "天体物理与宇宙学方向",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -492,42 +542,49 @@
           "url": "https://www.nature.com/natmachintell.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "AI 方向学术研究，偏方法论"
+          "note": "AI 方向学术研究，偏方法论",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "IEEE Spectrum AI",
           "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "AI 工程与产业动态"
+          "note": "AI 工程与产业动态",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "MIT 科技评论",
           "url": "https://www.technologyreview.com/feed/",
           "verified": true,
           "itemCount": 10,
-          "note": "科技产业评论，含 AI 议题"
+          "note": "科技产业评论，含 AI 议题",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
     {
       "domain": "tech",
       "aliases": [
-        "技术",
-        "科技",
-        "互联网",
         "开发者",
         "程序员",
-        "编程",
-        "开源",
-        "软件",
         "工程实践",
         "technology",
         "developer",
         "programmer",
         "open source",
         "software",
-        "programming"
+        "programming",
+        "环境变量",
+        "运行时",
+        "编译",
+        "图表",
+        "可视化",
+        "数据可视化",
+        "仪表盘"
       ],
       "weakAliases": [
         "开发工具",
@@ -562,9 +619,6 @@
         "爬虫",
         "数据采集",
         "抓取",
-        "数据可视化",
-        "图表",
-        "仪表盘",
         "大屏",
         "办公",
         "表格",
@@ -589,7 +643,10 @@
         "devtools",
         "cli",
         "terminal",
-        "editor"
+        "editor",
+        "技术",
+        "科技",
+        "互联网"
       ],
       "feeds": [
         {
@@ -597,21 +654,27 @@
           "url": "https://lobste.rs/rss",
           "verified": true,
           "itemCount": 25,
-          "note": "高信噪比技术社区，偏工程实践"
+          "note": "高信噪比技术社区，偏工程实践",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "Hacker News",
           "url": "https://hnrss.org/frontpage",
           "verified": true,
           "itemCount": 20,
-          "note": "技术圈热榜，覆盖广"
+          "note": "技术圈热榜，覆盖广",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "IEEE Spectrum 计算",
           "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "计算技术方向，偏硬件与系统"
+          "note": "计算技术方向，偏硬件与系统",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -645,14 +708,18 @@
           "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "芯片与电子工程方向，不含开发板评测"
+          "note": "芯片与电子工程方向，不含开发板评测",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "IEEE Spectrum 计算",
           "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "计算硬件与系统方向"
+          "note": "计算硬件与系统方向",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -684,14 +751,18 @@
           "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "半导体工艺与产业动态"
+          "note": "半导体工艺与产业动态",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 材料",
           "url": "https://www.nature.com/nmat.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "半导体材料方向的基础研究"
+          "note": "半导体材料方向的基础研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -723,14 +794,18 @@
           "url": "https://spectrum.ieee.org/feeds/topic/robotics.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "机器人技术与产业动态"
+          "note": "机器人技术与产业动态",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "IEEE Spectrum AI",
           "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "机器人常与 AI 方向交叉，作为补充"
+          "note": "机器人常与 AI 方向交叉，作为补充",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -765,21 +840,27 @@
           "url": "https://spectrum.ieee.org/feeds/topic/energy.rss",
           "verified": true,
           "itemCount": 30,
-          "note": "能源技术与电网方向"
+          "note": "能源技术与电网方向",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "Nature 能源",
           "url": "https://www.nature.com/nenergy.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "能源领域学术研究"
+          "note": "能源领域学术研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Nature 可持续",
           "url": "https://www.nature.com/natsustain.rss",
           "verified": true,
           "itemCount": 8,
-          "note": "碳中和与可持续能源相关研究"
+          "note": "碳中和与可持续能源相关研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -810,21 +891,27 @@
           "url": "https://www.gislounge.com/feed/",
           "verified": true,
           "itemCount": 10,
-          "note": "GIS 行业资讯与工具介绍"
+          "note": "GIS 行业资讯与工具介绍",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "遥感与地球观测方向的研究报道"
+          "note": "遥感与地球观测方向的研究报道",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "Phys.org 地球科学",
           "url": "https://phys.org/rss-feed/earth-news/",
           "verified": true,
           "itemCount": 30,
-          "note": "地球科学方向研究进展"
+          "note": "地球科学方向研究进展",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -859,7 +946,9 @@
           "url": "https://www.lawnext.com/feed",
           "verified": true,
           "itemCount": 100,
-          "note": "法律科技行业资讯，偏律所与合规工具"
+          "note": "法律科技行业资讯，偏律所与合规工具",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -869,7 +958,6 @@
         "财会",
         "会计",
         "财务",
-        "审计",
         "税务",
         "报表",
         "金融",
@@ -888,21 +976,24 @@
         "cfo",
         "treasury"
       ],
-      "weakAliases": [],
+      "weakAliases": [
+        "审计"
+      ],
       "feeds": [
         {
           "name": "CFO Dive",
           "url": "https://www.cfodive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
-          "note": "财务负责人视角的行业新闻，偏欧美市场"
+          "note": "财务负责人视角的行业新闻，偏欧美市场",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
     {
       "domain": "logistics",
       "aliases": [
-        "物流",
         "供应链",
         "仓储",
         "运输",
@@ -920,21 +1011,27 @@
         "freight",
         "fulfillment"
       ],
-      "weakAliases": [],
+      "weakAliases": [
+        "物流"
+      ],
       "feeds": [
         {
           "name": "Supply Chain Dive",
           "url": "https://www.supplychaindive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
-          "note": "供应链行业新闻，偏欧美市场动态"
+          "note": "供应链行业新闻，偏欧美市场动态",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "CFO Dive",
           "url": "https://www.cfodive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
-          "note": "供应链成本与财务视角的补充"
+          "note": "供应链成本与财务视角的补充",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         }
       ]
     },
@@ -969,21 +1066,338 @@
           "url": "https://www.edsurge.com/articles_rss",
           "verified": true,
           "itemCount": 50,
-          "note": "教育科技行业资讯"
+          "note": "教育科技行业资讯",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "EdTech Magazine",
           "url": "https://edtechmagazine.com/higher/rss.xml",
           "verified": true,
           "itemCount": 10,
-          "note": "高校教育技术实践"
+          "note": "高校教育技术实践",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
         },
         {
           "name": "ScienceDaily 教育学习",
           "url": "https://www.sciencedaily.com/rss/education_learning.xml",
           "verified": true,
           "itemCount": 60,
-          "note": "学习科学与教育研究方向"
+          "note": "学习科学与教育研究方向",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "javaweb",
+      "aliases": [
+        "Java",
+        "JavaWeb",
+        "Java Web",
+        "Spring",
+        "Spring Boot",
+        "springboot",
+        "JVM",
+        "后端框架",
+        "微服务",
+        "mybatis",
+        "hibernate",
+        "jpa",
+        "maven",
+        "gradle",
+        "kotlin",
+        "quarkus",
+        "micronaut",
+        "microservice",
+        "backend framework",
+        "backend"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Baeldung",
+          "url": "https://www.baeldung.com/feed",
+          "verified": true,
+          "itemCount": 12,
+          "note": "Java/Spring 教程与实践，更新稳定",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
+        },
+        {
+          "name": "Foojay",
+          "url": "https://foojay.io/feed/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "Java 社区（原 DZone Java）深度文章",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
+        },
+        {
+          "name": "InfoQ Java",
+          "url": "https://feed.infoq.com/java/",
+          "verified": true,
+          "itemCount": 4,
+          "note": "Java 生态行业动态，条目少但准",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
+        },
+        {
+          "name": "Spring Blog",
+          "url": "https://spring.io/blog.atom",
+          "verified": true,
+          "itemCount": 4,
+          "note": "Spring 官方发布与版本说明",
+          "lastCheck": "",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "devtools",
+      "aliases": [
+        "开发工具",
+        "命令行",
+        "终端",
+        "编辑器",
+        "编译器",
+        "IDE",
+        "cli",
+        "终端工具",
+        "developer tools",
+        "devtools",
+        "terminal",
+        "code editor",
+        "editor",
+        "compiler",
+        "tui",
+        "开发环境",
+        "构建环境",
+        "依赖管理",
+        "版本管理",
+        "容器化"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "GitHub Blog",
+          "url": "https://github.blog/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "GitHub 官方产品与工程实践",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "Lobste.rs",
+          "url": "https://lobste.rs/rss",
+          "verified": true,
+          "itemCount": 25,
+          "note": "高信噪比技术社区，工具类内容多",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://hnrss.org/frontpage",
+          "verified": true,
+          "itemCount": 20,
+          "note": "技术圈热榜，新工具常在此首发",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
+        }
+      ]
+    },
+    {
+      "domain": "office",
+      "aliases": [
+        "办公",
+        "办公提效",
+        "效率工具",
+        "文档处理",
+        "表格",
+        "笔记",
+        "协作",
+        "生产力",
+        "office",
+        "productivity",
+        "spreadsheet",
+        "note taking",
+        "markdown notes",
+        "office suite"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "少数派",
+          "url": "https://sspai.com/feed",
+          "verified": true,
+          "itemCount": 10,
+          "note": "中文效率工具与工作流实践",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "Zapier Blog",
+          "url": "https://zapier.com/blog/feeds/latest/",
+          "verified": true,
+          "itemCount": 25,
+          "note": "自动化与办公流程提效",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "Lifehacker",
+          "url": "https://lifehacker.com/feed/rss",
+          "verified": true,
+          "itemCount": 100,
+          "note": "效率与工具类内容，含办公软件",
+          "lastCheck": "",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "ppt",
+      "aliases": [
+        "PPT",
+        "幻灯片",
+        "演示",
+        "演示文稿",
+        "汇报",
+        "课件制作",
+        "slide",
+        "slides",
+        "deck",
+        "presentation",
+        "slide deck",
+        "markdown slides",
+        "marp",
+        "reveal.js",
+        "slidev",
+        "powerpoint"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Slidev 版本发布",
+          "url": "https://github.com/slidevjs/slidev/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "Markdown 做幻灯片的开源项目动态",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "reveal.js 版本发布",
+          "url": "https://github.com/hakimel/reveal.js/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "HTML 演示框架的版本更新",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "少数派",
+          "url": "https://sspai.com/feed",
+          "verified": true,
+          "itemCount": 10,
+          "note": "含演示与效率工具的中文实践",
+          "lastCheck": "",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "dsh",
+      "aliases": [
+        "DSH",
+        "Agent",
+        "智能体",
+        "AI Agent",
+        "agent framework",
+        "mcp",
+        "tool use",
+        "function calling",
+        "multi-agent",
+        "llm agent"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Google AI Blog",
+          "url": "https://blog.google/technology/ai/rss/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "Google 官方 AI 产品与研究动态",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "OpenAI",
+          "url": "https://openai.com/blog/rss.xml",
+          "verified": true,
+          "itemCount": 1459,
+          "note": "OpenAI 官方博客，含 Agent 与工具调用",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "Nature 机器智能",
+          "url": "https://www.nature.com/natmachintell.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "Agent 方向学术研究",
+          "lastCheck": "2026-12-13",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "hot",
+      "aliases": [
+        "互联网热点",
+        "热点",
+        "科技热点",
+        "行业动态",
+        "新闻",
+        "资讯",
+        "今日热点",
+        "hot",
+        "buzz",
+        "news",
+        "tech news",
+        "daily news"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "IT之家",
+          "url": "https://www.ithome.com/rss/",
+          "verified": true,
+          "itemCount": 60,
+          "note": "中文科技资讯，更新频繁",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "TechCrunch",
+          "url": "https://techcrunch.com/feed/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "国际科技产业新闻",
+          "lastCheck": "",
+          "lastError": ""
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://hnrss.org/frontpage",
+          "verified": true,
+          "itemCount": 20,
+          "note": "技术圈热榜",
+          "lastCheck": "2026-12-13",
+          "lastError": "This operation was aborted"
         }
       ]
     }

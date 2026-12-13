@@ -16,6 +16,9 @@ import path from 'node:path';
 import { CONFIG_DIR, readJSON, writeJSON } from './util.js';
 // domain-roots.js 不反向依赖 domains.js，静态导入安全（无循环）
 import { expandChineseRoots } from './domain-roots.js';
+// 删领域要联动处理名下资讯源（C6），否则源继续抓、内容全被丢弃。
+// 依赖方向：domains → sources 单向，sources 不 import domains，不会成环。
+import { loadFeeds, saveFeeds } from './sources.js';
 
 export const DOMAINS_FILE = path.join(CONFIG_DIR, 'domains.json');
 export const MODULES_FILE = path.join(CONFIG_DIR, 'modules.json');
@@ -938,9 +941,54 @@ export function removeDomain(id) {
   // 契约原则 2：内置领域只能禁用，不能删除（否则「恢复默认」就无从谈起）
   if (removed.builtin) throw new Error('内置领域不能删除，请改用禁用（enabled: false）');
   if (cfg.domains.length <= 1) throw new Error('至少要保留一个领域，无法删除最后一个');
+
+  // 联动处理名下的资讯源（C6）。
+  //
+  // 原来的行为是只删领域，源留在 feeds.json 且 enabled:true——
+  // 采集时照样抓 40 条原始条目，最后因为领域不存在**全部静默丢弃**，
+  // 白白消耗抓取时间和网络。用户看不到任何报错，只觉得「采集变慢了」。
+  //
+  // 处理方式（不删除，只处理归属）：
+  //   ① 源只属于这个领域 → 禁用（enabled:false）。不删是因为用户可能误删领域，
+  //      留着以后能「恢复」；禁用后采集不会再抓它。
+  //   ② 源还属于别的领域（多领域共享）→ 只把这个领域从 domains 里摘掉，保持启用。
+  // 返回值里带上处理明细，前端据此提示「这个领域有 N 个资讯源，已一并停用」。
+  let feedsDisabled = 0;
+  let feedsUnlinked = 0;
+  try {
+    const feedCfg = loadFeeds();
+    let changed = false;
+    for (const f of feedCfg.feeds) {
+      const owned = Array.isArray(f.domains) && f.domains.length
+        ? f.domains.slice()
+        : (f.domain ? [f.domain] : []);
+      if (owned.indexOf(key) === -1) continue;
+      const rest = owned.filter(function (x) { return x !== key; });
+      if (rest.length === 0) {
+        // 只属于被删领域 → 禁用
+        f.enabled = false;
+        f.domains = [];
+        if (f.domain === key) f.domain = '';
+        feedsDisabled++;
+      } else {
+        // 还有别的领域在用 → 只摘掉本领域归属
+        f.domains = rest;
+        if (f.domain === key) f.domain = rest[0];
+        feedsUnlinked++;
+      }
+      changed = true;
+    }
+    if (changed) saveFeeds(feedCfg);
+  } catch { /* 源配置读不到也不该阻断删领域 */ }
+
   cfg.domains.splice(idx, 1);
   saveDomains(cfg);
-  return { removed: removed.id, domains: cfg.domains };
+  return {
+    removed: removed.id,
+    domains: cfg.domains,
+    feedsDisabled: feedsDisabled,
+    feedsUnlinked: feedsUnlinked,
+  };
 }
 
 /* ------------------------------------------------------------------ */

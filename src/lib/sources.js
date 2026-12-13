@@ -100,12 +100,24 @@ export function sanitizeFeed(input) {
   if (!url) return null;
   const limit = Number(f.limit);
   const weight = Number(f.weight);
+  // 多领域归属（Round 4 C2）：同一个 URL 可能同时对口多个领域
+  // （ScienceDaily 地球科学被 earth / water / gis 三家共享）。
+  // 用数组存，而不是复制多份源——复制会让同一条内容被抓两次、进两个领域各一遍。
+  // domain 是「主归属」，domains 是完整归属集合；domains 为空时等价于 [domain]。
+  const domainList = [];
+  for (const d of (Array.isArray(f.domains) ? f.domains : [])) {
+    const s = str(d, 40);
+    if (s && domainList.indexOf(s) === -1) domainList.push(s);
+  }
+  const primary = str(f.domain, 40);
+  if (primary && domainList.indexOf(primary) === -1) domainList.unshift(primary);
   return {
     id: str(f.id, 40) || makeFeedId(url),
     name: str(f.name, 60) || hostOf(url),
     url: url,
     // 归属领域：空串表示「按内容分类」，不写死成某个领域
-    domain: str(f.domain, 40),
+    domain: primary || (domainList[0] || ''),
+    domains: domainList,
     enabled: f.enabled !== false,
     // 内置源只能禁用不能删除（与领域规则一致，避免用户清空后「恢复默认」无从谈起）
     builtin: f.builtin === true,
@@ -115,6 +127,21 @@ export function sanitizeFeed(input) {
     addedAt: str(f.addedAt, 40) || new Date().toISOString(),
     health: toHealth(f.health),
   };
+}
+
+/** 一个源归属的全部领域 id（永远返回数组，不会 undefined） */
+export function domainsOfFeed(feed) {
+  const f = feed && typeof feed === 'object' ? feed : {};
+  const list = Array.isArray(f.domains) ? f.domains.filter(Boolean) : [];
+  if (f.domain && list.indexOf(f.domain) === -1) return [f.domain].concat(list);
+  return list.length ? list : (f.domain ? [f.domain] : []);
+}
+
+/** 这个源是否归属于某领域 */
+export function feedBelongsTo(feed, domainId) {
+  const id = str(domainId, 40);
+  if (!id) return false;
+  return domainsOfFeed(feed).indexOf(id) !== -1;
 }
 
 function hostOf(url) {
@@ -260,15 +287,45 @@ export function addFeed(patch) {
     name: p.name,
     url: p.url,
     domain: p.domain,
+    domains: p.domains,
     enabled: p.enabled,
     limit: p.limit,
     weight: p.weight,
     builtin: false,
   });
   if (!base) throw new Error('资讯源地址不合法：需要一个 http(s) 网址');
-  if (cfg.feeds.some(function (f) { return f.url.toLowerCase() === base.url.toLowerCase(); })) {
+
+  // 同一个 URL 已经存在（Round 4 C2 修正）。
+  //
+  // 原来的行为是直接抛「这个地址已经添加过了」，后果：
+  //   「岩土工程」订阅了 ScienceDaily 地球科学 →「边坡监测」再订阅同一个 URL
+  //   → 抛错 → apply 归到 skipped → 但 B 领域名下其实一个源都没有，
+  //   前端还把三个源显示成「已订阅」。用户以为订上了，日报里一条都收不到。
+  //
+  // 现在分三种情况：
+  //   ① 已存在且已归属该领域 → 抛「本领域已订阅」，由 apply 归到 skipped（合理跳过）
+  //   ② 已存在但归属别的领域 → **把目标领域追加进 domains**（多领域归属），
+  //      不复制源、不重复抓取，两个领域都能收到同一批条目
+  //   ③ 已存在且没有归属（domain 为空，按内容分类）→ 同样追加，让用户的选择生效
+  const existing = cfg.feeds.find(function (f) {
+    return f.url.toLowerCase() === base.url.toLowerCase();
+  });
+  if (existing) {
+    const want = base.domain || (base.domains[0] || '');
+    const owned = domainsOfFeed(existing);
+    if (want && owned.indexOf(want) !== -1) {
+      throw new Error('这个地址已经添加过了：' + base.url);
+    }
+    if (want) {
+      existing.domains = owned.concat([want]);
+      // 原本没有主归属时，把新领域设为主归属，卡片计数才能对上
+      if (!existing.domain) existing.domain = want;
+      saveFeeds(cfg);
+      return { ...existing, sharedWith: owned.slice() };
+    }
     throw new Error('这个地址已经添加过了：' + base.url);
   }
+
   let id = base.id;
   let n = 2;
   while (cfg.feeds.some(function (f) { return f.id === id; })) {
@@ -281,6 +338,27 @@ export function addFeed(patch) {
   cfg.feeds.push(base);
   saveFeeds(cfg);
   return base;
+}
+
+/**
+ * 把某个源「共享」给另一个领域（不复制、不重复抓取）。
+ * 用于领域推荐源：同一个 URL 被多个映射引用时，两个领域都该收到它的内容。
+ * 返回 { shared: boolean, feed, alreadyOwned: boolean }
+ */
+export function shareFeedWithDomain(url, domainId) {
+  const key = str(domainId, 40);
+  const u = normalizeFeedUrl(url);
+  if (!key) throw new Error('领域 id 不能为空');
+  if (!u) throw new Error('资讯源地址不合法：需要一个 http(s) 网址');
+  const cfg = loadFeeds();
+  const feed = cfg.feeds.find(function (f) { return f.url.toLowerCase() === u.toLowerCase(); });
+  if (!feed) throw new Error('资讯源不存在：' + u);
+  const owned = domainsOfFeed(feed);
+  if (owned.indexOf(key) !== -1) return { shared: false, alreadyOwned: true, feed: feed };
+  feed.domains = owned.concat([key]);
+  if (!feed.domain) feed.domain = key;
+  saveFeeds(cfg);
+  return { shared: true, alreadyOwned: false, feed: feed };
 }
 
 export function updateFeed(id, patch) {
@@ -303,6 +381,12 @@ export function updateFeed(id, patch) {
     ...cur,
     ...(p.name != null ? { name: p.name } : {}),
     ...(p.url != null ? { url: p.url } : {}),
+    // 改主归属 domain 时，domains 集合要跟着重置——否则旧的共享归属会残留，
+    // 用户把源从 A 改到 B，A 却依然在「N 个资讯源」里（数据与界面不一致）。
+    // 显式传 domains 时以调用方为准（用于手工维护多领域归属）。
+    ...(p.domains != null
+      ? { domains: p.domains }
+      : (p.domain != null ? { domains: p.domain ? [str(p.domain, 40)] : [] } : {})),
     ...(p.domain != null ? { domain: p.domain } : {}),
     ...(p.enabled != null ? { enabled: p.enabled !== false } : {}),
     ...(p.limit != null ? { limit: p.limit } : {}),

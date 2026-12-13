@@ -6,7 +6,7 @@
 // 默认折叠。图标和颜色都是**点选**，不让用户手填 hex 或 unicode。
 //
 // 零 Key 全链路：试采、诊断、词根表展开、推荐资讯源全部走本地规则，不依赖 AI。
-import { ref, computed, onMounted, inject } from 'vue';
+import { ref, computed, onMounted, inject, watch } from 'vue';
 import { api } from '../api.js';
 import {
   ICON_PRESETS, COLOR_PRESETS, statusOf, verdictOf, guessExcludeWords
@@ -109,13 +109,24 @@ async function toggleEnabled(d) {
 
 async function removeDomain(d) {
   if (d.builtin) { toast('内置领域不能删除，可以改为禁用', 'info'); return; }
-  if (!window.confirm('删除「' + d.name + '」？\n\n历史数据会保留在归档里，但不再采集新内容。')) return;
+  // C6：删除前就要说清楚会连带处理几个源，别让用户删完才发现采集停了
+  const n = d.feedCount || 0;
+  const extra = n > 0
+    ? '\n\n这个领域名下有 ' + n + ' 个资讯源，删除后会一并停用（不再抓取）。'
+    : '';
+  if (!window.confirm('删除「' + d.name + '」？\n\n历史数据会保留在归档里，但不再采集新内容。' + extra)) return;
   busyId.value = d.id;
   try {
-    await api.removeDomain(d.id);
+    const r = await api.removeDomain(d.id);
     await loadDomains();
     bump();
-    toast('已删除「' + d.name + '」', 'ok');
+    // 用后端返回的联动明细做提示，而不是前端猜（C6）
+    const disabled = (r && r.feedsDisabled) || 0;
+    const unlinked = (r && r.feedsUnlinked) || 0;
+    let msg = '已删除「' + d.name + '」';
+    if (disabled) msg += '，' + disabled + ' 个资讯源已停用';
+    if (unlinked) msg += '，' + unlinked + ' 个源仍被其它领域使用，已只摘掉本领域归属';
+    toast(msg, 'ok');
   } catch (e) { toast(e.message, 'err'); }
   finally { busyId.value = ''; }
 }
@@ -155,9 +166,9 @@ const saving = ref(false);
 //   1. 显示**真实条目数**（后端实测的 itemCount），让用户知道这个源活不活
 //   2. 没有推荐源时明确说明，不显示空列表
 //   3. 取消勾选就是不订阅，尊重用户；这个功能完全不依赖 AI（零 Key 可用）
-const suggest = ref({ feeds: [], message: '', matched: '', verifiedAt: '' });
+const suggest = ref({ feeds: [], message: '', matched: '', verifiedAt: '', fallback: false });
 const suggestLoading = ref(false);
-/** 用户勾选状态：url → true/false。默认全选，但用户可以取消 */
+/** 用户勾选状态：url → true/false。专属源默认全选，泛技术兜底源默认不选 */
 const feedPicked = ref({});
 /** 勾选 GitHub 开源项目（默认开） */
 const wantGithub = ref(true);
@@ -168,24 +179,36 @@ const pickedFeeds = computed(function () {
   });
 });
 
-/** 拉取推荐源：进第 2 步时调用一次；领域名改了重新拉 */
+/** 这批推荐是不是「泛技术兜底」（C3）：是的话默认不勾选，且要显式提示 */
+const isFallback = computed(function () { return suggest.value.fallback === true; });
+
+/**
+ * 拉取推荐源：进第 2 步时调用一次；领域名改了重新拉（D2）。
+ *
+ * 默认勾选策略（C3）：
+ *   专属源 → 默认勾选（用户建了「岩土工程」，地球科学源显然是他要的）
+ *   泛技术兜底源 → **默认不勾选**。这类源是「没有专属源时的替代品」，
+ *     用户勾了 Lobste.rs 之后三个月才发现日报里没有一条游戏引擎内容，
+ *     比一开始就告诉他「这个领域暂时没有专属源」伤害大得多。
+ *     留空是明确告知，兜底是含糊承诺。
+ */
 async function loadSuggest() {
   const name = wizard.value.name.trim();
-  if (!name) { suggest.value = { feeds: [], message: '', matched: '', verifiedAt: '' }; return; }
+  if (!name) { suggest.value = { feeds: [], message: '', matched: '', verifiedAt: '', fallback: false }; return; }
   suggestLoading.value = true;
   try {
     const r = await api.suggestedFeeds('_draft', { name: name, desc: wizard.value.desc.trim() });
     suggest.value = r;
-    // 默认全选（契约要求的默认勾选），但已加过的不勾
+    const fallback = r.fallback === true;
     const picked = {};
-    for (const f of (r.feeds || [])) picked[f.url] = !f.alreadyAdded;
+    for (const f of (r.feeds || [])) picked[f.url] = !f.alreadyAdded && !fallback;
     feedPicked.value = picked;
   } catch (e) {
     // 推荐失败不影响建领域：退化成「没有推荐源」的说明，用户仍可手动添加
     suggest.value = {
       feeds: [],
       message: '推荐源暂时读不出来，可以先建好领域，之后在资讯源面板里手动添加。',
-      matched: '', verifiedAt: ''
+      matched: '', verifiedAt: '', fallback: false
     };
     feedPicked.value = {};
   } finally { suggestLoading.value = false; }
@@ -197,6 +220,20 @@ async function goStep2() {
   step.value = 2;
   await loadSuggest();
 }
+
+// D2：第 2 步改领域名要重新拉推荐。
+// 原来只在 goStep2() 时拉一次，用户把名字从「岩土工程」改成「跨境电商」，
+// 推荐源还是地球科学那三个——他按新名字建了领域，却订了不相干的源。
+let suggestTimer = null;
+watch(function () {
+  return step.value === 2 ? (wizard.value.name.trim() + '\u0000' + wizard.value.desc.trim()) : '';
+}, function (val, old) {
+  if (!val) return;
+  // 进第 2 步那一次已经拉过了，跳过重复请求
+  if (!old) return;
+  if (suggestTimer) clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(function () { loadSuggest(); }, 400);
+});
 
 function togglePickAll(on) {
   const picked = {};
@@ -600,6 +637,7 @@ defineExpose({ loadDomains });
                     <b>行业资讯源</b>
                     <span v-if="suggestLoading" class="badge muted">正在匹配…</span>
                     <span v-else-if="pickedFeeds.length" class="badge accent">推荐 {{ pickedFeeds.length }} 个</span>
+                    <span v-else-if="isFallback && (suggest.feeds || []).length" class="badge warn">泛技术源</span>
                     <span v-else-if="(suggest.feeds || []).length" class="badge muted">已取消订阅</span>
                   </span>
                   <span class="hint-inline">
@@ -613,6 +651,15 @@ defineExpose({ loadDomains });
 
               <!-- 有推荐：逐个列出，显示真实条目数 -->
               <div v-else-if="(suggest.feeds || []).length" class="wiz-feed-list">
+                <!-- C3：泛技术兜底必须显式说明，且默认不勾选。
+                     留空是明确告知，兜底是含糊承诺。 -->
+                <div v-if="isFallback" class="wiz-feed-fallback">
+                  <div class="wiz-feed-fallback-title">这类领域暂无专属资讯源</div>
+                  <div class="hint">
+                    下面是泛技术源（{{ suggest.matched }}），内容不专门针对「{{ wizard.name }}」。
+                    默认没有勾选，你可以自行决定是否订阅；不订也能正常用 GitHub 采集。
+                  </div>
+                </div>
                 <label
                   v-for="f in suggest.feeds"
                   :key="f.url"
@@ -646,8 +693,8 @@ defineExpose({ loadDomains });
               <div v-else class="wiz-feed-empty">
                 <div class="wiz-feed-empty-title">这个领域暂时没有预置资讯源</div>
                 <div class="hint">
-                  建好后可以在「资讯源」面板里手动添加，或者用「自动发现」贴一个网站地址让它自己找。
-                  只有 GitHub 也能正常采集。
+                  <!-- D4：优先用后端给的 message，避免前后端两份文案漂移 -->
+                  {{ suggest.message || '建好后可以在「资讯源」面板里手动添加，或者用「自动发现」贴一个网站地址让它自己找。只有 GitHub 也能正常采集。' }}
                 </div>
               </div>
             </div>
@@ -1145,6 +1192,19 @@ defineExpose({ loadDomains });
 }
 .wiz-feed-note { font-size: 11.5px; color: var(--ink-4); line-height: 1.55; }
 .wiz-feed-foot { font-size: 11px; color: var(--ink-4); margin-top: 2px; }
+/* C3：泛技术兜底的说明块。用警示色描边，让「这不是专属源」一眼可见，
+   而不是混在正常推荐里被当成对口源勾走。 */
+.wiz-feed-fallback {
+  margin: 2px 0 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--warn, #c8862a) 38%, transparent);
+  background: color-mix(in srgb, var(--warn, #c8862a) 8%, transparent);
+}
+.wiz-feed-fallback-title {
+  font-size: 12px; font-weight: 600; margin-bottom: 2px;
+  color: color-mix(in srgb, var(--warn, #c8862a) 78%, var(--ink-1));
+}
 .wiz-feed-empty {
   margin-top: 8px;
   padding: 11px 12px;
