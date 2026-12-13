@@ -33,13 +33,17 @@
         "earth science",
         "earth",
         "environmental",
-        "geoscience"
+        "geoscience",
+        "生态修复",
+        "生态环境保护",
+        "环境工程",
+        "环境保护",
+        "环保工程",
+        "环保产业",
+        "环境监测",
+        "生态工程"
       ],
-      "weakAliases": [
-        "环境",
-        "生态",
-        "环保"
-      ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
@@ -1009,11 +1013,10 @@
         "route optimization",
         "shipping",
         "freight",
-        "fulfillment"
-      ],
-      "weakAliases": [
+        "fulfillment",
         "物流"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Supply Chain Dive",

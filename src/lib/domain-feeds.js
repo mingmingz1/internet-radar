@@ -387,6 +387,22 @@ export function matchDomainFeed(domain, cfg) {
 export const NO_MATCH_MESSAGE = '这个领域暂时没有预置资讯源，你可以手动添加。';
 
 /**
+ * 兜底源所属领域的中文名（P1-2）。
+ *
+ * 弱别名兜底时，前端要告诉用户「这些源其实是哪个方向的」。
+ * 硬编码「泛技术源」对 earth / med / finance 的兜底是说谎——
+ * 对「环保工程」说「以下是泛技术源」，而给的其实是 ScienceDaily 地球科学。
+ */
+const DOMAIN_LABELS = {
+  earth: '地球科学', water: '水利', arch: '建筑', med: '健康医学', bio: '生物',
+  agri: '农业', eng: '工程材料', chem: '化学', physics: '物理', ai: '人工智能',
+  tech: '泛技术', hardware: '硬件', semiconductor: '半导体', robot: '机器人',
+  energy: '能源', gis: '地理信息', legal: '法律', finance: '财会金融',
+  logistics: '物流', edu: '教育', javaweb: 'Java 后端', devtools: '开发工具',
+  office: '办公', ppt: '演示', dsh: 'Agent', hot: '互联网热点',
+};
+
+/**
  * 给某个领域推荐订阅源。
  *
  * 返回值结构固定（前端可直接渲染）：
@@ -444,6 +460,13 @@ export function suggestFeedsForDomain(domain) {
   // 避免前端拿到 undefined 后 `=== true` 判断为 false 却又不等于 false 的模糊状态。
   const viaWeak = hit.viaWeak === true && !!hit.mapping;
 
+  // P1-2：文案不能硬编码「泛技术源」。
+  // fallback=true 对所有弱别名命中都成立，但兜底到的可能是地球科学、健康医学、财会——
+  // 对「环保工程」说「以下是泛技术源」是说谎。按 matched 领域取名字。
+  const fallbackLabel = hit.mapping
+    ? (DOMAIN_LABELS[hit.mapping.domain] || hit.mapping.domain)
+    : '';
+
   return {
     domain: str(d.id, 40),
     matched: hit.matched,
@@ -453,9 +476,11 @@ export function suggestFeedsForDomain(domain) {
     feeds: feeds,
     message: feeds.length
       ? (viaWeak
-        ? '这类领域暂无专属资讯源，以下是泛技术源，可自行决定是否订阅。'
+        ? '这类领域暂无专属资讯源，以下是' + fallbackLabel + '方向的通用源，可自行决定是否订阅。'
         : '')
       : NO_MATCH_MESSAGE,
+    // 前端显示「以下是 X 方向的通用源」时用，避免前端再维护一份领域名映射
+    fallbackLabel: viaWeak ? fallbackLabel : '',
     verifiedAt: cfg.verifiedAt || '',
   };
 }

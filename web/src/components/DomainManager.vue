@@ -656,7 +656,9 @@ defineExpose({ loadDomains });
                 <div v-if="isFallback" class="wiz-feed-fallback">
                   <div class="wiz-feed-fallback-title">这类领域暂无专属资讯源</div>
                   <div class="hint">
-                    下面是泛技术源（{{ suggest.matched }}），内容不专门针对「{{ wizard.name }}」。
+                    <!-- P1-2：用后端给的领域名，不要硬编码「泛技术」——
+                         兜底到的可能是地球科学 / 健康医学 / 财会，说成「泛技术」是错的 -->
+                    下面是{{ suggest.fallbackLabel || '泛技术' }}方向的通用源，内容不专门针对「{{ wizard.name }}」。
                     默认没有勾选，你可以自行决定是否订阅；不订也能正常用 GitHub 采集。
                   </div>
                 </div>

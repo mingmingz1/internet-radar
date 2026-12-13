@@ -872,6 +872,177 @@ try {
       JSON.stringify(sharedAfter ? { enabled: sharedAfter.enabled, domains: S.domainsOfFeed(sharedAfter) } : null));
   }
 
+  /* ================= 9.6 E1 / E2 / P1 ================= */
+  section('9.6 全新安装诊断 / 共享源内容路由 / 泛词残留');
+
+  // --- E1：全新安装（没有 data/history）时不能判成「采不到内容」 ---
+  //
+  // 这条必须**不依赖 data/history**。原来测试套件跑的环境里 data/history 已入库
+  // （git ls-files data 有 9 个历史文件），所以「刚建好领域、刚勾完源、还没采集」
+  // 这个新用户最先看到的状态从来没被测到——PM 正是这样发现 E1 的。
+  // 这里临时把 history 目录挪走，跑完再还原。
+  {
+    const H = path.join(ROOT, 'data', 'history');
+    const moved = path.join(ROOT, 'data', '_history_e1_tmp');
+    const hadHistory = fs.existsSync(H);
+    let movedOk = false;
+    if (hadHistory) {
+      try { fs.renameSync(H, moved); movedOk = true; } catch (e) {
+        console.log('  挪走 history 失败：' + e.message);
+      }
+    }
+    ok('★ E1 前置：history 目录已临时挪走（否则下面断言测的还是「有历史」场景）',
+      !fs.existsSync(H), 'had=' + hadHistory + ' moved=' + movedOk);
+    try {
+      // 重新 import，确保读到的是「没有历史」的状态
+      const DGe = await fresh('./src/lib/diagnose.js');
+      const De = await fresh('./src/lib/domains.js');
+      const Se = await fresh('./src/lib/sources.js');
+      const dE1 = De.addDomain({
+        name: '全新安装岩土', desc: '', classify: { strong: [] },
+        quota: { article: 3, repo: 3 },
+      });
+      created.push(dE1.id);
+      Se.addFeed({
+        name: 'ScienceDaily 地球科学',
+        url: 'https://www.sciencedaily.com/rss/earth_climate.xml',
+        domain: dE1.id,
+      });
+      const diagE1 = DGe.diagnoseDomain(De.getDomain(dE1.id), { historyLimit: 3 });
+      ok('★ E1 全新安装 + 有源：状态不能是 bad（新用户第一眼看到的就是它）',
+        diagE1.status !== 'bad', diagE1.status);
+      ok('★ E1 全新安装 + 有源：feedCount 能读到', diagE1.feedCount === 1, String(diagE1.feedCount));
+      ok('★ E1 no-history 标成 info 级（不算问题）',
+        diagE1.reasons.some(function (r) { return r.code === 'no-history' && r.level === 'info'; }),
+        JSON.stringify(diagE1.reasons.map(function (r) { return r.code + ':' + (r.level || 'null'); })));
+      ok('★ E1 所有 reason 都是 info 级（没有任何一条该算 bad）',
+        diagE1.reasons.every(function (r) { return r.level === 'info'; }),
+        JSON.stringify(diagE1.reasons.map(function (r) { return r.code + ':' + (r.level || 'null'); })));
+
+      // 对照：全新安装 + 无源 + 无关键词 → 仍然是 bad（确实什么都没配）
+      const dE1b = De.addDomain({ name: '全新安装空领域', desc: '', classify: { strong: [] }, quota: { article: 3, repo: 3 } });
+      created.push(dE1b.id);
+      const diagE1b = DGe.diagnoseDomain(De.getDomain(dE1b.id), { historyLimit: 3 });
+      ok('★ E1 对照：全新安装 + 无源 → 仍然是 bad（不能一律放过）',
+        diagE1b.status === 'bad', diagE1b.status);
+    } finally {
+      if (hadHistory) {
+        try { fs.renameSync(moved, H); } catch (e) { console.log('  还原 history 失败：' + e.message); }
+      }
+      ok('★ E1 history 目录已还原', fs.existsSync(H) || !hadHistory);
+    }
+  }
+
+  // --- E2：共享源的内容必须真的进入第二个领域 ---
+  //
+  // 配置层（feedCount / alreadyAdded / domains 数组）早就对了，
+  // 但 collectRSS 只把主归属写进 item.module，curate 按内容分类时
+  // 两个同族领域词表相同、打平按 order 决胜，先建的赢——实测 A 14 条 / B 0 条。
+  // 用户打开 B 的日报一条都没有，和修复前完全一样。
+  {
+    const CU = await fresh('./src/lib/curate.js');
+    const De2 = await fresh('./src/lib/domains.js');
+    const Se2 = await fresh('./src/lib/sources.js');
+    const mkE2 = function (name) {
+      return De2.addDomain({
+        name: name, desc: '',
+        classify: { strong: ['岩土', 'geotech', 'slope', 'landslide', 'soil'], weak: [] },
+        quota: { article: 8, repo: 6 },
+      });
+    };
+    const EA = mkE2('同族A');
+    const EB = mkE2('同族B');
+    created.push(EA.id); created.push(EB.id);
+    // 用前面用例都没碰过的 URL：earthUrls（第 5 节）、C6 用的 space_time/mind_brain 都已占用，
+    // 这里用 another 真实存在的推荐源，避免 addFeed 走进「已归属该领域 → 抛错」分支
+    const urlE2 = 'https://www.sciencedaily.com/rss/computers_math.xml';
+    const priorE2 = Se2.loadFeeds().feeds.filter(function (f) { return f.url === urlE2; });
+    ok('★ E2 前置：该 URL 在测试前未被订阅（否则共享分支走不到）',
+      priorE2.length === 0, JSON.stringify(priorE2.map(function (f) { return f.domain; })));
+    Se2.addFeed({ name: 'ScienceDaily 计算机', url: urlE2, domain: EA.id });
+    const shE2 = Se2.addFeed({ name: 'ScienceDaily 计算机', url: urlE2, domain: EB.id });
+    ok('★ E2 前置：该源确实归属两个领域',
+      Array.isArray(shE2.domains) && shE2.domains.length === 2, JSON.stringify(shE2.domains));
+
+    const feedE2 = Se2.loadFeeds().feeds.find(function (f) { return f.url === urlE2; });
+    // 【合成数据】标题刻意各不相同，否则会被相似度去重挡掉
+    const TOPICS = [
+      'Landslide risk mapping in alpine valleys', 'Soil consolidation under cyclic loading',
+      'Slope failure mechanisms in clay deposits', 'Rock joint shear strength measurement',
+      'Foundation settlement on soft ground', 'Tunnel boring machine performance data',
+      'Permafrost thaw and embankment stability', 'Seismic response of earth dams',
+      'Geosynthetic reinforcement field trials', 'Groundwater flow through fractured rock',
+      'Retaining wall pressure distribution', 'Borehole logging interpretation methods',
+      'Karst collapse susceptibility assessment', 'Expansive soil treatment techniques',
+      'Slope monitoring with fibre optics', 'Deep excavation support systems',
+      'Soil liquefaction potential mapping', 'Rockfall hazard trajectory modelling',
+      'Embankment compaction quality control', 'Tailings dam safety reviews',
+    ];
+    const synE2 = TOPICS.map(function (t, i) {
+      return {
+        kind: 'article', title: t,
+        summary: '【合成数据】岩土 边坡 geotech slope topic ' + i,
+        url: 'https://example.com/e2/' + i,
+        source: 'ScienceDaily 地球科学',
+        module: feedE2.domain || '',
+        feedDomains: feedE2.domains,
+        publishedAt: new Date(Date.now() - i * 3600000).toISOString(),
+      };
+    });
+    const edE2 = CU.buildEdition({
+      repos: [], articles: synE2,
+      modulesConfig: De2.deriveModulesConfig(De2.loadDomains()),
+      limits: { perModule: 14, total: 110 }, existingHistory: {},
+    });
+    const cntA = (edE2.items || []).filter(function (x) { return x.module === EA.id; }).length;
+    const cntB = (edE2.items || []).filter(function (x) { return x.module === EB.id; }).length;
+    ok('★ E2 第一个领域收到条目（前置）', cntA > 0, String(cntA));
+    ok('★ E2 第二个领域也收到 > 0 条（修复前是 0）', cntB > 0, String(cntB));
+    ok('★ E2 两个同族领域都能分到（不是全给先建的那个）',
+      cntA > 0 && cntB > 0, 'A=' + cntA + ' B=' + cntB);
+  }
+
+  // --- P1-1：泛词不能把技术领域带到地球科学 ---
+  {
+    const P1 = [
+      ['Node.js 后端', 'npm 生态', 'earth'],
+      ['Rust 工具链', 'cargo 生态', 'earth'],
+      ['数据分析', 'Pandas 生态', 'earth'],
+      ['前端开发', '组件生态', 'earth'],
+    ];
+    for (const [n, desc, bad] of P1) {
+      const r = M.suggestFeedsForDomain({ id: 'd-probe', name: n, desc: desc });
+      ok('★ P1-1 「' + n + '」+ desc「' + desc + '」不会被带到 ' + bad,
+        r.matched !== bad, r.matched + ' / ' + r.matchedBy);
+    }
+    // 真正的地球科学需求不能因此漏掉
+    for (const n of ['环保工程', '生态修复', '环境工程', '岩土工程']) {
+      const r = M.suggestFeedsForDomain({ id: 'd-probe', name: n, desc: '' });
+      ok('★ P1-1 真需求「' + n + '」仍命中 earth', r.matched === 'earth', r.matched);
+    }
+    // P1-3：物流是强别名，不该被标成兜底
+    const rLogi = M.suggestFeedsForDomain({ id: 'd-probe', name: '物流', desc: '' });
+    ok('★ P1-3 「物流」命中 logistics 且 fallback=false（不再假阴性）',
+      rLogi.matched === 'logistics' && rLogi.fallback === false,
+      rLogi.matched + ' fallback=' + rLogi.fallback);
+  }
+
+  // --- P1-2：兜底文案要按真实领域名，不能一律说「泛技术源」 ---
+  {
+    const cases = [
+      ['健康管理', '健康医学'],
+      ['审计', '财会金融'],
+      ['游戏引擎', '泛技术'],
+    ];
+    for (const [n, wantLabel] of cases) {
+      const r = M.suggestFeedsForDomain({ id: 'd-probe', name: n, desc: '' });
+      ok('★ P1-2 「' + n + '」兜底文案带正确方向「' + wantLabel + '」',
+        r.fallbackLabel === wantLabel, r.fallbackLabel);
+      ok('★ P1-2 「' + n + '」文案里不出现错误的「泛技术源」硬编码',
+        r.message.indexOf('泛技术源') === -1 || wantLabel === '泛技术', r.message);
+    }
+  }
+
   /* ================= 前端源码检查 ================= */
   section('10. 前端源码检查');
 

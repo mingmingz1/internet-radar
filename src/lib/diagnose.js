@@ -318,7 +318,20 @@ export function diagnoseDomain(domain, opts) {
 
   /* ---------- 兜底：配置看着没问题但确实没内容 ---------- */
   if (!history.length) {
-    add('no-history', '还没有采集过这个领域，所以暂时没有数据。', { action: 'collect' });
+    // E1：「还没采集过」是全新安装的正常状态，不是「采不到内容」。
+    //
+    // 原来这条没有 level，于是 problems.length > 0 → collected===0 → status='bad'，
+    // 卡片显示「采不到内容」。而「刚建好领域、刚勾完源、还没点采集」恰恰是
+    // 新用户看到的第一个状态——第一次打开就看到红色警告，会以为功能坏了。
+    //
+    // 有资讯源时明确标成 info：用户已经有可用的采集来源，只是还没跑过。
+    // 没资讯源时保持原样（确实什么都没配，提示去采集是合理的）。
+    add('no-history', feedCount > 0
+      ? '这个领域还没采集过，所以暂时没有数据。它已经配了 ' + feedCount + ' 个资讯源，跑一次就能看到内容。'
+      : '还没有采集过这个领域，所以暂时没有数据。', {
+      action: 'collect',
+      ...(feedCount > 0 ? { level: 'info', feedCount: feedCount } : {}),
+    });
     suggestions.push('点右上角「本地化采集」跑一次，大约需要几分钟。');
   } else if (collected === 0 && !reasons.length) {
     add('no-result', '上次采集这个领域没有内容入选，但配置看起来没有问题——可能只是这段时间没有新的相关内容。', {

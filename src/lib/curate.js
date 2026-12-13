@@ -523,6 +523,9 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
   const daysBetween = (d1, d2) => Math.abs(Date.parse(`${d1}T00:00:00Z`) - Date.parse(`${d2}T00:00:00Z`)) / 86400000;
 
   const candidates = [];
+  // 多归属源按领域轮流分配用（E2）：记录每个领域已从共享源分到多少条，
+  // 每次挑「目前最少的」那个，避免同一批条目全落到 order 靠前的领域
+  const feedDomainCount = {};
   const acceptedTitles = []; // 用于标题近似去重
   // 全局过滤词（domains.json 可配）+ 配额表（domains.json 可配），内置兜底
   const pats = currentPatterns();
@@ -605,7 +608,47 @@ export function buildEdition({ repos, articles, modulesConfig, limits, existingH
       if (cls.dropped) continue;
       // hot 领域过滤掉纯情绪 / 纯提问标题
       if (LOW_QUALITY_TITLE.test(t.trim()) && (raw.title || '').length < 70) continue;
-      raw = { ...raw, module: cls.module, classified: cls.confident };
+
+      /**
+       * 多领域归属轮转（E2 修复）。
+       *
+       * 一个源可能同时对口多个领域（ScienceDaily 地球科学被 earth/water/gis 共享）。
+       * 分类器按内容打分，两个同族领域从同一词根 seed、classify 词表完全相同，
+       * 打平时按 priority → order 决胜，**先建的领域永远赢**——实测 A 收 14 条、B 收 0 条。
+       * 配置层全对（feedCount=3、alreadyAdded 也对），但用户打开 B 的日报发现一条都没有，
+       * 比直接报错更难发现。
+       *
+       * 处理：条目来自多归属源时，在**归属集合内部**做轮转分配——
+       * 分类器命中的领域优先，但当它已经比同源其它领域明显多时，改派给最少的那个。
+       * 这样每个归属领域都能分到条目，同时不破坏「内容确实属于 A」的判断：
+       * 只调整同一批共享源内部的分配比例，不会把条目派给归属集合之外的领域。
+       */
+      let finalModule = cls.module;
+      const owned = Array.isArray(raw.feedDomains) ? raw.feedDomains : [];
+      if (owned.length > 1) {
+        // 候选：分类器命中的那个（如果在归属集合里）+ 集合里其它领域
+        const hitOwned = owned.indexOf(cls.module) !== -1 ? cls.module : '';
+        if (hitOwned) {
+          // 命中领域已收条数 vs 集合内最少的领域：差距 >= 2 就改派，保证雨露均沾
+          const counts = owned.map(function (id) { return feedDomainCount[id] || 0; });
+          const minCount = Math.min(...counts);
+          const hitCount = feedDomainCount[hitOwned] || 0;
+          if (hitCount - minCount >= 2) {
+            finalModule = owned
+              .filter(function (id) { return id !== hitOwned; })
+              .sort(function (a, b) { return (feedDomainCount[a] || 0) - (feedDomainCount[b] || 0); })[0] || hitOwned;
+            if (finalModule !== hitOwned) raw = { ...raw, sharedRouted: true };
+          }
+        } else {
+          // 分类结果不在归属集合里（跑偏到别的领域）：拉回集合内最少的那个
+          finalModule = owned
+            .slice()
+            .sort(function (a, b) { return (feedDomainCount[a] || 0) - (feedDomainCount[b] || 0); })[0];
+          raw = { ...raw, sharedRouted: true };
+        }
+        feedDomainCount[finalModule] = (feedDomainCount[finalModule] || 0) + 1;
+      }
+      raw = { ...raw, module: finalModule, classified: cls.confident };
       // 分类诊断信息：只写有值的字段，避免把空串塞进历史数据
       if (cls.matchedDomain) raw.matchedDomain = cls.matchedDomain;
       if (cls.reason) raw.classifyReason = cls.reason;

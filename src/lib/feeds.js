@@ -77,6 +77,25 @@ export async function collectRSS(config, options) {
         .filter((it) => !it.publishedAt || Date.parse(it.publishedAt) >= cutoff)
         .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0))
         .slice(0, feed.limit || 25);
+
+      /**
+       * 多领域归属（E2 修复）。
+       *
+       * 一个源可以同时对口多个领域（ScienceDaily 地球科学被 earth / water / gis 共享）。
+       * 原来这里只把 feed.domain（主归属）写进 item.module，随后 curate 按内容分类，
+       * 两个同族领域从同一词根 seed、classify 词表完全相同，打平时按 order 决胜——
+       * 先建的领域赢，**后订阅的领域一条都收不到**。
+       * 配置层（feedCount、alreadyAdded）全对，但用户打开日报发现一条都没有。
+       *
+       * 现在把完整归属集合也带给 curate：curate 在分类打平时用它决胜，
+       * 保证每个归属领域都能分到条目。module 仍保留主归属，兼容既有逻辑。
+       */
+      const domains = Array.isArray(feed.domains) && feed.domains.length
+        ? feed.domains.slice()
+        : (feed.domain ? [feed.domain] : []);
+      if (domains.length) {
+        items = items.map((it) => ({ ...it, feedDomains: domains }));
+      }
       log(`  RSS ${feed.name} → ${items.length} 条`);
       return items;
     },
