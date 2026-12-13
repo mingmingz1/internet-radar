@@ -5,7 +5,7 @@
 // 其余（图标、颜色、配额、分类规则、minScore、priority）全塞进「高级设置」，
 // 默认折叠。图标和颜色都是**点选**，不让用户手填 hex 或 unicode。
 //
-// 零 Key 全链路：试采、诊断、词根表展开全部走本地规则，不依赖 AI。
+// 零 Key 全链路：试采、诊断、词根表展开、推荐资讯源全部走本地规则，不依赖 AI。
 import { ref, computed, onMounted, inject } from 'vue';
 import { api } from '../api.js';
 import {
@@ -14,6 +14,8 @@ import {
 
 const toast = inject('toast');
 const bump = inject('bump');
+// 跳转到资讯源管理（由 SettingsView 提供）：领域卡片上的「N 个资讯源」点进去用它
+const focusFeeds = inject('focusFeeds', null);
 
 const domains = ref([]);
 const loading = ref(false);
@@ -73,6 +75,24 @@ function toggleDiag(id) {
   diagOpen.value = Object.assign({}, diagOpen.value, { [id]: !diagOpen.value[id] });
 }
 
+/**
+ * 点「N 个资讯源」→ 跳到资讯源面板，并按领域过滤。
+ *
+ * 为什么要跳转而不是在这里展开：资讯源的增删改、健康度、测试都在 FeedManager 里，
+ * 在领域卡片里再做一套只读列表，会出现两份状态、两个真相。
+ * 由 SettingsView 提供 focusFeeds 回调；拿不到（组件被单独挂载）时给一句说明，
+ * 不让点击变成静默无反应。
+ */
+function openFeedPanel(d) {
+  if (typeof focusFeeds === 'function') {
+    focusFeeds({ domain: d.id, name: d.name });
+    return;
+  }
+  toast(d.feedCount
+    ? '「' + d.name + '」有 ' + d.feedCount + ' 个资讯源，可以在下方「资讯源」面板里管理'
+    : '「' + d.name + '」还没有资讯源，可以在下方「资讯源」面板里添加', 'info');
+}
+
 /* ================= 启用 / 禁用 / 删除 ================= */
 
 async function toggleEnabled(d) {
@@ -125,6 +145,65 @@ const trialLoading = ref(false);
 const showAdvanced = ref(false);
 const saving = ref(false);
 
+/* ---------- 第 2 步：推荐资讯源（Round 4） ---------- */
+//
+// 背景：以前这一步只有 GitHub 一项，用户建「岩土工程」时看不到任何对口资讯源，
+// 只能自己去搜 RSS 地址——这一步劝退了绝大多数人。
+// 现在这里会按领域自动匹配预置的行业源，默认勾选，一键订阅。
+//
+// 三条硬要求：
+//   1. 显示**真实条目数**（后端实测的 itemCount），让用户知道这个源活不活
+//   2. 没有推荐源时明确说明，不显示空列表
+//   3. 取消勾选就是不订阅，尊重用户；这个功能完全不依赖 AI（零 Key 可用）
+const suggest = ref({ feeds: [], message: '', matched: '', verifiedAt: '' });
+const suggestLoading = ref(false);
+/** 用户勾选状态：url → true/false。默认全选，但用户可以取消 */
+const feedPicked = ref({});
+/** 勾选 GitHub 开源项目（默认开） */
+const wantGithub = ref(true);
+
+const pickedFeeds = computed(function () {
+  return (suggest.value.feeds || []).filter(function (f) {
+    return feedPicked.value[f.url] && !f.alreadyAdded;
+  });
+});
+
+/** 拉取推荐源：进第 2 步时调用一次；领域名改了重新拉 */
+async function loadSuggest() {
+  const name = wizard.value.name.trim();
+  if (!name) { suggest.value = { feeds: [], message: '', matched: '', verifiedAt: '' }; return; }
+  suggestLoading.value = true;
+  try {
+    const r = await api.suggestedFeeds('_draft', { name: name, desc: wizard.value.desc.trim() });
+    suggest.value = r;
+    // 默认全选（契约要求的默认勾选），但已加过的不勾
+    const picked = {};
+    for (const f of (r.feeds || [])) picked[f.url] = !f.alreadyAdded;
+    feedPicked.value = picked;
+  } catch (e) {
+    // 推荐失败不影响建领域：退化成「没有推荐源」的说明，用户仍可手动添加
+    suggest.value = {
+      feeds: [],
+      message: '推荐源暂时读不出来，可以先建好领域，之后在资讯源面板里手动添加。',
+      matched: '', verifiedAt: ''
+    };
+    feedPicked.value = {};
+  } finally { suggestLoading.value = false; }
+}
+
+/** 进入第 2 步：先把推荐源拉回来，避免用户看到一闪而过的空列表 */
+async function goStep2() {
+  if (!canGoStep2.value) return;
+  step.value = 2;
+  await loadSuggest();
+}
+
+function togglePickAll(on) {
+  const picked = {};
+  for (const f of (suggest.value.feeds || [])) picked[f.url] = on && !f.alreadyAdded;
+  feedPicked.value = picked;
+}
+
 function emptyWizard() {
   return {
     name: '',
@@ -155,6 +234,10 @@ function openWizard() {
   step.value = 1;
   trial.value = null;
   showAdvanced.value = false;
+  // 每次打开都重置推荐源状态，避免上一次的勾选串到新领域上
+  suggest.value = { feeds: [], message: '', matched: '', verifiedAt: '' };
+  feedPicked.value = {};
+  wantGithub.value = true;
   showWizard.value = true;
 }
 
@@ -199,6 +282,13 @@ function draftDomain() {
 /** 立即试采：不保存也能试，这是契约 4.1 的「产品信任基石」 */
 async function runTrial() {
   if (!canGoStep2.value) { toast('先给领域起个名字', 'err'); return; }
+  // 用户取消了「GitHub 开源项目」勾选：不跑 GitHub 试采，直接进确认页。
+  // 不能假装试采成功——那是在骗用户。
+  if (!wantGithub.value) {
+    trial.value = null;
+    step.value = 3;
+    return;
+  }
   trialLoading.value = true;
   trial.value = null;
   try {
@@ -242,7 +332,7 @@ function applyExcludeGuess() {
   toast('已把 ' + words.length + ' 个词填进「排除词」，可以在高级设置里调整', 'ok');
 }
 
-/** 确认启用：先建领域，再把试采里勾选的搜索词批量写进它的 keywords */
+/** 确认启用：先建领域，再把试采里勾选的搜索词和勾选的推荐源一起写进去 */
 async function confirmCreate() {
   if (!canGoStep2.value) { toast('领域名不能为空', 'err'); return; }
   saving.value = true;
@@ -253,7 +343,8 @@ async function confirmCreate() {
     const dom = r.domain;
 
     // 把试采用过的英文关键词写进去（这是「下次采集有内容」的关键）
-    const kws = (trial.value && trial.value.keywords) || [];
+    // 用户在第 2 步取消勾选「GitHub 开源项目」就不写关键词——尊重用户的选择
+    const kws = wantGithub.value ? ((trial.value && trial.value.keywords) || []) : [];
     let added = 0;
     if (kws.length) {
       try {
@@ -264,11 +355,25 @@ async function confirmCreate() {
       } catch (e) { /* 批量失败不影响领域本身已建成 */ }
     }
 
+    // 订阅用户勾选的推荐源。
+    // 放在建领域之后：apply 需要真实领域 id 才能把源归属过去。
+    // 失败不回滚领域——领域已经建好了，源可以之后在资讯源面板补。
+    let feedMsg = '';
+    const urls = pickedFeeds.value.map(function (f) { return f.url; });
+    if (urls.length) {
+      try {
+        const fr = await api.applySuggestedFeeds(dom.id, urls);
+        if (fr.added) feedMsg = '，订阅 ' + fr.added + ' 个资讯源';
+      } catch (e) {
+        toast('领域已建好，但资讯源订阅失败：' + e.message + '（可以在资讯源面板手动添加）', 'err');
+      }
+    }
+
     await loadDomains();
     await refreshDiag(dom.id);
     bump();
     closeWizard();
-    toast('已启用「' + dom.name + '」' + (added ? '，写入 ' + added + ' 个采集词' : ''), 'ok');
+    toast('已启用「' + dom.name + '」' + (added ? '，写入 ' + added + ' 个采集词' : '') + feedMsg, 'ok');
   } catch (e) { toast('创建失败：' + e.message, 'err'); }
   finally { saving.value = false; }
 }
@@ -366,6 +471,14 @@ defineExpose({ loadDomains });
               <span v-else class="hint-inline">还没有采集记录</span>
               <span class="dm-sep">·</span>
               <span>{{ (d.keywords || []).length }} 个采集词</span>
+              <span class="dm-sep">·</span>
+              <!-- 资讯源数量（Round 4）：点进去跳到资讯源面板，能看是哪些 -->
+              <button
+                class="link-btn dm-feed-link"
+                :class="{ 'dm-feed-none': !d.feedCount }"
+                :aria-label="'查看「' + d.name + '」的资讯源'"
+                @click="openFeedPanel(d)"
+              >{{ d.feedCount ? d.feedCount + ' 个资讯源' : '没有资讯源' }}</button>
               <span v-if="(d.exclude || []).length" class="dm-sep">·</span>
               <span v-if="(d.exclude || []).length">{{ d.exclude.length }} 个排除词</span>
             </div>
@@ -434,18 +547,18 @@ defineExpose({ loadDomains });
             v-model="wizard.name"
             aria-label="领域名称"
             placeholder="例如：岩土工程"
-            @keydown.enter="canGoStep2 && (step = 2)"
+            @keydown.enter="canGoStep2 && goStep2()"
           />
           <div class="hint">中文就行，不用想英文名。系统会用本地词根表自动找出能搜到东西的英文词。</div>
         </div>
         <div class="field">
           <label>大概想看什么？（可选）</label>
           <input v-model="wizard.desc" aria-label="领域说明" placeholder="例如：边坡监测、基坑支护" />
-          <div class="hint">一句话说明关注点，会用来生成更准的英文检索词。</div>
+          <div class="hint">一句话说明关注点，会用来生成更准的英文检索词，也用来匹配对口的行业资讯源。</div>
         </div>
         <div class="actions">
           <button @click="closeWizard">取消</button>
-          <button class="primary" :disabled="!canGoStep2" @click="step = 2">下一步</button>
+          <button class="primary" :disabled="!canGoStep2" @click="goStep2">下一步</button>
         </div>
       </div>
 
@@ -453,32 +566,98 @@ defineExpose({ loadDomains });
       <div v-else-if="step === 2" class="wiz-body">
         <div class="field">
           <label>想从哪找？</label>
-          <!--
-            这里原来是一个 checked + disabled 的勾选框：永远勾上、永远点不动。
-            用户第一反应是「这软件坏了」。现在改成只读说明 + 一个能表达诉求的按钮。
-          -->
-          <div class="wiz-source">
-            <span class="wiz-source-icon">✅</span>
-            <span>
-              <b>GitHub 开源项目</b>
-              <span class="hint-inline">当前版本唯一可用的数据源</span>
+          <div class="hint" style="margin:-1px 0 12px">
+            勾选的内容会在建好领域后自动订阅。不勾就是不订阅，之后随时能改。
+          </div>
+
+          <!-- ① GitHub 开源项目：一直有，用户可取消 -->
+          <label class="wiz-source-pick" :class="{ on: wantGithub }">
+            <input type="checkbox" v-model="wantGithub" aria-label="是否从 GitHub 开源项目找内容" />
+            <span class="wiz-source-body">
+              <span class="wiz-source-title">
+                <b>GitHub 开源项目</b>
+                <span class="badge muted">开源项目</span>
+              </span>
+              <span class="hint-inline">
+                按领域名自动展开英文检索词去搜，试采能看到真实结果。
+              </span>
             </span>
+          </label>
+
+          <!-- ② 行业资讯源：本轮新增，默认勾选 -->
+          <div class="wiz-feeds">
+            <div class="wiz-feeds-head">
+              <label class="wiz-source-pick wiz-source-pick-head" :class="{ on: pickedFeeds.length > 0 }">
+                <input
+                  type="checkbox"
+                  :checked="pickedFeeds.length > 0 && pickedFeeds.length === (suggest.feeds || []).filter(f => !f.alreadyAdded).length"
+                  :disabled="suggestLoading || !(suggest.feeds || []).filter(f => !f.alreadyAdded).length"
+                  aria-label="是否订阅全部推荐资讯源"
+                  @change="togglePickAll($event.target.checked)"
+                />
+                <span class="wiz-source-body">
+                  <span class="wiz-source-title">
+                    <b>行业资讯源</b>
+                    <span v-if="suggestLoading" class="badge muted">正在匹配…</span>
+                    <span v-else-if="pickedFeeds.length" class="badge accent">推荐 {{ pickedFeeds.length }} 个</span>
+                    <span v-else-if="(suggest.feeds || []).length" class="badge muted">已取消订阅</span>
+                  </span>
+                  <span class="hint-inline">
+                    对口行业的资讯站，采集时和 GitHub 项目一起进你的日报。
+                  </span>
+                </span>
+              </label>
+
+              <!-- 加载中 -->
+              <div v-if="suggestLoading" class="hint" style="padding:4px 2px 0">正在为「{{ wizard.name }}」匹配资讯源…</div>
+
+              <!-- 有推荐：逐个列出，显示真实条目数 -->
+              <div v-else-if="(suggest.feeds || []).length" class="wiz-feed-list">
+                <label
+                  v-for="f in suggest.feeds"
+                  :key="f.url"
+                  class="wiz-feed"
+                  :class="{ on: feedPicked[f.url] && !f.alreadyAdded, added: f.alreadyAdded }"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="!!feedPicked[f.url] && !f.alreadyAdded"
+                    :disabled="f.alreadyAdded"
+                    :aria-label="'是否订阅资讯源：' + f.name"
+                    @change="feedPicked = Object.assign({}, feedPicked, { [f.url]: $event.target.checked })"
+                  />
+                  <span class="wiz-feed-body">
+                    <span class="wiz-feed-title">
+                      {{ f.name }}
+                      <span v-if="f.alreadyAdded" class="badge muted">已订阅</span>
+                      <span v-else-if="f.itemCount" class="wiz-feed-count">{{ f.itemCount }} 条</span>
+                      <span v-else class="badge warn">还没抓到条目</span>
+                    </span>
+                    <span v-if="f.note" class="wiz-feed-note">{{ f.note }}</span>
+                  </span>
+                </label>
+                <div class="wiz-feed-foot">
+                  这些源已实测可用
+                  <template v-if="suggest.verifiedAt"> · 最后验证 {{ suggest.verifiedAt }}</template>
+                </div>
+              </div>
+
+              <!-- 没推荐：明确说明，不显示空列表 -->
+              <div v-else class="wiz-feed-empty">
+                <div class="wiz-feed-empty-title">这个领域暂时没有预置资讯源</div>
+                <div class="hint">
+                  建好后可以在「资讯源」面板里手动添加，或者用「自动发现」贴一个网站地址让它自己找。
+                  只有 GitHub 也能正常采集。
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="hint">
-            行业资讯（RSS）和论文源还在做，这一版先用 GitHub 把闭环跑通——
-            试采能看到真实结果，才算配置成功。
-          </div>
-          <button
-            v-if="!wishRss"
-            class="sm ghost wish-btn"
-            @click="wishFor('rss')"
-          >我想要 RSS / 论文源</button>
-          <div v-else class="wish-done">已记录，做出来会告诉你。</div>
         </div>
+
         <div class="actions">
           <button @click="step = 1">上一步</button>
           <button class="primary" :disabled="trialLoading" @click="runTrial">
-            {{ trialLoading ? '正在搜索…' : '立即试采' }}
+            {{ trialLoading ? '正在搜索…' : (wantGithub ? '立即试采' : '下一步') }}
           </button>
         </div>
         <div v-if="trialLoading" class="hint" style="margin-top:8px">
@@ -903,6 +1082,81 @@ defineExpose({ loadDomains });
 .wiz-source-icon { font-size: 13px; line-height: 1.4; }
 .wish-btn { margin-top: 8px; }
 .wish-done { margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+
+/* ---- 第 2 步：数据源勾选（Round 4） ---- */
+.wiz-source-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: border-color .14s, background .14s;
+}
+.wiz-source-pick:hover { border-color: var(--line-strong); }
+.wiz-source-pick.on { border-color: var(--accent); background: var(--accent-soft); }
+.wiz-source-pick input {
+  width: auto; flex: 0 0 auto; margin-top: 2px;
+  accent-color: var(--accent);
+}
+.wiz-source-pick:has(input:disabled) { cursor: default; opacity: .75; }
+.wiz-source-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.wiz-source-title {
+  display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap;
+}
+.wiz-source-title b { font-size: 13px; color: var(--ink); }
+
+.wiz-feeds { margin-top: 10px; }
+.wiz-source-pick-head { background: var(--surface); }
+.wiz-feed-list {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.wiz-feed {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color .14s, background .14s;
+}
+.wiz-feed:hover { border-color: var(--line-strong); }
+.wiz-feed.on { border-color: var(--accent); background: var(--accent-soft); }
+.wiz-feed.added { opacity: .62; cursor: default; }
+.wiz-feed input { width: auto; flex: 0 0 auto; margin-top: 2px; accent-color: var(--accent); }
+.wiz-feed-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.wiz-feed-title {
+  display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap;
+  font-size: 12.5px; font-weight: 550; color: var(--ink);
+}
+.wiz-feed-count {
+  font-size: 11px; color: var(--ink-4);
+  font-family: var(--font-mono);
+  background: var(--bg-sunk);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.wiz-feed-note { font-size: 11.5px; color: var(--ink-4); line-height: 1.55; }
+.wiz-feed-foot { font-size: 11px; color: var(--ink-4); margin-top: 2px; }
+.wiz-feed-empty {
+  margin-top: 8px;
+  padding: 11px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.wiz-feed-empty-title { font-size: 12.5px; font-weight: 550; color: var(--ink-2); margin-bottom: 4px; }
+
+/* 领域卡片上的资讯源数量：可点，但视觉上是文字链接 */
+.dm-feed-link { font-size: 12px; color: var(--accent-ink); }
+.dm-feed-link.dm-feed-none { color: var(--ink-4); }
 
 .wiz-trial { margin-bottom: 14px; }
 .wiz-trial-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, inject } from 'vue';
+import { ref, onMounted, inject, provide } from 'vue';
 import { api } from '../api.js';
 import DomainManager from './DomainManager.vue';
 import KeywordManager from './KeywordManager.vue';
@@ -21,6 +21,24 @@ const lockRoot = ref(false);
 // 领域与关键词两个子面板：保存/刷新后互相通知一下，避免两边数据不一致
 const domainMgr = ref(null);
 const keywordMgr = ref(null);
+const feedMgr = ref(null);
+
+/* ---------- 领域卡片 → 资讯源面板的联动（Round 4） ---------- */
+// 领域卡片上的「N 个资讯源」点进来时，把资讯源面板过滤到该领域并滚过去，
+// 让用户一眼看到「这个领域到底订了哪些源」，而不是自己在一长串里找。
+const feedFilter = ref(null);
+function focusFeeds(target) {
+  const t = target || {};
+  feedFilter.value = t.domain ? { id: t.domain, name: t.name || '' } : null;
+  // 等一帧让 FeedManager 收到新的 filterDomain 再滚动，否则滚到的是旧高度
+  requestAnimationFrame(function () {
+    const el = feedMgr.value && feedMgr.value.$el;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+}
+provide('focusFeeds', focusFeeds);
 
 // ===== AI 能力（可选）=====
 const ai = ref({
@@ -214,8 +232,9 @@ onMounted(function () { load(); loadAi(); });
     <DomainManager ref="domainMgr" />
 
     <!-- 资讯源：Round 3 新增。用户领域不能只有 GitHub 一条腿，
-         行业资讯靠这里加（粘网址 → 自动发现 → 确认），零 Key 可用。 -->
-    <FeedManager />
+         行业资讯靠这里加（粘网址 → 自动发现 → 确认），零 Key 可用。
+         Round 4：领域卡片上的「N 个资讯源」点进来会带上 filterDomain，直接过滤到该领域。 -->
+    <FeedManager ref="feedMgr" :filter-domain="feedFilter" />
 
     <!-- 关键词管理：Round 2 升级，按领域分组 + 效果归因 + dead 告警 -->
     <KeywordManager ref="keywordMgr" />

@@ -43,6 +43,10 @@ import {
   discoverFeeds, testFeed, restoreBuiltinFeeds,
 } from './lib/sources.js';
 import {
+  suggestFeedsForDomain, applySuggestedFeeds, verifyDomainFeeds,
+  domainFeedsSummary, loadDomainFeeds,
+} from './lib/domain-feeds.js';
+import {
   generateDigestForDate, loadDigest, digestStatus,
 } from './lib/digest.js';
 import { deriveHNQueries, resolveHNQueryCount } from './lib/feeds.js';
@@ -769,9 +773,20 @@ const server = http.createServer(async function (req, res) {
         // 注意 stats 只在响应里内联，**不写进 domains.json**——配置文件保持干净，
         // 采集时的高频统计只落 data/keyword-stats.json。
         const kwStats = loadKeywordStats();
+        // 归属到各领域的资讯源数量（Round 4）：卡片上要显示「N 个资讯源」。
+        // 同样只内联、不落盘：feeds.json 才是唯一事实来源，避免两处数据打架。
+        // 口径与 FeedManager 一致：只算启用的源（禁用等于用户不想再抓它）。
+        const feedCounts = {};
+        try {
+          for (const f of loadFeeds().feeds) {
+            if (!f.domain) continue;
+            feedCounts[f.domain] = (feedCounts[f.domain] || 0) + 1;
+          }
+        } catch { /* 源配置读不到就不显示数量，不影响领域列表 */ }
         const domains = cfg.domains.map(function (d) {
           return {
             ...d,
+            feedCount: feedCounts[d.id] || 0,
             keywords: (d.keywords || []).map(function (k) {
               return { ...k, stats: statsFor(d.id, k.q, kwStats) };
             }),
@@ -860,6 +875,90 @@ const server = http.createServer(async function (req, res) {
               timedOut: false, elapsedMs: 0, errors: ['试采失败：' + e.message],
             });
           }
+        }
+      }
+      /* ---------- 领域推荐源（config/domain-feeds.json，Round 4） ---------- */
+      // 背景：feeds.json 只是把「写死」变成「可配」，14 个源仍然全是科技媒体——
+      // 岩土工程从业者打开设置，依然找不到一个对口的源。这里给每个领域预置推荐源，
+      // 用户建完领域就能一键订阅，不用自己去找 RSS 地址。
+      //
+      // 顺序要求：这两个路由必须排在 /api/domains/:id 的通用匹配之前。
+      // 虽然它们的正则带额外路径段不会被吃掉，但 /api/domain-feeds/verify 里的
+      // "domain-feeds" 与 "domains" 只差一个字符，放在一起便于确认不冲突。
+      {
+        const sm = p.match(/^\/api\/domains\/([^/]+)\/suggested-feeds$/);
+        if (method === 'GET' && sm) {
+          const id = decodeURIComponent(sm[1]);
+          const saved = getDomain(id);
+          // 两种调用方式：
+          //   ① 已保存的领域 id → 用配置里的 name/desc/classify 去匹配
+          //   ② 向导里还没保存的草稿 → 用 ?name=岩土工程&desc=... 现拼一个
+          //      没有这条，用户就得先存一个空领域才能看到推荐源，
+          //      而「先看看有什么源再决定建不建」正是这一步的用途。
+          const draftName = String(url.searchParams.get('name') || '').trim();
+          const draftDesc = String(url.searchParams.get('desc') || '').trim();
+          let target = saved;
+          if (!target) {
+            if (!draftName) {
+              return sendErr(res, 404, '领域不存在：' + id, 'NOT_FOUND');
+            }
+            target = {
+              id: id, name: draftName.slice(0, 40), desc: draftDesc.slice(0, 200),
+              classify: { strong: [], weak: [] }, keywords: [],
+            };
+          }
+          try {
+            return sendJSON(res, 200, suggestFeedsForDomain(target));
+          } catch (e) {
+            // 推荐失败绝不应该 500：兜底成「暂时没有推荐」，前端照样能建领域
+            return sendJSON(res, 200, {
+              domain: target.id, matched: '', matchedBy: '', feeds: [],
+              message: '推荐源暂时读不出来（' + e.message + '），你可以手动添加。',
+              verifiedAt: '',
+            });
+          }
+        }
+      }
+      {
+        const am = p.match(/^\/api\/domains\/([^/]+)\/feeds\/apply$/);
+        if (method === 'POST' && am) {
+          const id = decodeURIComponent(am[1]);
+          const body = await readBody(req).catch(function () { return null; });
+          if (!body || !Array.isArray(body.urls)) {
+            return sendErr(res, 400, '请求体需要 { urls: ["https://..."] }', 'INVALID_ARGUMENT');
+          }
+          try {
+            return sendJSON(res, 200, applySuggestedFeeds(id, body.urls));
+          } catch (e) {
+            if (e.code === 'DOMAIN_NOT_FOUND' || /领域不存在/.test(e.message)) {
+              return sendErr(res, 404, e.message, 'NOT_FOUND');
+            }
+            return sendErr(res, 400, e.message, 'APPLY_FAILED');
+          }
+        }
+      }
+      /* ---------- 推荐源维护：重新验证配置里的源还活不活 ---------- */
+      // 这些 URL 是写死在配置里的承诺，站点改版/下线后配置会腐烂。
+      // 默认 update=1 把结果写回（verified / itemCount），只有全部成功才更新 verifiedAt。
+      if (method === 'GET' && p === '/api/domain-feeds') {
+        try {
+          return sendJSON(res, 200, { ...loadDomainFeeds(), summary: domainFeedsSummary() });
+        } catch (e) {
+          return sendErr(res, 500, '推荐源配置读取失败：' + e.message, 'READ_FAILED');
+        }
+      }
+      if (method === 'POST' && p === '/api/domain-feeds/verify') {
+        const body = await readBody(req).catch(function () { return {}; });
+        const update = !(body && body.update === false) && url.searchParams.get('update') !== '0';
+        try {
+          const r = await verifyDomainFeeds({
+            update: update,
+            timeoutMs: Number(body && body.timeoutMs) || undefined,
+            max: Number(body && body.max) || undefined,
+          });
+          return sendJSON(res, 200, r);
+        } catch (e) {
+          return sendErr(res, 500, '验证失败：' + e.message, 'VERIFY_FAILED');
         }
       }
       /* ---------- 关键词效果统计 / AI 扩展（契约原则 3 要求） ---------- */

@@ -6,8 +6,14 @@
 // 「粘贴网址 → 自动发现 → 选一个 → 确认」，而不是让用户自己去找 /feed.xml。
 //
 // 零 Key：整个面板不依赖 AI，纯本地 HTTP 探测。
-import { ref, computed, onMounted, inject } from 'vue';
+import { ref, computed, onMounted, inject, watch } from 'vue';
 import { api } from '../api.js';
+
+const props = defineProps({
+  // 领域卡片点「N 个资讯源」跳进来时带上：{ id, name }
+  // 有值时只显示归属该领域的源，避免用户在一长串里自己找。
+  filterDomain: { type: Object, default: null }
+});
 
 const toast = inject('toast');
 
@@ -17,6 +23,25 @@ const summary = ref({ total: 0, enabled: 0, failing: 0, builtin: 0 });
 const loading = ref(false);
 const busyId = ref('');
 const testingId = ref('');
+
+/**
+ * 领域过滤（Round 4）：从领域卡片跳过来时只看该领域的源。
+ * 用本地状态而不是纯 prop，是因为用户要能自己点「显示全部」退出过滤——
+ * 一个关不掉的过滤比没有过滤更烦人。
+ */
+const domainFilter = ref(props.filterDomain ? props.filterDomain.id : '');
+function watchFilterDomain() {
+  domainFilter.value = props.filterDomain ? props.filterDomain.id : '';
+}
+const filterName = computed(function () {
+  if (!domainFilter.value) return '';
+  const d = domains.value.find(function (x) { return x.id === domainFilter.value; });
+  return (d && d.name) || (props.filterDomain && props.filterDomain.name) || '该领域';
+});
+const shownFeeds = computed(function () {
+  if (!domainFilter.value) return feeds.value;
+  return feeds.value.filter(function (f) { return f.domain === domainFilter.value; });
+});
 
 /** id → 最近一次测试结果（点「立即测试」后显示细节） */
 const testResults = ref({});
@@ -265,10 +290,10 @@ async function confirmManual() {
 }
 
 onMounted(load);
+watch(function () { return props.filterDomain && props.filterDomain.id; }, watchFilterDomain);
 
 defineExpose({ load });
 </script>
-
 <template>
   <div class="panel">
     <div class="fm-head">
@@ -301,6 +326,12 @@ defineExpose({ load });
       </div>
     </div>
 
+    <div v-if="domainFilter" class="fm-filter">
+      <span>只显示「{{ filterName }}」的资讯源</span>
+      <span class="fm-filter-count">{{ shownFeeds.length }} 个</span>
+      <button class="link-btn" @click="domainFilter = ''">显示全部</button>
+    </div>
+
     <div v-if="loading && !feeds.length" class="hint">正在读取资讯源…</div>
 
     <div v-else-if="!feeds.length" class="empty" style="padding:36px 12px">
@@ -311,9 +342,19 @@ defineExpose({ load });
       </div>
     </div>
 
+    <!-- 领域过滤下没有源：说清「这个领域还没有」，而不是「还没有任何源」 -->
+    <div v-else-if="!shownFeeds.length" class="empty" style="padding:36px 12px">
+      <div class="empty-icon">◱</div>
+      <div class="empty-title">「{{ filterName }}」还没有资讯源</div>
+      <div class="empty-sub">
+        可以点上面的「添加资讯源」手动加，或者回到领域卡片重新走一次向导，勾选推荐源。
+      </div>
+      <button class="sm" style="margin-top:12px" @click="domainFilter = ''">显示全部资讯源</button>
+    </div>
+
     <div v-else class="fm-list">
       <div
-        v-for="f in feeds"
+        v-for="f in shownFeeds"
         :key="f.id"
         class="fm-row"
         :class="{ off: f.enabled === false, bad: statusOf(f).cls === 'warn' }"
@@ -505,6 +546,19 @@ defineExpose({ load });
 .fm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .fm-head h2 { margin: 0; }
 .fm-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* 领域过滤条（Round 4）：从领域卡片跳进来时显示，可一键退出 */
+.fm-filter {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  color: var(--accent-ink);
+}
+.fm-filter-count { font-family: var(--font-mono); font-size: 11.5px; opacity: .8; }
+.fm-filter .link-btn { margin-left: auto; }
 
 .fm-summary {
   display: flex;

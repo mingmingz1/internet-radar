@@ -1,0 +1,631 @@
+// 领域 → 推荐订阅源（config/domain-feeds.json）
+//
+// 解决什么问题（Round 4）：
+//   Round 3 把 14 个 RSS 源从「写死」变成「可配」，但 14 个全是科技媒体——
+//   岩土工程从业者打开设置，依然找不到一个对口的源，还是得自己去找 RSS 地址。
+//   这一步劝退了绝大多数人。所以这里给每个领域预置「推荐订阅源」，
+//   用户建完领域就能一键订阅，不用自己去搜。
+//
+// 数据诚实性（契约 6.1）：
+//   每个源的 itemCount 都是**实测抓到的条目数**，verifiedAt 是最后验证日期。
+//   没实测过的 URL 一律不写进来——填了就是假承诺，用户点了就是失败。
+//   对不上的领域宁可留空（返回空数组 + 一句说明），也不硬凑。
+//
+// 兜底原则（违反即失败）：
+//   1. loadDomainFeeds() 永不抛异常：文件缺失 / 损坏 / 结构非法 → BUILTIN_DOMAIN_FEEDS
+//   2. 文件缺失时把内置表落盘（与 domain-roots.js 的做法一致）
+//   3. 匹配不到任何领域 → 返回空数组 + 人话说明，绝不返回 undefined
+//   4. 推荐源永远不包含「全部内置源」——那是「什么都推」等于「什么都没推」
+import fs from 'node:fs';
+import path from 'node:path';
+import { CONFIG_DIR, fetchText, log, readJSON, writeJSON } from './util.js';
+import { normalizeFeedUrl, loadFeeds, addFeed } from './sources.js';
+import { getDomain } from './domains.js';
+import { parseFeed } from './rss.js';
+
+export const DOMAIN_FEEDS_FILE = path.join(CONFIG_DIR, 'domain-feeds.json');
+export const DOMAIN_FEEDS_VERSION = 1;
+
+/** 单个推荐源验证时的超时（毫秒）。比采集短：这是「点一下看看活没活」，不是正式采集 */
+export const VERIFY_TIMEOUT_MS = 15000;
+/** 一次最多验证多少个源（防止配置被写进几百个源时卡死接口） */
+const MAX_VERIFY = 40;
+
+/**
+ * 内置兜底表：只放**已实测可用**的 5 类（地球/医学/工程材料/生物/技术）。
+ *
+ * 为什么兜底表比配置文件小：配置文件是完整版（覆盖 20 个领域），
+ * 这里只保留「即使配置文件丢了也一定能用」的核心几类。
+ * 兜底不是残废——用户最常建的垂直领域（岩土、医学影像、材料）都在里面。
+ */
+export const BUILTIN_DOMAIN_FEEDS = [
+  {
+    domain: 'earth',
+    aliases: ['岩土', '地质', '边坡', '基坑', '土工', '地基', '勘察', '隧道', '地球科学', '地球', '环境', 'geotech', 'geotechnical', 'slope stability', 'soil mechanics', 'geology', 'earth science', 'environmental'],
+    feeds: [
+      { name: 'ScienceDaily 地球科学', url: 'https://www.sciencedaily.com/rss/earth_climate.xml', verified: true, itemCount: 60, note: '综合地球科学新闻，更新频繁' },
+      { name: 'Phys.org 地球科学', url: 'https://phys.org/rss-feed/earth-news/', verified: true, itemCount: 30, note: '地球科学方向的研究进展摘要' },
+      { name: 'Nature 地球科学', url: 'https://www.nature.com/ngeo.rss', verified: true, itemCount: 8, note: '顶刊地球科学，条目少但都是硬研究' },
+    ],
+  },
+  {
+    domain: 'med',
+    aliases: ['医学', '医疗', '健康', '临床', '医学影像', '影像组学', '放射', '病理', '超声', '核磁', 'medicine', 'medical', 'health', 'clinical', 'radiology', 'radiomics', 'biomedical', 'dicom', 'mri'],
+    feeds: [
+      { name: 'ScienceDaily 健康医学', url: 'https://www.sciencedaily.com/rss/health_medicine.xml', verified: true, itemCount: 60, note: '综合医学健康新闻，更新频繁' },
+      { name: 'Nature 医学', url: 'https://www.nature.com/nm.rss', verified: true, itemCount: 8, note: '顶刊医学研究，条目少但质量高' },
+    ],
+  },
+  {
+    domain: 'eng',
+    aliases: ['材料', '材料科学', '工程材料', '制造', '机械', '力学', '复合材料', '纳米', 'engineering', 'materials', 'manufacturing', 'mechanical'],
+    feeds: [
+      { name: 'ScienceDaily 工程材料', url: 'https://www.sciencedaily.com/rss/matter_energy.xml', verified: true, itemCount: 60, note: '材料、能源与工程方向的研究报道' },
+      { name: 'Nature 材料', url: 'https://www.nature.com/nmat.rss', verified: true, itemCount: 8, note: '顶刊材料科学研究' },
+    ],
+  },
+  {
+    domain: 'bio',
+    aliases: ['生物', '生物信息', '基因', '测序', '蛋白', '组学', '生物技术', 'bioinformatics', 'genomics', 'sequencing', 'biology', 'biotechnology'],
+    feeds: [
+      { name: 'Nature 生物技术', url: 'https://www.nature.com/nbt.rss', verified: true, itemCount: 8, note: '生物技术与方法学研究' },
+      { name: 'Phys.org 生物', url: 'https://phys.org/rss-feed/biology-news/', verified: true, itemCount: 30, note: '生物学研究进展摘要' },
+    ],
+  },
+  {
+    domain: 'tech',
+    aliases: [],
+    // 技术类是「泛领域」，任何具体领域都不该被它抢走，所以它的词全放 weakAliases。
+    weakAliases: ['开发工具', '命令行', '编辑器', '终端', '编程', '编译器', '运行时', '前端', '后端', '网页', '数据库', '云原生', '容器', '运维', '安全', '加密', '隐私', '监控', '可观测性', '日志', '爬虫', '软件', '开源', 'developer tools', 'cli', 'terminal', 'editor', 'programming', 'compiler', 'runtime', 'frontend', 'backend', 'database', 'devops', 'kubernetes', 'security', 'encryption', 'privacy', 'monitoring', 'open source', 'software'],
+    feeds: [
+      { name: 'Lobste.rs', url: 'https://lobste.rs/rss', verified: true, itemCount: 25, note: '高信噪比技术社区，偏工程实践' },
+      { name: 'Hacker News', url: 'https://hnrss.org/frontpage', verified: true, itemCount: 20, note: '技术圈热榜，覆盖广' },
+    ],
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* 规范化                                                              */
+/* ------------------------------------------------------------------ */
+
+function str(v, max) {
+  const s = String(v == null ? '' : v).trim();
+  return max ? s.slice(0, max) : s;
+}
+
+function toList(input, max) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const w of input) {
+    const s = str(w, 40);
+    if (!s) continue;
+    const key = s.toLowerCase();
+    if (out.some(function (x) { return x.toLowerCase() === key; })) continue;
+    out.push(s);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function toFeed(input) {
+  const f = input && typeof input === 'object' ? input : {};
+  // URL 必须能规范化成合法 http(s)；不合法就丢掉这一条，而不是留个点了会失败的假源
+  const url = normalizeFeedUrl(f.url);
+  if (!url) return null;
+  const count = Number(f.itemCount);
+  return {
+    name: str(f.name, 60) || hostOf(url),
+    url: url,
+    verified: f.verified === true,
+    itemCount: Number.isFinite(count) && count > 0 ? Math.round(count) : 0,
+    note: str(f.note, 120),
+  };
+}
+
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return '未命名源'; }
+}
+
+/** 整理整份配置；一条有效映射都没有时返回 null（由调用方决定兜底） */
+export function sanitizeDomainFeeds(input) {
+  const src = Array.isArray(input) ? input : (input && Array.isArray(input.mappings) ? input.mappings : null);
+  if (!src) return null;
+  const mappings = [];
+  const seenDomains = new Set();
+  const seenUrls = new Set();
+  for (const raw of src) {
+    if (!raw || typeof raw !== 'object') continue;
+    const domain = str(raw.domain, 40).toLowerCase();
+    if (!domain) continue;
+    if (seenDomains.has(domain)) continue;
+    const feeds = [];
+    for (const rf of (Array.isArray(raw.feeds) ? raw.feeds : [])) {
+      const f = toFeed(rf);
+      if (!f) continue;
+      // 同一个 URL 在一份配置里只保留一次（同一映射内重复没有意义）
+      if (feeds.some(function (x) { return x.url === f.url; })) continue;
+      feeds.push(f);
+      if (feeds.length >= 8) break;
+    }
+    // 没有任何可用源的映射直接丢掉：留着只会让「匹配到了但没东西」变成常态
+    if (!feeds.length) continue;
+    seenDomains.add(domain);
+    for (const f of feeds) seenUrls.add(f.url);
+    mappings.push({
+      domain: domain,
+      aliases: toList(raw.aliases, 60),
+      // weakAliases 是「泛词」：只在没有任何强别名命中时才允许生效。
+      // 例如技术类的「安全 / 软件 / 数据库」——它们能描述几乎所有软件领域，
+      // 放进强别名会让「边坡安全监测」被 tech 抢走（正是 Round 1 踩过的坑）。
+      weakAliases: toList(raw.weakAliases, 60),
+      feeds: feeds,
+      // 跨映射去重后的 URL 数（诊断用，不落盘）
+      _urls: feeds.map(function (x) { return x.url; }),
+    });
+    if (mappings.length >= 200) break;
+  }
+  if (!mappings.length) return null;
+  const obj = input && !Array.isArray(input) ? input : {};
+  const verifiedAt = str(obj.verifiedAt, 20);
+  return {
+    version: DOMAIN_FEEDS_VERSION,
+    verifiedAt: /^\d{4}-\d{2}-\d{2}$/.test(verifiedAt) ? verifiedAt : '',
+    note: str(obj.note, 400),
+    mappings: mappings.map(function (m) {
+      return { domain: m.domain, aliases: m.aliases, weakAliases: m.weakAliases, feeds: m.feeds };
+    }),
+  };
+}
+
+let cache = { mtimeMs: -1, cfg: null };
+
+/** 读推荐源配置：永不抛异常，任何异常都退回内置表 */
+export function loadDomainFeeds() {
+  try {
+    if (!fs.existsSync(DOMAIN_FEEDS_FILE)) {
+      writeJSON(DOMAIN_FEEDS_FILE, {
+        version: DOMAIN_FEEDS_VERSION,
+        verifiedAt: '',
+        mappings: BUILTIN_DOMAIN_FEEDS,
+      });
+    }
+  } catch { /* 没写权限也不影响推荐：下面走兜底 */ }
+  try {
+    const st = fs.statSync(DOMAIN_FEEDS_FILE);
+    if (cache.cfg && cache.mtimeMs === st.mtimeMs) return cache.cfg;
+    const cfg = sanitizeDomainFeeds(readJSON(DOMAIN_FEEDS_FILE, null));
+    if (cfg) {
+      cache = { mtimeMs: st.mtimeMs, cfg: cfg };
+      return cfg;
+    }
+  } catch { /* 走兜底 */ }
+  return sanitizeDomainFeeds({ version: DOMAIN_FEEDS_VERSION, mappings: BUILTIN_DOMAIN_FEEDS })
+    || { version: DOMAIN_FEEDS_VERSION, verifiedAt: '', note: '', mappings: [] };
+}
+
+export function saveDomainFeeds(input) {
+  const cfg = sanitizeDomainFeeds(input);
+  if (!cfg) throw new Error('推荐源配置不合法：需要 { mappings: [{ domain, aliases, feeds: [{ url }] }] }');
+  writeJSON(DOMAIN_FEEDS_FILE, cfg);
+  try {
+    cache = { mtimeMs: fs.statSync(DOMAIN_FEEDS_FILE).mtimeMs, cfg: cfg };
+  } catch {
+    cache = { mtimeMs: -1, cfg: cfg };
+  }
+  return cfg;
+}
+
+/* ------------------------------------------------------------------ */
+/* 领域匹配                                                            */
+/* ------------------------------------------------------------------ */
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 把一个别名编译成匹配函数。
+ *
+ * 中文没有词边界，子串匹配即可；英文必须走词边界——
+ * 否则 `ai` 会命中 `email`，`dam` 会命中 `amsterdam`，`ml` 会命中 `html`。
+ * 这是 Round 1 在 classify 上踩过的坑（java → javascript），这里沿用同一套规则。
+ */
+function aliasMatcher(alias) {
+  const a = str(alias, 40).toLowerCase();
+  if (!a) return null;
+  if (CJK_RE.test(a)) {
+    return function (text) { return text.indexOf(a) !== -1; };
+  }
+  const body = a.split(/\s+/).map(escapeRe).join('[\\s-]+');
+  const tail = /\s/.test(a) ? '' : '(?:s|es)?';
+  let re;
+  try {
+    re = new RegExp('(^|[^a-z0-9])' + body + tail + '($|[^a-z0-9])');
+  } catch {
+    return function (text) { return text.indexOf(a) !== -1; };
+  }
+  return function (text) { return re.test(text); };
+}
+
+/**
+ * 把领域的所有线索拼成一段小写文本，用于和别名比对。
+ * 线索来源（契约 4.2 的同一套思路）：
+ *   领域名 / 英文名 / 说明 / classify 的 strong + weak / 采集关键词
+ * 只填了中文名的用户也能匹配上——这正是「建『岩土工程』就该看到地球科学源」的前提。
+ */
+export function cluesOf(domain) {
+  const d = domain && typeof domain === 'object' ? domain : {};
+  const parts = [d.name, d.en, d.desc];
+  const cls = d.classify && typeof d.classify === 'object' ? d.classify : {};
+  for (const w of (Array.isArray(cls.strong) ? cls.strong : [])) parts.push(w);
+  for (const w of (Array.isArray(cls.weak) ? cls.weak : [])) parts.push(w);
+  for (const k of (Array.isArray(d.keywords) ? d.keywords : [])) {
+    if (k && typeof k === 'object') parts.push(k.q);
+    else if (typeof k === 'string') parts.push(k);
+  }
+  return parts.filter(Boolean).map(function (x) { return String(x).toLowerCase(); }).join(' ');
+}
+
+/**
+ * 给一个领域找最匹配的推荐源映射。
+ *
+ * 裁决顺序（必须按这个顺序，否则「泛领域抢垂直领域」的 bug 会回来）：
+ *   1. 领域 id / 名称 与映射 domain 完全一致 → 直接命中（最强信号）
+ *   2. 强别名命中：按「命中别名总长度」降序（越长越具体）
+ *   3. 都没有时才看弱别名（技术类这种泛领域）
+ *   4. 仍然同分 → 按配置顺序（垂直领域排在通用领域之前）
+ *
+ * @returns {{ matched: string, matchedBy: string, mapping: object|null }}
+ */
+export function matchDomainFeed(domain, cfg) {
+  const d = domain && typeof domain === 'object' ? domain : {};
+  const config = cfg && Array.isArray(cfg.mappings) ? cfg : loadDomainFeeds();
+  const id = str(d.id, 40).toLowerCase();
+  const name = str(d.name, 40).toLowerCase();
+
+  // 1) 完全一致：领域 id 或名称就是映射名（如用户直接建了个叫「ai」的领域）
+  for (const m of config.mappings) {
+    if (id && m.domain === id) return { matched: m.domain, matchedBy: 'domain:' + m.domain, mapping: m };
+    if (name && m.domain === name) return { matched: m.domain, matchedBy: 'domain:' + m.domain, mapping: m };
+  }
+
+  const text = cluesOf(d);
+  if (!text) return { matched: '', matchedBy: '', mapping: null };
+
+  /**
+   * 在某个映射的别名表里找最佳命中。
+   *
+   * 打分口径：**最长命中的那个别名**才算分（不是所有命中长度求和）。
+   * 为什么：求和会让「一堆短泛词」压过「一个长专名」——例如某映射同时有
+   * 材料/工程/化学 三个 2 字词（6 分），就会压过另一个映射的 5 字专名（5 分），
+   * 而那恰恰是最具体的那个。用最长词长度 + 命中个数做次级排序，
+   * 语义是「这个领域最具体的特征词有多长」。
+   *
+   * hit 的挑选顺序：先看是否直接出现在领域名里（用户一眼能对上），
+   * 其次取最长。这样「机器人」领域的 matchedBy 是「机器人」而不是「slam」。
+   */
+  const bestOf = function (aliases) {
+    const nameText = name;
+    let score = 0;
+    let count = 0;
+    let hit = '';
+    let hitFromName = false;
+    for (const a of aliases || []) {
+      const test = aliasMatcher(a);
+      if (!test || !test(text)) continue;
+      count++;
+      if (a.length > score) score = a.length;
+      const inName = !!nameText && test(nameText);
+      // 优先选「出现在领域名里」的别名；同类里选更长的
+      if (!hit
+        || (inName && !hitFromName)
+        || (inName === hitFromName && a.length > hit.length)) {
+        hit = a;
+        hitFromName = inName;
+      }
+    }
+    return count ? { score: score, count: count, hit: hit, mapping: null } : null;
+  };
+
+  let bestStrong = null;
+  let bestWeak = null;
+  for (const m of config.mappings) {
+    const s = bestOf(m.aliases);
+    if (s) {
+      s.mapping = m;
+      if (!bestStrong || s.score > bestStrong.score
+        || (s.score === bestStrong.score && s.count > bestStrong.count)) bestStrong = s;
+      continue; // 这个映射已经有强命中，就不再降级看它的弱别名
+    }
+    // 弱别名：只在完全没有强命中时才可能被采纳（下面统一判断）
+    const w = bestOf(m.weakAliases);
+    if (w) {
+      w.mapping = m;
+      if (!bestWeak || w.score > bestWeak.score
+        || (w.score === bestWeak.score && w.count > bestWeak.count)) bestWeak = w;
+    }
+  }
+
+  if (bestStrong) {
+    return { matched: bestStrong.mapping.domain, matchedBy: 'alias:' + bestStrong.hit, mapping: bestStrong.mapping };
+  }
+  if (bestWeak) {
+    return { matched: bestWeak.mapping.domain, matchedBy: 'alias:' + bestWeak.hit, mapping: bestWeak.mapping };
+  }
+  return { matched: '', matchedBy: '', mapping: null };
+}
+
+/* ------------------------------------------------------------------ */
+/* 推荐（核心接口）                                                    */
+/* ------------------------------------------------------------------ */
+
+/** 领域暂时没有预置源时给用户看的话（人话，不露内部标识符） */
+export const NO_MATCH_MESSAGE = '这个领域暂时没有预置资讯源，你可以手动添加。';
+
+/**
+ * 给某个领域推荐订阅源。
+ *
+ * 返回值结构固定（前端可直接渲染）：
+ *   { domain, matched, matchedBy, feeds: [{ name, url, itemCount, verified, alreadyAdded, note }],
+ *     message, verifiedAt }
+ *
+ * 关键约束：**绝不把全部内置源塞给用户**。这里只返回该领域映射下的源，
+ * 每个映射最多 4 个（配置里限制到 8，实际写的都在 4 以内）。
+ */
+export function suggestFeedsForDomain(domain) {
+  const d = domain && typeof domain === 'object' ? domain : {};
+  const cfg = loadDomainFeeds();
+  const hit = matchDomainFeed(d, cfg);
+
+  if (!hit.mapping) {
+    return {
+      domain: str(d.id, 40),
+      matched: '',
+      matchedBy: '',
+      feeds: [],
+      message: NO_MATCH_MESSAGE,
+      verifiedAt: cfg.verifiedAt || '',
+    };
+  }
+
+  // 已经在 feeds.json 里的源标 alreadyAdded，前端据此置灰而不是让用户重复点
+  let existing = new Set();
+  try {
+    existing = new Set(loadFeeds().feeds.map(function (f) { return f.url.toLowerCase(); }));
+  } catch { /* 读不到配置就当全都没加过，不影响推荐 */ }
+
+  const feeds = hit.mapping.feeds.map(function (f) {
+    return {
+      name: f.name,
+      url: f.url,
+      itemCount: f.itemCount,
+      verified: f.verified === true,
+      alreadyAdded: existing.has(f.url.toLowerCase()),
+      note: f.note,
+    };
+  });
+
+  return {
+    domain: str(d.id, 40),
+    matched: hit.matched,
+    matchedBy: hit.matchedBy,
+    feeds: feeds,
+    message: feeds.length
+      ? ''
+      : NO_MATCH_MESSAGE,
+    verifiedAt: cfg.verifiedAt || '',
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 批量应用（用户勾选后订阅）                                          */
+/* ------------------------------------------------------------------ */
+
+/** 全部配置里出现过的推荐 URL → { name, url, domain }（用于 apply 时补名称） */
+function recommendedIndex(cfg) {
+  const map = new Map();
+  for (const m of cfg.mappings) {
+    for (const f of m.feeds) {
+      if (!map.has(f.url)) map.set(f.url, { name: f.name, url: f.url, domain: m.domain });
+    }
+  }
+  return map;
+}
+
+/**
+ * 把用户勾选的推荐源批量加进 config/feeds.json，并归属到该领域。
+ *
+ * 语义（与 keywords/batch 保持一致）：
+ *   - 已存在的 URL → skipped，不算错误（用户重复点、或两个领域共享同一个源，都是正常情况）
+ *   - 部分失败不影响其他：每条独立 try/catch，能加的都加上，不回滚
+ *   - 新加的源 domain = 该领域 id，builtin: false
+ *
+ * @returns {{ domain, added, skipped, failed, feeds, addedItems, skippedItems, failedItems, message }}
+ */
+export function applySuggestedFeeds(domainId, urls) {
+  const key = str(domainId, 40);
+  const dom = getDomain(key);
+  if (!dom) {
+    const err = new Error('领域不存在：' + key);
+    err.code = 'DOMAIN_NOT_FOUND';
+    throw err;
+  }
+
+  const list = Array.isArray(urls) ? urls : [];
+  const cfg = loadDomainFeeds();
+  const index = recommendedIndex(cfg);
+
+  const addedItems = [];
+  const skippedItems = [];
+  const failedItems = [];
+
+  // 上限 20：与「单次批量添加」的量级一致，也防止误传超大批量
+  for (const raw of list.slice(0, 20)) {
+    const url = normalizeFeedUrl(raw);
+    if (!url) {
+      failedItems.push({ url: str(raw, 2000), reason: '地址不合法（需要 http 或 https 网址）' });
+      continue;
+    }
+    // 只接受配置里真实存在的推荐源：apply 的语义是「订阅推荐」，
+    // 不是「绕过推荐校验随便加一个源」——后者请走 POST /api/feeds。
+    const known = index.get(url);
+    if (!known) {
+      failedItems.push({ url: url, reason: '不在推荐源列表里，请用「添加资讯源」手动添加' });
+      continue;
+    }
+    try {
+      const feed = addFeed({
+        name: known.name,
+        url: url,
+        domain: dom.id,
+        builtin: false,
+      });
+      addedItems.push(feed);
+    } catch (e) {
+      // 「已经添加过」是可预期的正常情况，归到 skipped；其它才是 failed
+      if (/已经添加过|已被另一个源占用/.test(e.message)) skippedItems.push({ url: url, name: known.name });
+      else failedItems.push({ url: url, reason: e.message });
+    }
+  }
+
+  const parts = [];
+  if (addedItems.length) parts.push('已订阅 ' + addedItems.length + ' 个源');
+  if (skippedItems.length) parts.push(skippedItems.length + ' 个之前已经加过');
+  if (failedItems.length) parts.push(failedItems.length + ' 个没能加上');
+  const message = parts.length ? parts.join('，') + '。下次采集就会生效。' : '没有选中任何源。';
+
+  return {
+    domain: dom.id,
+    added: addedItems.length,
+    skipped: skippedItems.length,
+    failed: failedItems.length,
+    feeds: addedItems,
+    addedItems: addedItems,
+    skippedItems: skippedItems,
+    failedItems: failedItems,
+    message: message,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 维护：重新验证配置里的源（防腐烂）                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 重新验证 domain-feeds.json 里所有源的可用性。
+ *
+ * 用途：这些 URL 是「写死在配置里」的承诺，站点改版 / 下线后配置会腐烂。
+ * 用户（或维护者）可以随时点一下，看到哪些还活着、哪些死了。
+ *
+ * @param {object} opts { update:boolean 是否把验证结果写回配置, timeoutMs, max }
+ * @returns {{ checkedAt, total, alive, dead, results:[{domain,name,url,ok,itemCount,reason}], updated }}
+ */
+export async function verifyDomainFeeds(opts) {
+  const o = opts || {};
+  const cfg = loadDomainFeeds();
+  const timeout = Math.min(Math.max(Number(o.timeoutMs) || VERIFY_TIMEOUT_MS, 2000), VERIFY_TIMEOUT_MS);
+  const max = Math.min(Math.max(Number(o.max) || MAX_VERIFY, 1), MAX_VERIFY);
+
+  // 同一 URL 在多个映射里出现（如 ScienceDaily 地球科学同时服务 earth/water/gis）时只抓一次
+  const unique = [];
+  const seen = new Set();
+  for (const m of cfg.mappings) {
+    for (const f of m.feeds) {
+      if (seen.has(f.url)) continue;
+      seen.add(f.url);
+      unique.push({ domain: m.domain, feed: f });
+    }
+    if (unique.length >= max) break;
+  }
+
+  const results = [];
+  for (const u of unique.slice(0, max)) {
+    const started = Date.now();
+    try {
+      const xml = await fetchText(u.feed.url, { timeout: timeout, retries: 0 });
+      const items = parseFeed(xml, { name: u.feed.name });
+      const ms = Date.now() - started;
+      if (!items.length) {
+        results.push({
+          domain: u.domain, name: u.feed.name, url: u.feed.url,
+          ok: false, itemCount: 0, ms: ms,
+          reason: '能打开，但没有解析出任何条目',
+        });
+      } else {
+        results.push({
+          domain: u.domain, name: u.feed.name, url: u.feed.url,
+          ok: true, itemCount: items.length, ms: ms, reason: '',
+        });
+      }
+    } catch (e) {
+      results.push({
+        domain: u.domain, name: u.feed.name, url: u.feed.url,
+        ok: false, itemCount: 0, ms: Date.now() - started,
+        reason: (e && e.message) || '抓取失败',
+      });
+    }
+  }
+
+  const alive = results.filter(function (r) { return r.ok; }).length;
+  const dead = results.length - alive;
+
+  let updated = 0;
+  if (o.update !== false && results.length) {
+    try {
+      const byUrl = new Map(results.map(function (r) { return [r.url, r]; }));
+      const next = {
+        ...cfg,
+        mappings: cfg.mappings.map(function (m) {
+          return {
+            ...m,
+            feeds: m.feeds.map(function (f) {
+              const r = byUrl.get(f.url);
+              if (!r) return f;
+              updated++;
+              return { ...f, verified: r.ok, itemCount: r.ok ? r.itemCount : 0 };
+            }),
+          };
+        }),
+      };
+      // 只有全部成功时才更新「最后验证日期」——否则这个日期会骗人
+      if (dead === 0) next.verifiedAt = new Date().toISOString().slice(0, 10);
+      saveDomainFeeds(next);
+    } catch (e) {
+      log('  推荐源验证结果写回失败（不影响本次结果）：' + e.message);
+      updated = 0;
+    }
+  }
+
+  return {
+    checkedAt: new Date().toISOString(),
+    total: results.length,
+    alive: alive,
+    dead: dead,
+    results: results,
+    updated: updated,
+    verifiedAt: (o.update !== false && dead === 0) ? new Date().toISOString().slice(0, 10) : (cfg.verifiedAt || ''),
+  };
+}
+
+/** 配置概览（给设置页显示「覆盖了多少个领域、多少个源」） */
+export function domainFeedsSummary() {
+  const cfg = loadDomainFeeds();
+  const urls = new Set();
+  let feedCount = 0;
+  for (const m of cfg.mappings) {
+    for (const f of m.feeds) {
+      feedCount++;
+      urls.add(f.url);
+    }
+  }
+  return {
+    version: cfg.version,
+    verifiedAt: cfg.verifiedAt || '',
+    domains: cfg.mappings.length,
+    feeds: feedCount,
+    uniqueUrls: urls.size,
+    domainIds: cfg.mappings.map(function (m) { return m.domain; }),
+  };
+}

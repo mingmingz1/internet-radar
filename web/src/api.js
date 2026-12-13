@@ -160,6 +160,28 @@ export const api = {
   digest: function (date) { return req('/digest' + (date ? '?date=' + encodeURIComponent(date) : '')); },
   generateDigest: function (body) { return req('/digest/generate', { method: 'POST', body: body || {} }); },
 
+  /* ---------- 领域推荐源（config/domain-feeds.json） ---------- */
+  /**
+   * 给某个领域推荐订阅源。
+   * 传已保存领域的 id；传草稿时用 name/desc 查询（向导里还没保存也能看推荐）。
+   * 返回 { domain, matched, matchedBy, feeds[], message, verifiedAt }
+   */
+  suggestedFeeds: function (id, draft) {
+    let u = '/domains/' + encodeURIComponent(id || '_draft') + '/suggested-feeds';
+    if (draft && draft.name) {
+      u += '?name=' + encodeURIComponent(draft.name)
+        + (draft.desc ? '&desc=' + encodeURIComponent(draft.desc) : '');
+    }
+    return req(u);
+  },
+  /** 把勾选的推荐源批量订阅到该领域：{ urls: [...] } → { added, skipped, failed, feeds[] } */
+  applySuggestedFeeds: function (id, urls) {
+    return req('/domains/' + encodeURIComponent(id) + '/feeds/apply', { method: 'POST', body: { urls: urls } });
+  },
+  /** 重新验证推荐源配置里所有源的可用性（维护用，防配置腐烂） */
+  verifyDomainFeeds: function (body) { return req('/domain-feeds/verify', { method: 'POST', body: body || {} }); },
+  domainFeeds: function () { return req('/domain-feeds'); },
+
   /* ---------- HN 搜索词派生 ---------- */
   hnQueries: function (limit) { return req('/hn/queries' + (limit ? '?limit=' + limit : '')); }
 };

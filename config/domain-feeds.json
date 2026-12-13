@@ -1,0 +1,991 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-12-13",
+  "note": "每个 itemCount 都是 2026-12-13 用真实 HTTP 抓取后解析出的条目数（<item>/<entry> 计数），不是估计值。新增源必须先实测再写进来，否则就是对用户撒谎。aliases 是强别名（具体领域特征词），weakAliases 是泛词（只在没有任何强别名命中时才生效，避免「边坡安全监测」被技术类抢走）。",
+  "mappings": [
+    {
+      "domain": "earth",
+      "aliases": [
+        "岩土",
+        "岩土工程",
+        "地质",
+        "地质工程",
+        "边坡",
+        "基坑",
+        "土工",
+        "地基",
+        "勘察",
+        "隧道",
+        "地震",
+        "地层",
+        "滑坡",
+        "地质灾害",
+        "地球科学",
+        "地球",
+        "环境",
+        "生态",
+        "环保",
+        "geotech",
+        "geotechnical",
+        "slope stability",
+        "soil mechanics",
+        "foundation engineering",
+        "landslide",
+        "geology",
+        "geological",
+        "earth science",
+        "earth",
+        "environmental",
+        "geoscience"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "ScienceDaily 地球科学",
+          "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "综合地球科学新闻，更新频繁"
+        },
+        {
+          "name": "Phys.org 地球科学",
+          "url": "https://phys.org/rss-feed/earth-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "地球科学方向的研究进展摘要"
+        },
+        {
+          "name": "Nature 地球科学",
+          "url": "https://www.nature.com/ngeo.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "顶刊地球科学，条目少但都是硬研究"
+        }
+      ]
+    },
+    {
+      "domain": "water",
+      "aliases": [
+        "水利",
+        "水利工程",
+        "水文",
+        "水库",
+        "大坝",
+        "防洪",
+        "灌溉",
+        "水力学",
+        "水资源",
+        "流域",
+        "水质",
+        "水环境",
+        "hydraulic",
+        "hydrology",
+        "reservoir",
+        "dam",
+        "flood",
+        "irrigation",
+        "water resources",
+        "watershed",
+        "water quality"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "ScienceDaily 地球科学",
+          "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "含水文、洪涝、水资源方向的研究报道"
+        },
+        {
+          "name": "Nature 气候变化",
+          "url": "https://www.nature.com/nclimate.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "气候变化与极端水文事件的研究进展"
+        },
+        {
+          "name": "Nature 可持续",
+          "url": "https://www.nature.com/natsustain.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "水资源管理与可持续发展相关研究"
+        }
+      ]
+    },
+    {
+      "domain": "arch",
+      "aliases": [
+        "建筑",
+        "建筑设计",
+        "建筑结构",
+        "结构工程",
+        "结构设计",
+        "施工",
+        "装配式",
+        "土木",
+        "土木工程",
+        "桥梁",
+        "隧道工程",
+        "图纸",
+        "architecture",
+        "architectural",
+        "bim",
+        "structural engineering",
+        "construction",
+        "civil engineering",
+        "revit",
+        "ifc"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Construction Dive",
+          "url": "https://www.constructiondive.com/feeds/news/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "建筑与施工行业新闻，偏欧美市场动态"
+        },
+        {
+          "name": "ScienceDaily 工程材料",
+          "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "材料与结构相关的工程研究报道"
+        }
+      ]
+    },
+    {
+      "domain": "med",
+      "aliases": [
+        "医学",
+        "医学影像",
+        "医疗",
+        "健康",
+        "临床",
+        "病历",
+        "电子健康档案",
+        "影像组学",
+        "放射",
+        "病理",
+        "超声",
+        "核磁",
+        "护理",
+        "药物",
+        "疾病",
+        "肿瘤",
+        "外科",
+        "内科",
+        "medicine",
+        "medical",
+        "medical imaging",
+        "health",
+        "healthcare",
+        "clinical",
+        "ehr",
+        "fhir",
+        "radiology",
+        "radiomics",
+        "biomedical",
+        "dicom",
+        "mri",
+        "diagnosis"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "ScienceDaily 健康医学",
+          "url": "https://www.sciencedaily.com/rss/health_medicine.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "综合医学健康新闻，更新频繁"
+        },
+        {
+          "name": "Nature 医学",
+          "url": "https://www.nature.com/nm.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "顶刊医学研究，条目少但质量高"
+        },
+        {
+          "name": "IEEE Spectrum 生物医学",
+          "url": "https://spectrum.ieee.org/feeds/topic/biomedical.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "医疗器械与生物医学工程方向，偏工程视角"
+        }
+      ]
+    },
+    {
+      "domain": "bio",
+      "aliases": [
+        "生物",
+        "生物信息",
+        "基因",
+        "基因组",
+        "测序",
+        "蛋白",
+        "组学",
+        "生物技术",
+        "细胞",
+        "微生物",
+        "bioinformatics",
+        "genomics",
+        "sequencing",
+        "proteomics",
+        "biology",
+        "biotechnology",
+        "single cell",
+        "omics",
+        "protein",
+        "gene"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Nature 生物技术",
+          "url": "https://www.nature.com/nbt.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "生物技术与方法学研究"
+        },
+        {
+          "name": "Phys.org 生物",
+          "url": "https://phys.org/rss-feed/biology-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "生物学研究进展摘要"
+        },
+        {
+          "name": "ScienceDaily 动植物",
+          "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "植物、动物与生态方向的研究报道"
+        }
+      ]
+    },
+    {
+      "domain": "agri",
+      "aliases": [
+        "农业",
+        "种植",
+        "农机",
+        "土壤",
+        "作物",
+        "农艺",
+        "养殖",
+        "农田",
+        "育种",
+        "农药",
+        "肥料",
+        "agriculture",
+        "agricultural",
+        "farming",
+        "crop",
+        "soil",
+        "agritech",
+        "precision agriculture",
+        "livestock",
+        "irrigation scheduling"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "ScienceDaily 动植物",
+          "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "偏作物与土壤科学研究，不含农机与农产品行情"
+        },
+        {
+          "name": "Phys.org 生物",
+          "url": "https://phys.org/rss-feed/biology-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "偏农业生物技术研究，不含农事操作"
+        }
+      ]
+    },
+    {
+      "domain": "eng",
+      "aliases": [
+        "材料",
+        "材料科学",
+        "材料工程",
+        "工程材料",
+        "制造",
+        "机械",
+        "力学",
+        "复合材料",
+        "纳米",
+        "纳米技术",
+        "工程力学",
+        "engineering",
+        "materials",
+        "materials science",
+        "manufacturing",
+        "mechanical",
+        "nanotechnology",
+        "composite"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "ScienceDaily 工程材料",
+          "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "材料、能源与工程方向的研究报道"
+        },
+        {
+          "name": "Nature 材料",
+          "url": "https://www.nature.com/nmat.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "顶刊材料科学研究"
+        },
+        {
+          "name": "Nature 材料综述",
+          "url": "https://www.nature.com/natrevmats.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "材料领域综述文章，适合了解大方向"
+        }
+      ]
+    },
+    {
+      "domain": "chem",
+      "aliases": [
+        "化学",
+        "化学反应",
+        "化学工程",
+        "分子",
+        "催化",
+        "配方",
+        "高分子",
+        "有机化学",
+        "无机化学",
+        "chemistry",
+        "chemical",
+        "molecule",
+        "molecular",
+        "catalysis",
+        "polymer",
+        "cheminformatics"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Phys.org 化学",
+          "url": "https://phys.org/rss-feed/chemistry-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "化学研究进展摘要"
+        },
+        {
+          "name": "Nature 化学",
+          "url": "https://www.nature.com/nchem.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "顶刊化学研究"
+        }
+      ]
+    },
+    {
+      "domain": "physics",
+      "aliases": [
+        "物理",
+        "物理学",
+        "量子",
+        "流体",
+        "有限元",
+        "数值模拟",
+        "光学",
+        "天体",
+        "天文",
+        "宇宙",
+        "声学",
+        "凝聚态",
+        "粒子",
+        "physics",
+        "quantum",
+        "fluid",
+        "cfd",
+        "finite element",
+        "numerical simulation",
+        "optics",
+        "astronomy",
+        "astrophysics",
+        "photonics"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Phys.org 物理",
+          "url": "https://phys.org/rss-feed/physics-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "物理学研究进展摘要"
+        },
+        {
+          "name": "Nature 物理",
+          "url": "https://www.nature.com/nphys.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "顶刊物理研究"
+        },
+        {
+          "name": "ScienceDaily 太空与时间",
+          "url": "https://www.sciencedaily.com/rss/space_time.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "天体物理与宇宙学方向"
+        }
+      ]
+    },
+    {
+      "domain": "ai",
+      "aliases": [
+        "人工智能",
+        "大模型",
+        "大语言模型",
+        "机器学习",
+        "深度学习",
+        "神经网络",
+        "模型训练",
+        "智能体",
+        "提示词",
+        "推理模型",
+        "文生图",
+        "图像生成",
+        "绘图",
+        "扩散模型",
+        "生成式",
+        "微调",
+        "多模态",
+        "ai",
+        "artificial intelligence",
+        "machine learning",
+        "deep learning",
+        "llm",
+        "large language model",
+        "neural network",
+        "agent",
+        "prompt engineering",
+        "rag",
+        "diffusion",
+        "generative",
+        "embedding",
+        "fine-tuning",
+        "multimodal"
+      ],
+      "weakAliases": [
+        "算法",
+        "前沿",
+        "训练",
+        "模型"
+      ],
+      "feeds": [
+        {
+          "name": "Nature 机器智能",
+          "url": "https://www.nature.com/natmachintell.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "AI 方向学术研究，偏方法论"
+        },
+        {
+          "name": "IEEE Spectrum AI",
+          "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "AI 工程与产业动态"
+        },
+        {
+          "name": "MIT 科技评论",
+          "url": "https://www.technologyreview.com/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "科技产业评论，含 AI 议题"
+        }
+      ]
+    },
+    {
+      "domain": "tech",
+      "aliases": [
+        "技术",
+        "科技",
+        "互联网",
+        "开发者",
+        "程序员",
+        "编程",
+        "开源",
+        "软件",
+        "工程实践",
+        "technology",
+        "developer",
+        "programmer",
+        "open source",
+        "software",
+        "programming"
+      ],
+      "weakAliases": [
+        "开发工具",
+        "命令行",
+        "编辑器",
+        "终端",
+        "编译器",
+        "运行时",
+        "并发",
+        "性能",
+        "系统编程",
+        "前端",
+        "组件库",
+        "网页",
+        "后端",
+        "微服务",
+        "Java",
+        "Spring",
+        "数据库",
+        "向量数据库",
+        "存储引擎",
+        "云原生",
+        "容器",
+        "运维",
+        "安全",
+        "加密",
+        "隐私",
+        "渗透",
+        "监控",
+        "可观测性",
+        "日志",
+        "爬虫",
+        "数据采集",
+        "抓取",
+        "数据可视化",
+        "图表",
+        "仪表盘",
+        "大屏",
+        "办公",
+        "表格",
+        "文档",
+        "笔记",
+        "PDF",
+        "幻灯片",
+        "演示",
+        "移动端",
+        "安卓",
+        "小程序",
+        "游戏",
+        "游戏引擎",
+        "视频",
+        "剪辑",
+        "音频",
+        "语音",
+        "热点",
+        "资讯",
+        "新闻",
+        "developer tools",
+        "devtools",
+        "cli",
+        "terminal",
+        "editor"
+      ],
+      "feeds": [
+        {
+          "name": "Lobste.rs",
+          "url": "https://lobste.rs/rss",
+          "verified": true,
+          "itemCount": 25,
+          "note": "高信噪比技术社区，偏工程实践"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://hnrss.org/frontpage",
+          "verified": true,
+          "itemCount": 20,
+          "note": "技术圈热榜，覆盖广"
+        },
+        {
+          "name": "IEEE Spectrum 计算",
+          "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "计算技术方向，偏硬件与系统"
+        }
+      ]
+    },
+    {
+      "domain": "hardware",
+      "aliases": [
+        "嵌入式",
+        "单片机",
+        "物联网",
+        "硬件",
+        "开发板",
+        "电子工程",
+        "电路",
+        "传感器",
+        "固件",
+        "embedded",
+        "firmware",
+        "iot",
+        "microcontroller",
+        "arduino",
+        "raspberry pi",
+        "electronics",
+        "circuit",
+        "sensor",
+        "pcb"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "IEEE Spectrum 半导体",
+          "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "芯片与电子工程方向，不含开发板评测"
+        },
+        {
+          "name": "IEEE Spectrum 计算",
+          "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "计算硬件与系统方向"
+        }
+      ]
+    },
+    {
+      "domain": "semiconductor",
+      "aliases": [
+        "半导体",
+        "芯片",
+        "芯片设计",
+        "晶圆",
+        "光刻",
+        "封装",
+        "集成电路",
+        "制程",
+        "semiconductor",
+        "chip design",
+        "wafer",
+        "lithography",
+        "vlsi",
+        "asic",
+        "fpga",
+        "integrated circuit",
+        "foundry"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "IEEE Spectrum 半导体",
+          "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "半导体工艺与产业动态"
+        },
+        {
+          "name": "Nature 材料",
+          "url": "https://www.nature.com/nmat.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "半导体材料方向的基础研究"
+        }
+      ]
+    },
+    {
+      "domain": "robot",
+      "aliases": [
+        "机器人",
+        "机械臂",
+        "运动规划",
+        "无人机",
+        "自动驾驶",
+        "具身智能",
+        "无人车",
+        "robotics",
+        "robot",
+        "ros",
+        "manipulator",
+        "motion planning",
+        "slam",
+        "drone",
+        "autonomous",
+        "uav",
+        "embodied"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "IEEE Spectrum 机器人",
+          "url": "https://spectrum.ieee.org/feeds/topic/robotics.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "机器人技术与产业动态"
+        },
+        {
+          "name": "IEEE Spectrum AI",
+          "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "机器人常与 AI 方向交叉，作为补充"
+        }
+      ]
+    },
+    {
+      "domain": "energy",
+      "aliases": [
+        "能源",
+        "光伏",
+        "储能",
+        "风电",
+        "电网",
+        "碳中和",
+        "新能源",
+        "电池",
+        "电力",
+        "氢能",
+        "energy",
+        "renewable energy",
+        "solar",
+        "battery storage",
+        "wind power",
+        "smart grid",
+        "carbon",
+        "hydrogen",
+        "photovoltaic",
+        "battery"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "IEEE Spectrum 能源",
+          "url": "https://spectrum.ieee.org/feeds/topic/energy.rss",
+          "verified": true,
+          "itemCount": 30,
+          "note": "能源技术与电网方向"
+        },
+        {
+          "name": "Nature 能源",
+          "url": "https://www.nature.com/nenergy.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "能源领域学术研究"
+        },
+        {
+          "name": "Nature 可持续",
+          "url": "https://www.nature.com/natsustain.rss",
+          "verified": true,
+          "itemCount": 8,
+          "note": "碳中和与可持续能源相关研究"
+        }
+      ]
+    },
+    {
+      "domain": "gis",
+      "aliases": [
+        "地理信息",
+        "遥感",
+        "测绘",
+        "地图",
+        "卫星影像",
+        "空间数据",
+        "地理",
+        "空间分析",
+        "gis",
+        "remote sensing",
+        "geospatial",
+        "mapping",
+        "satellite imagery",
+        "qgis",
+        "gdal",
+        "spatial data"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "GIS Lounge",
+          "url": "https://www.gislounge.com/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "GIS 行业资讯与工具介绍"
+        },
+        {
+          "name": "ScienceDaily 地球科学",
+          "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "遥感与地球观测方向的研究报道"
+        },
+        {
+          "name": "Phys.org 地球科学",
+          "url": "https://phys.org/rss-feed/earth-news/",
+          "verified": true,
+          "itemCount": 30,
+          "note": "地球科学方向研究进展"
+        }
+      ]
+    },
+    {
+      "domain": "legal",
+      "aliases": [
+        "法律",
+        "法规",
+        "合同法",
+        "合同",
+        "诉讼",
+        "判例",
+        "司法",
+        "律师",
+        "知识产权",
+        "专利",
+        "legal",
+        "law",
+        "contract analysis",
+        "litigation",
+        "case law",
+        "legaltech",
+        "patent"
+      ],
+      "weakAliases": [
+        "合规",
+        "compliance"
+      ],
+      "feeds": [
+        {
+          "name": "LawSites",
+          "url": "https://www.lawnext.com/feed",
+          "verified": true,
+          "itemCount": 100,
+          "note": "法律科技行业资讯，偏律所与合规工具"
+        }
+      ]
+    },
+    {
+      "domain": "finance",
+      "aliases": [
+        "财会",
+        "会计",
+        "财务",
+        "审计",
+        "税务",
+        "报表",
+        "金融",
+        "投资",
+        "财报",
+        "出纳",
+        "accounting",
+        "bookkeeping",
+        "financial reporting",
+        "audit",
+        "tax",
+        "ledger",
+        "erp finance",
+        "finance",
+        "financial",
+        "cfo",
+        "treasury"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "CFO Dive",
+          "url": "https://www.cfodive.com/feeds/news/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "财务负责人视角的行业新闻，偏欧美市场"
+        }
+      ]
+    },
+    {
+      "domain": "logistics",
+      "aliases": [
+        "物流",
+        "供应链",
+        "仓储",
+        "运输",
+        "调度",
+        "快递",
+        "货运",
+        "配送",
+        "仓库",
+        "logistics",
+        "supply chain",
+        "warehouse",
+        "fleet",
+        "route optimization",
+        "shipping",
+        "freight",
+        "fulfillment"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "Supply Chain Dive",
+          "url": "https://www.supplychaindive.com/feeds/news/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "供应链行业新闻，偏欧美市场动态"
+        },
+        {
+          "name": "CFO Dive",
+          "url": "https://www.cfodive.com/feeds/news/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "供应链成本与财务视角的补充"
+        }
+      ]
+    },
+    {
+      "domain": "edu",
+      "aliases": [
+        "教育",
+        "教学",
+        "课程",
+        "在线学习",
+        "题库",
+        "学校",
+        "培训",
+        "考试",
+        "课件",
+        "学习科学",
+        "education",
+        "e-learning",
+        "courseware",
+        "lms",
+        "tutoring",
+        "quiz",
+        "edtech",
+        "teaching",
+        "curriculum",
+        "mooc"
+      ],
+      "weakAliases": [],
+      "feeds": [
+        {
+          "name": "EdSurge",
+          "url": "https://www.edsurge.com/articles_rss",
+          "verified": true,
+          "itemCount": 50,
+          "note": "教育科技行业资讯"
+        },
+        {
+          "name": "EdTech Magazine",
+          "url": "https://edtechmagazine.com/higher/rss.xml",
+          "verified": true,
+          "itemCount": 10,
+          "note": "高校教育技术实践"
+        },
+        {
+          "name": "ScienceDaily 教育学习",
+          "url": "https://www.sciencedaily.com/rss/education_learning.xml",
+          "verified": true,
+          "itemCount": 60,
+          "note": "学习科学与教育研究方向"
+        }
+      ]
+    }
+  ]
+}
