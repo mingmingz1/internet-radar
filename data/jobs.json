@@ -1,15 +1,484 @@
 {
   "jobs": [
     {
+      "id": "job-2-mxffzxne",
+      "type": "collect",
+      "meta": {
+        "extraQueries": 0,
+        "mode": "local",
+        "prompt": ""
+      },
+      "status": "done",
+      "startedAt": 1796779290650,
+      "finishedAt": 1796779916207,
+      "error": null,
+      "result": {
+        "code": 0
+      },
+      "events": [
+        {
+          "at": 1796779290661,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796779290968,
+          "phase": "log",
+          "message": "开始更新 2026-12-09 的雷达数据",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779290969,
+          "phase": "log",
+          "message": "追加自定义关键词 3 组",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779290970,
+          "phase": "log",
+          "message": "采集方式：本地化（零 AI 成本） | 只用内置查询 + 机翻",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291264,
+          "phase": "log",
+          "message": "AIHOT 精选 → 20 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291317,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291338,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291403,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291414,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291564,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291571,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779291718,
+          "phase": "log",
+          "message": "GitHub «Domain Drive Design» → 14 个",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779292118,
+          "phase": "log",
+          "message": "RSS 阮一峰的网络日志 → 2 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779292197,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779292342,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779292772,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 8 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779293307,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 7 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779293404,
+          "phase": "log",
+          "message": "RSS DeepMind → 3 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779293486,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779293560,
+          "phase": "log",
+          "message": "RSS OpenAI → 15 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779296166,
+          "phase": "log",
+          "message": "Hacker News → 62 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779301192,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779368720,
+          "phase": "log",
+          "message": "GitHub «ppt» 失败：HTTP 403",
+          "time": "09:22"
+        },
+        {
+          "at": 1796779377580,
+          "phase": "log",
+          "message": "GitHub «power point» → 22 个",
+          "time": "09:22"
+        },
+        {
+          "at": 1796779386212,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>800» → 30 个",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779395317,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>3000» → 25 个",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779403977,
+          "phase": "log",
+          "message": "GitHub «topic:ai-agents created:>=2026-09-05 stars:>400» → 15 个",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779412319,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>300» → 0 个",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779420949,
+          "phase": "log",
+          "message": "GitHub «topic:mcp created:>=2026-06-07 stars:>300» → 17 个",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779431551,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "09:23"
+        },
+        {
+          "at": 1796779499895,
+          "phase": "log",
+          "message": "GitHub «deepseek harness» 失败：HTTP 403",
+          "time": "09:24"
+        },
+        {
+          "at": 1796779509576,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "09:25"
+        },
+        {
+          "at": 1796779580864,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-05 stars:>800» → 0 个",
+          "time": "09:26"
+        },
+        {
+          "at": 1796779598164,
+          "phase": "log",
+          "message": "GitHub «topic:developer-tools created:>=2026-06-07 stars:>500» → 18 个",
+          "time": "09:26"
+        },
+        {
+          "at": 1796779607660,
+          "phase": "log",
+          "message": "GitHub «topic:presentation stars:>150» → 25 个",
+          "time": "09:26"
+        },
+        {
+          "at": 1796779617212,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "09:26"
+        },
+        {
+          "at": 1796779688481,
+          "phase": "log",
+          "message": "GitHub «markdown slides created:>=2025-12-04 stars:>200» → 6 个",
+          "time": "09:28"
+        },
+        {
+          "at": 1796779706135,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-06-07 stars:>500» → 12 个",
+          "time": "09:28"
+        },
+        {
+          "at": 1796779717839,
+          "phase": "log",
+          "message": "GitHub «topic:productivity stars:>1500» → 24 个",
+          "time": "09:28"
+        },
+        {
+          "at": 1796779726374,
+          "phase": "log",
+          "message": "GitHub «topic:spring-boot stars:>400» → 25 个",
+          "time": "09:28"
+        },
+        {
+          "at": 1796779736170,
+          "phase": "log",
+          "message": "GitHub «created:>=2025-12-04 stars:>300» → 18 个",
+          "time": "09:28"
+        },
+        {
+          "at": 1796779746246,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-04 stars:>500» → 0 个",
+          "time": "09:29"
+        },
+        {
+          "at": 1796779760402,
+          "phase": "log",
+          "message": "GitHub «topic:database created:>=2025-12-04 stars:>800» → 13 个",
+          "time": "09:29"
+        },
+        {
+          "at": 1796779768821,
+          "phase": "log",
+          "message": "GitHub «topic:wasm stars:>1500» → 14 个",
+          "time": "09:29"
+        },
+        {
+          "at": 1796779778336,
+          "phase": "log",
+          "message": "↳ 触发限流，等待 65s 后重试一次",
+          "time": "09:29"
+        },
+        {
+          "at": 1796779849675,
+          "phase": "log",
+          "message": "GitHub «topic:rust created:>=2026-09-05 stars:>500» → 7 个",
+          "time": "09:30"
+        },
+        {
+          "at": 1796779859773,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-12-02 stars:>=200» → 36 个",
+          "time": "09:30"
+        },
+        {
+          "at": 1796779868926,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-11-09 stars:>=200» → 12 个",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779880338,
+          "phase": "log",
+          "message": "GitHub «created:>=2026-09-10 stars:>=200» → 13 个",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779880338,
+          "phase": "log",
+          "message": "采集完成：GitHub 346 / RSS 215 / HN 62",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779880340,
+          "phase": "log",
+          "message": "! github:ppt: HTTP 403",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779880341,
+          "phase": "log",
+          "message": "! github:deepseek harness: HTTP 403",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779881712,
+          "phase": "log",
+          "message": "入选 108 条，准备中文速览（预算 130 条，需补 74 条）",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779916115,
+          "phase": "log",
+          "message": "完成：108 条（仓库 42 / 文章 66），用时 625.2s",
+          "time": "09:31"
+        },
+        {
+          "at": 1796779916116,
+          "phase": "log",
+          "message": "有 2 个源失败（不影响其它源）",
+          "time": "09:31"
+        }
+      ]
+    },
+    {
+      "id": "job-1-mxffz959",
+      "type": "collect",
+      "status": "cancelled",
+      "startedAt": 1796779258894,
+      "finishedAt": 1796779263073,
+      "error": "用户手动取消采集",
+      "meta": {
+        "extraQueries": 0,
+        "mode": "local",
+        "prompt": ""
+      },
+      "result": null,
+      "events": [
+        {
+          "at": 1796779258908,
+          "phase": "start",
+          "message": "开始采集…"
+        },
+        {
+          "at": 1796779259444,
+          "phase": "log",
+          "message": "开始更新 2026-12-09 的雷达数据",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259445,
+          "phase": "log",
+          "message": "追加自定义关键词 1 组",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259446,
+          "phase": "log",
+          "message": "采集方式：本地化（零 AI 成本） | 只用内置查询 + 机翻",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259790,
+          "phase": "log",
+          "message": "AIHOT 精选 → 20 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259808,
+          "phase": "log",
+          "message": "RSS InfoQ 中文 → 20 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259834,
+          "phase": "log",
+          "message": "RSS IT之家 → 25 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259855,
+          "phase": "log",
+          "message": "RSS 量子位 → 10 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259950,
+          "phase": "log",
+          "message": "RSS 少数派 → 10 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779259998,
+          "phase": "log",
+          "message": "RSS 掘金 → 20 条",
+          "time": "09:20"
+        },
+        {
+          "at": 1796779260004,
+          "phase": "log",
+          "message": "RSS OSCHINA → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779260683,
+          "phase": "log",
+          "message": "RSS TechCrunch → 20 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779260773,
+          "phase": "log",
+          "message": "RSS Product Hunt → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779261176,
+          "phase": "log",
+          "message": "RSS Google AI Blog → 8 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779261433,
+          "phase": "log",
+          "message": "GitHub «Domain Drive Design» → 14 个",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779261550,
+          "phase": "log",
+          "message": "RSS Simon Willison → 25 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779261913,
+          "phase": "log",
+          "message": "RSS GitHub Blog → 7 条",
+          "time": "09:21"
+        },
+        {
+          "at": 1796779263073,
+          "phase": "error",
+          "message": "用户手动取消采集"
+        }
+      ]
+    },
+    {
       "id": "job-5-mxedbve6",
       "type": "install",
-      "meta": {
-        "fullName": "erkamyaman/unslop-anything"
-      },
       "status": "failed",
       "startedAt": 1796714342574,
       "finishedAt": 1796714344424,
       "error": "Command failed: git clone --depth 1 --branch main https://github.com/erkamyaman/unslop-anything.git D:\\Programs\\RadarApps\\unslop-anything\nfatal: destination path 'D:\\Programs\\RadarApps\\unslop-anything' already exists and is not an empty directory.\n",
+      "meta": {
+        "fullName": "erkamyaman/unslop-anything"
+      },
       "result": null,
       "events": [
         {

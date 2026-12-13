@@ -1,38 +1,41 @@
 {
-  "date": "2026-12-08",
-  "generatedAt": "2026-12-08T06:50:51.547Z",
+  "date": "2026-12-12",
+  "generatedAt": "2026-12-12T10:52:13.193Z",
   "stats": {
-    "total": 111,
-    "repos": 53,
-    "articles": 58,
-    "newToday": 84,
+    "total": 102,
+    "repos": 41,
+    "articles": 61,
+    "newToday": 93,
     "byModule": {
       "hot": 16,
       "ai": 18,
-      "dsh": 16,
-      "devtools": 15,
-      "ppt": 7,
+      "dsh": 11,
+      "devtools": 12,
+      "ppt": 6,
       "office": 16,
       "javaweb": 7,
       "tech": 16
     },
     "sources": [
-      "少数派",
-      "量子位",
       "Hacker News",
       "IT之家",
-      "OSCHINA",
-      "GitHub",
-      "掘金",
-      "X：Lauren Tan（SpaceXSI，Grok Bot 工程负责人） (@poteto)",
       "TechCrunch",
-      "Simon Willison",
+      "IT之家·人工智能",
+      "少数派",
+      "量子位",
+      "GitHub",
+      "OSCHINA",
       "Product Hunt",
+      "掘金",
+      "GitHub Blog",
       "InfoQ 中文"
     ],
     "aiSummarized": 0
   },
   "errors": [
-    "rss:阮一峰的网络日志: This operation was aborted"
+    "github:markdown slides created:>=2025-12-04 stars:>200: HTTP 403",
+    "github:topic:spring-boot stars:>400: HTTP 403",
+    "rss:DeepMind: fetch failed",
+    "rss:Simon Willison: fetch failed"
   ]
 }
