@@ -775,7 +775,10 @@ const server = http.createServer(async function (req, res) {
         const kwStats = loadKeywordStats();
         // 归属到各领域的资讯源数量（Round 4）：卡片上要显示「N 个资讯源」。
         // 同样只内联、不落盘：feeds.json 才是唯一事实来源，避免两处数据打架。
-        // 口径与 FeedManager 一致：只算启用的源（禁用等于用户不想再抓它）。
+        // 口径 = **该领域名下的全部源**（含已禁用的）。这与点进去看到的列表一致：
+        // 卡片说「3 个资讯源」，点进去就该正好是 3 行。如果这里只算启用的，
+        // 禁用过一个源后卡片会显示 2、列表里却是 3 行，用户会以为哪边算错了。
+        // 启用/禁用状态由列表里每行的徽标表达，不需要在数量上再做一次减法。
         const feedCounts = {};
         try {
           for (const f of loadFeeds().feeds) {

@@ -462,6 +462,20 @@ try {
     /p === '\/api\/domain-feeds\/verify'/.test(srvSrc));
   ok('GET /api/domains 内联 feedCount（卡片显示 N 个资讯源）',
     /feedCount: feedCounts\[d\.id\]/.test(srvSrc));
+  // 卡片数字必须与点进去看到的行数一致：统计「全部源」而不是「只算启用的」。
+  // 否则禁用一个源后卡片显示 2、列表却是 3 行，用户会以为哪边算错了。
+  //
+  // 注意写法：不能用 slice(indexOf('const feedCounts'), indexOf('const domains = cfg.domains.map'))
+  // ——后者在文件里更早出现时 slice 会得到空串，任何 !test 断言都会「通过」（恒真断言）。
+  // 这里改成取从 feedCounts 声明起固定 700 字符的窗口，并先断言窗口非空且确实包含计数语句。
+  const fcAt = srvSrc.indexOf('const feedCounts');
+  const fcWindow = fcAt === -1 ? '' : srvSrc.slice(fcAt, fcAt + 700);
+  ok('前置条件：能取到 feedCount 计算代码块（否则下面两条恒真）',
+    fcWindow.length > 100 && /feedCounts\[f\.domain\]/.test(fcWindow),
+    String(fcWindow.length));
+  ok('★ feedCount 统计语句存在', /feedCounts\[f\.domain\] = \(feedCounts\[f\.domain\] \|\| 0\) \+ 1/.test(fcWindow));
+  ok('★ feedCount 口径 = 该领域全部源（含已禁用），与列表行数一致',
+    !/if \(f\.enabled === false\) continue/.test(fcWindow));
   ok('suggested-feeds 支持草稿查询（?name=），向导未保存也能看推荐',
     /searchParams\.get\('name'\)/.test(srvSrc));
 
