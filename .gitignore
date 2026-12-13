@@ -36,3 +36,7 @@ desktop.ini
 .unslop-anything/final*.mjs
 .unslop-anything/shots-after.mjs
 .unslop-anything/shots/
+
+# 临时工作目录（agent 测试现场，绝不入库）
+.tmp*/
+
