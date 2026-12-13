@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, CONFIG_DIR, DATA_DIR, ensureDir, readJSON, writeJSON } from './lib/util.js';
+import { ROOT, CONFIG_DIR, DATA_DIR, ensureDir, readJSON, today, writeJSON } from './lib/util.js';
 import {
   loadConfig, saveConfig, planInstall, install, listInstalled, removeInstall, validateConfig,
   isInside, readState, runInstalled, findExecutable, analyzeProject
@@ -38,6 +38,14 @@ import { loadDomainRoots, saveDomainRoots, suggestRootKeywords, expandChineseRoo
 import { keywordEffectiveness, recordKeywordRun, loadKeywordStats, statsFor } from './lib/keyword-stats.js';
 import { trialCollect } from './lib/trial.js';
 import { diagnoseDomain } from './lib/diagnose.js';
+import {
+  loadFeeds, getFeed, addFeed, updateFeed, removeFeed,
+  discoverFeeds, testFeed,
+} from './lib/sources.js';
+import {
+  generateDigestForDate, loadDigest, digestStatus,
+} from './lib/digest.js';
+import { deriveHNQueries } from './lib/feeds.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
@@ -1071,6 +1079,159 @@ const server = http.createServer(async function (req, res) {
             return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'DELETE_FAILED');
           }
         }
+      }
+      /* ---------- 资讯源管理（config/feeds.json，契约「RSS 源 CRUD 优先」） ---------- */
+      if (method === 'GET' && p === '/api/feeds') {
+        const cfg = loadFeeds();
+        const domains = loadDomains();
+        return sendJSON(res, 200, {
+          version: cfg.version,
+          feeds: cfg.feeds,
+          // 领域名查表：前端直接显示中文名，不用自己再拉一次 /api/domains
+          domains: domains.domains.map(function (d) {
+            return { id: d.id, name: d.name, enabled: d.enabled !== false, builtin: !!d.builtin };
+          }),
+          summary: {
+            total: cfg.feeds.length,
+            enabled: cfg.feeds.filter(function (f) { return f.enabled !== false; }).length,
+            failing: cfg.feeds.filter(function (f) { return f.health && f.health.consecutiveFailures > 0; }).length,
+            builtin: cfg.feeds.filter(function (f) { return f.builtin; }).length,
+          },
+        });
+      }
+      if (method === 'POST' && p === '/api/feeds') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body || typeof body !== 'object') return sendErr(res, 400, '请求体不是合法 JSON', 'INVALID_ARGUMENT');
+        try {
+          const feed = addFeed(body);
+          return sendJSON(res, 201, { feed: feed, feeds: loadFeeds().feeds });
+        } catch (e) {
+          return sendErr(res, 400, e.message, 'INVALID_FEED');
+        }
+      }
+      /* ---------- 自动发现：给一个网址，找出它背后的 RSS/Atom ---------- */
+      // 必须放在 /api/feeds/:id 的通用匹配之前，否则 'discover' 会被当成 id。
+      if (method === 'POST' && p === '/api/feeds/discover') {
+        const body = await readBody(req).catch(function () { return {}; });
+        const target = String((body && (body.url || body.q)) || url.searchParams.get('url') || '').trim();
+        if (!target) return sendErr(res, 400, '缺少 url：请粘贴网站地址', 'INVALID_ARGUMENT');
+        try {
+          const r = await discoverFeeds(target, { timeoutMs: Number(body.timeoutMs) || undefined });
+          // 失败也返回 200 + 结构化原因：前端要能显示「为什么没找到」，
+          // 而不是一句笼统的「失败」（契约明确要求）。
+          return sendJSON(res, 200, r);
+        } catch (e) {
+          return sendJSON(res, 200, {
+            ok: false, input: target, url: '', candidates: [], note: '',
+            reason: '自动发现出错：' + e.message,
+            advice: '可以直接把这个网站的订阅地址填进来。',
+            elapsedMs: 0,
+          });
+        }
+      }
+      const feedTestM = p.match(/^\/api\/feeds\/([^/]+)\/test$/);
+      if (method === 'POST' && feedTestM) {
+        const id = decodeURIComponent(feedTestM[1]);
+        try {
+          return sendJSON(res, 200, await testFeed(id));
+        } catch (e) {
+          const notFound = /不存在/.test(e.message);
+          return sendErr(res, notFound ? 404 : 500, e.message, notFound ? 'NOT_FOUND' : 'TEST_FAILED');
+        }
+      }
+      const feedM = p.match(/^\/api\/feeds\/([^/]+)$/);
+      if (feedM) {
+        const id = decodeURIComponent(feedM[1]);
+        if (method === 'GET') {
+          const f = getFeed(id);
+          if (!f) return sendErr(res, 404, '资讯源不存在：' + id, 'NOT_FOUND');
+          return sendJSON(res, 200, { feed: f });
+        }
+        const body = method === 'GET' ? {} : await readBody(req).catch(function () { return {}; });
+        if (method === 'PATCH' || method === 'PUT') {
+          try {
+            const feed = updateFeed(id, body || {});
+            return sendJSON(res, 200, { feed: feed, feeds: loadFeeds().feeds });
+          } catch (e) {
+            const notFound = /不存在/.test(e.message);
+            return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'INVALID_FEED');
+          }
+        }
+        if (method === 'DELETE') {
+          try {
+            const r = removeFeed(id);
+            return sendJSON(res, 200, { removed: r.removed, feeds: r.feeds });
+          } catch (e) {
+            const notFound = /不存在/.test(e.message);
+            // 内置源不能删 → 400 + 明确文案（前端据此把按钮置灰并提示）
+            return sendErr(res, notFound ? 404 : 400, e.message, notFound ? 'NOT_FOUND' : 'DELETE_FAILED');
+          }
+        }
+      }
+      /* ---------- 每日简报（契约第三节） ---------- */
+      if (method === 'GET' && p === '/api/digest') {
+        const wantDate = String(url.searchParams.get('date') || '').trim();
+        // 不带 date：返回已有日报的索引 + 状态，供前端渲染「今日日报」页签的导航
+        if (!wantDate) {
+          const st = digestStatus();
+          return sendJSON(res, 200, {
+            dates: st.dates,
+            latest: st.latest,
+            today: st.date,
+            aiReady: st.aiReady,
+            aiReason: st.aiReason,
+            digest: st.latest ? loadDigest(st.latest) : null,
+          });
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(wantDate)) {
+          return sendErr(res, 400, '日期格式应为 YYYY-MM-DD', 'INVALID_ARGUMENT');
+        }
+        let dg = loadDigest(wantDate);
+        // 按需生成：有当天采集数据但还没生成日报时，顺手生成一份
+        // （采集流程可能被中断，或者用户是升级前的老数据）
+        if (!dg && url.searchParams.get('generate') !== '0') {
+          try {
+            dg = await generateDigestForDate(wantDate, {
+              useAi: url.searchParams.get('ai') !== '0',
+            });
+          } catch (e) {
+            if (e.code === 'NO_EDITION') {
+              return sendErr(res, 404, '没有 ' + wantDate + ' 的采集数据，无法生成日报', 'NOT_FOUND');
+            }
+            // 生成失败也不 500：返回 404 + 原因，前端显示引导
+            return sendErr(res, 404, '日报生成失败：' + e.message, 'DIGEST_FAILED');
+          }
+        }
+        if (!dg) return sendErr(res, 404, '没有 ' + wantDate + ' 的日报', 'NOT_FOUND');
+        return sendJSON(res, 200, { digest: dg });
+      }
+      if (method === 'POST' && p === '/api/digest/generate') {
+        const body = await readBody(req).catch(function () { return {}; });
+        const wantDate = String((body && body.date) || url.searchParams.get('date') || '').trim()
+          || today();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(wantDate)) {
+          return sendErr(res, 400, '日期格式应为 YYYY-MM-DD', 'INVALID_ARGUMENT');
+        }
+        try {
+          const dg = await generateDigestForDate(wantDate, {
+            useAi: body && body.ai === false ? false : (url.searchParams.get('ai') !== '0'),
+            topN: body && body.topN,
+          });
+          return sendJSON(res, 200, { digest: dg, regenerated: true });
+        } catch (e) {
+          if (e.code === 'NO_EDITION') {
+            return sendErr(res, 404, e.message, 'NOT_FOUND');
+          }
+          return sendErr(res, 500, '日报生成失败：' + e.message, 'DIGEST_FAILED');
+        }
+      }
+      /* ---------- HN 搜索词派生（给设置页一个「从领域生成」按钮） ---------- */
+      if (method === 'GET' && p === '/api/hn/queries') {
+        const n = Number(url.searchParams.get('limit') || 8);
+        return sendJSON(res, 200, {
+          queries: deriveHNQueries(loadDomains(), n),
+          mode: (readJSON(path.join(CONFIG_DIR, 'sources.json'), {}) || {}).hn || {},
+        });
       }
       if (method === 'GET' && p === '/api/synonyms') {
         const cfg = loadSynonyms();

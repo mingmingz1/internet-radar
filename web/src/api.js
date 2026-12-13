@@ -138,7 +138,28 @@ export const api = {
   aiExpandKeywords: function (body) { return req('/keywords/ai-expand', { method: 'POST', body: body || {} }); },
 
   synonyms: function () { return req('/synonyms'); },
-  saveSynonyms: function (body) { return req('/synonyms', { method: 'PUT', body: body }); }
+  saveSynonyms: function (body) { return req('/synonyms', { method: 'PUT', body: body }); },
+
+  /* ---------- 资讯源（config/feeds.json） ---------- */
+  /** 列出所有源 + 健康度 + 领域名查表 */
+  feeds: function () { return req('/feeds'); },
+  addFeed: function (body) { return req('/feeds', { method: 'POST', body: body }); },
+  updateFeed: function (id, body) { return req('/feeds/' + encodeURIComponent(id), { method: 'PATCH', body: body }); },
+  removeFeed: function (id) { return req('/feeds/' + encodeURIComponent(id), { method: 'DELETE' }); },
+  /** 给一个网址自动发现 RSS/Atom；返回 { ok, candidates: [{url,title,type}], reason, advice } */
+  discoverFeed: function (target) { return req('/feeds/discover', { method: 'POST', body: { url: target } }); },
+  /** 立即测试单个源能不能拉通 */
+  testFeed: function (id) { return req('/feeds/' + encodeURIComponent(id) + '/test', { method: 'POST', body: {} }); },
+
+  /* ---------- 每日简报 ---------- */
+  /** 不带 date：返回 { dates, latest, today, aiReady, digest } */
+  digestIndex: function () { return req('/digest'); },
+  /** 带 date：取某天日报（没有时后端按需生成） */
+  digest: function (date) { return req('/digest' + (date ? '?date=' + encodeURIComponent(date) : '')); },
+  generateDigest: function (body) { return req('/digest/generate', { method: 'POST', body: body || {} }); },
+
+  /* ---------- HN 搜索词派生 ---------- */
+  hnQueries: function (limit) { return req('/hn/queries' + (limit ? '?limit=' + limit : '')); }
 };
 
 export function watchJob(jobId, onEvent, onEnd) {

@@ -3,6 +3,7 @@ import { ref, onMounted, inject } from 'vue';
 import { api } from '../api.js';
 import DomainManager from './DomainManager.vue';
 import KeywordManager from './KeywordManager.vue';
+import FeedManager from './FeedManager.vue';
 
 const toast = inject('toast');
 const form = ref({
@@ -211,6 +212,10 @@ onMounted(function () { load(); loadAi(); });
 
     <!-- 我的领域：Round 2 新增，零 Key 也能完整走完「建领域 → 试采 → 启用」 -->
     <DomainManager ref="domainMgr" />
+
+    <!-- 资讯源：Round 3 新增。用户领域不能只有 GitHub 一条腿，
+         行业资讯靠这里加（粘网址 → 自动发现 → 确认），零 Key 可用。 -->
+    <FeedManager />
 
     <!-- 关键词管理：Round 2 升级，按领域分组 + 效果归因 + dead 告警 -->
     <KeywordManager ref="keywordMgr" />

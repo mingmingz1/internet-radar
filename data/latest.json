@@ -1,41 +1,38 @@
 {
-  "date": "2026-12-12",
-  "generatedAt": "2026-12-12T10:52:13.193Z",
+  "date": "2026-12-13",
+  "generatedAt": "2026-12-13T04:21:23.892Z",
   "stats": {
-    "total": 102,
-    "repos": 41,
-    "articles": 61,
-    "newToday": 93,
+    "total": 100,
+    "repos": 40,
+    "articles": 60,
+    "newToday": 68,
     "byModule": {
       "hot": 16,
       "ai": 18,
-      "dsh": 11,
-      "devtools": 12,
-      "ppt": 6,
+      "dsh": 10,
+      "devtools": 13,
+      "ppt": 5,
       "office": 16,
-      "javaweb": 7,
+      "javaweb": 6,
       "tech": 16
     },
     "sources": [
       "Hacker News",
       "IT之家",
       "TechCrunch",
-      "IT之家·人工智能",
-      "少数派",
-      "量子位",
+      "掘金",
       "GitHub",
       "OSCHINA",
       "Product Hunt",
-      "掘金",
       "GitHub Blog",
+      "少数派",
       "InfoQ 中文"
     ],
     "aiSummarized": 0
   },
   "errors": [
-    "github:markdown slides created:>=2025-12-04 stars:>200: HTTP 403",
-    "github:topic:spring-boot stars:>400: HTTP 403",
+    "rss:阮一峰的网络日志: fetch failed",
     "rss:DeepMind: fetch failed",
-    "rss:Simon Willison: fetch failed"
+    "rss:Simon Willison: This operation was aborted"
   ]
 }

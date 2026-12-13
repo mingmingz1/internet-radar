@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "feeds": [
+    {
+      "id": "f-1iy6bi",
+      "name": "InfoQ 中文",
+      "url": "https://www.infoq.cn/feed",
+      "domain": "tech",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.597Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 20
+      }
+    },
+    {
+      "id": "f-10oduf",
+      "name": "少数派",
+      "url": "https://sspai.com/feed",
+      "domain": "office",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.603Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 10
+      }
+    },
+    {
+      "id": "f-14c80p",
+      "name": "量子位",
+      "url": "https://www.qbitai.com/feed",
+      "domain": "ai",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.603Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 10
+      }
+    },
+    {
+      "id": "f-fu7vic",
+      "name": "IT之家",
+      "url": "https://www.ithome.com/rss/",
+      "domain": "hot",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.8,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 25
+      }
+    },
+    {
+      "id": "f-aaoo40",
+      "name": "OSCHINA",
+      "url": "https://www.oschina.net/news/rss",
+      "domain": "tech",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.9,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 25
+      }
+    },
+    {
+      "id": "f-4psf9p",
+      "name": "掘金",
+      "url": "https://juejin.cn/rss",
+      "domain": "tech",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.7,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 20
+      }
+    },
+    {
+      "id": "f-lvrs8o",
+      "name": "阮一峰的网络日志",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "domain": "devtools",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1.1,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "error",
+        "lastError": "fetch failed",
+        "consecutiveFailures": 1,
+        "itemCount": 2
+      }
+    },
+    {
+      "id": "f-1qce5o",
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "domain": "devtools",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.9,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 9
+      }
+    },
+    {
+      "id": "f-171tx9",
+      "name": "TechCrunch",
+      "url": "https://techcrunch.com/feed/",
+      "domain": "hot",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.9,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 20
+      }
+    },
+    {
+      "id": "f-wc5tgn",
+      "name": "Product Hunt",
+      "url": "https://www.producthunt.com/feed",
+      "domain": "office",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 0.9,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 25
+      }
+    },
+    {
+      "id": "f-177muf",
+      "name": "Google AI Blog",
+      "url": "https://blog.google/technology/ai/rss/",
+      "domain": "ai",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 14
+      }
+    },
+    {
+      "id": "f-fjhdr2",
+      "name": "DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "domain": "ai",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "error",
+        "lastError": "fetch failed",
+        "consecutiveFailures": 1,
+        "itemCount": 6
+      }
+    },
+    {
+      "id": "f-oqsrjt",
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/",
+      "domain": "ai",
+      "enabled": true,
+      "builtin": true,
+      "limit": 25,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "error",
+        "lastError": "This operation was aborted",
+        "consecutiveFailures": 2,
+        "itemCount": 0
+      }
+    },
+    {
+      "id": "f-1ci5qd",
+      "name": "OpenAI",
+      "url": "https://openai.com/blog/rss.xml",
+      "domain": "ai",
+      "enabled": true,
+      "builtin": true,
+      "limit": 15,
+      "weight": 1,
+      "addedAt": "2026-12-13T03:25:43.604Z",
+      "health": {
+        "lastFetchAt": "2026-12-13T04:17:37.252Z",
+        "lastStatus": "ok",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 15
+      }
+    }
+  ]
+}

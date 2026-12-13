@@ -1,0 +1,645 @@
+// 每日简报（Digest）：把当期 100+ 条压缩成一页可读的日报
+//
+// 设计契约 第三节 + 原则 1（AI 强化 + 本地兜底，双机制必须始终有效）。
+//
+// 两条路径，都必须完整可用：
+//   AI 路径    —— 复用 ai.js 的 chat()，生成导语 + 每领域 top 3-5 + why
+//   模板路径   —— 纯规则拼装：lead 由统计与信号生成，why 由 importanceSignals 拼装，
+//                 每领域 top N 复用 repoHeat / articleHeat 的排序（条目上已有的 score）
+//
+// 关键约束：
+//   1. generatedBy 必须如实标注 'ai' 或 'template'，绝不混淆
+//   2. AI 调用全部包在 try/catch 里，catch 分支必须有兜底产物
+//   3. 无 Key 时不是「返回空」，而是给出一份结构完整、内容可读的模板日报
+//   4. 生成日报失败绝不影响采集主流程（run.js 里调用处已 try/catch）
+import fs from 'node:fs';
+import path from 'node:path';
+import { DATA_DIR, ensureDir, hasCJK, readJSON, today, truncate, writeJSON } from './util.js';
+import { chat, isAiReady, loadAiConfig, aiReadyReason } from './ai.js';
+import { loadDomains } from './domains.js';
+
+export const DIGEST_DIR = path.join(DATA_DIR, 'digest');
+export const DIGEST_VERSION = 1;
+/** 每个领域最多几条（契约：top 3-5） */
+export const DEFAULT_TOP_N = 5;
+/** 喂给模型的条目上限：太多会撞 maxTokens，输出被截断成非法 JSON */
+export const DEFAULT_AI_ITEMS = 60;
+/** AI 单次调用超时：日报不该拖住采集流程 */
+export const AI_TIMEOUT_MS = 60000;
+
+export function digestPath(date) {
+  const d = String(date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('日期格式应为 YYYY-MM-DD');
+  return path.join(DIGEST_DIR, d + '.json');
+}
+
+export function digestMarkdownPath(date) {
+  const d = String(date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('日期格式应为 YYYY-MM-DD');
+  return path.join(DIGEST_DIR, d + '.md');
+}
+
+/* ------------------------------------------------------------------ */
+/* 读写                                                                */
+/* ------------------------------------------------------------------ */
+
+function toItems(input, max) {
+  const list = Array.isArray(input) ? input : [];
+  const out = [];
+  for (const it of list) {
+    if (!it || typeof it !== 'object') continue;
+    const title = truncate(it.title || '', 160);
+    const url = String(it.url || '').slice(0, 2000);
+    const why = truncate(it.why || '', 220);
+    if (!title) continue;
+    out.push({
+      title: title,
+      url: url,
+      why: why,
+      // 附加字段（契约字段之外的增强，前端可用可不用）
+      id: String(it.id || '').slice(0, 40),
+      kind: it.kind === 'repo' ? 'repo' : 'article',
+      source: String(it.source || '').slice(0, 60),
+      stars: Number.isFinite(Number(it.stars)) ? Number(it.stars) : 0,
+      points: Number.isFinite(Number(it.points)) ? Number(it.points) : 0,
+      signals: Array.isArray(it.signals) ? it.signals.slice(0, 4).map(String) : [],
+      level: ['top', 'high', 'normal'].indexOf(it.level) !== -1 ? it.level : 'normal',
+    });
+    if (out.length >= (max || 1000)) break;
+  }
+  return out;
+}
+
+/** 整理一份日报；结构非法返回 null（调用方决定 404 还是重新生成） */
+export function sanitizeDigest(input) {
+  if (!input || typeof input !== 'object') return null;
+  const date = String(input.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const sections = [];
+  for (const s of Array.isArray(input.sections) ? input.sections : []) {
+    if (!s || typeof s !== 'object') continue;
+    const items = toItems(s.items, 12);
+    if (!items.length) continue;
+    sections.push({
+      domain: String(s.domain || '').slice(0, 40),
+      title: String(s.title || s.domain || '未命名领域').slice(0, 40),
+      count: Number.isFinite(Number(s.count)) ? Math.max(0, Math.round(Number(s.count))) : items.length,
+      items: items,
+    });
+    if (sections.length >= 30) break;
+  }
+  const stats = input.stats && typeof input.stats === 'object' ? input.stats : {};
+  return {
+    version: DIGEST_VERSION,
+    date: date,
+    generatedAt: String(input.generatedAt || new Date().toISOString()).slice(0, 40),
+    // 如实标注：只有 'ai' 和 'template' 两个合法值，未知一律按 template 处理
+    generatedBy: input.generatedBy === 'ai' ? 'ai' : 'template',
+    lead: truncate(input.lead || '', 600),
+    sections: sections,
+    stats: {
+      total: Math.max(0, Math.round(Number(stats.total) || 0)),
+      repos: Math.max(0, Math.round(Number(stats.repos) || 0)),
+      articles: Math.max(0, Math.round(Number(stats.articles) || 0)),
+    },
+    meta: input.meta && typeof input.meta === 'object' ? {
+      model: String(input.meta.model || '').slice(0, 60),
+      note: String(input.meta.note || '').slice(0, 300),
+      aiError: String(input.meta.aiError || '').slice(0, 300),
+      topN: Number(input.meta.topN) || DEFAULT_TOP_N,
+    } : { model: '', note: '', aiError: '', topN: DEFAULT_TOP_N },
+  };
+}
+
+/** 读某天的日报；没有 / 损坏都返回 null（永不抛异常） */
+export function loadDigest(date) {
+  try {
+    return sanitizeDigest(readJSON(digestPath(date), null));
+  } catch {
+    return null;
+  }
+}
+
+/** 列出已生成的日报日期（倒序） */
+export function listDigestDates() {
+  try {
+    if (!fs.existsSync(DIGEST_DIR)) return [];
+    return fs.readdirSync(DIGEST_DIR)
+      .filter(function (f) { return /^\d{4}-\d{2}-\d{2}\.json$/.test(f); })
+      .map(function (f) { return f.replace('.json', ''); })
+      .sort()
+      .reverse();
+  } catch {
+    return [];
+  }
+}
+
+export function saveDigest(digest) {
+  const next = sanitizeDigest(digest);
+  if (!next) throw new Error('日报结构不合法');
+  ensureDir(DIGEST_DIR);
+  writeJSON(digestPath(next.date), next);
+  // Markdown 是契约要求的第二种产出，写失败不影响 JSON
+  try {
+    fs.writeFileSync(digestMarkdownPath(next.date), digestToMarkdown(next), 'utf8');
+  } catch { /* 写不了 md 就算了，JSON 已经在 */ }
+  return next;
+}
+
+/* ------------------------------------------------------------------ */
+/* 模板路径（零 Key 兜底）                                              */
+/* ------------------------------------------------------------------ */
+
+function fmtNum(n) {
+  const v = Number(n) || 0;
+  if (v >= 10000) return (v / 1000).toFixed(1) + 'k';
+  return String(v);
+}
+
+/**
+ * 由已有字段拼装一句「为什么值得看」。
+ *
+ * 全部来自 importanceOf 已经算好的 level / signals（「3 家同时报道」「星速爆发」）
+ * 加上条目自身的真实数字，不编造任何东西。
+ * 契约原话：「why：从已有字段拼装。importanceOf 已经算出 level 和 signals，直接用这些信号」
+ */
+export function whyOf(item) {
+  const it = item || {};
+  const signals = Array.isArray(it.importanceSignals) ? it.importanceSignals.filter(Boolean) : [];
+  const bits = [];
+  if (signals.length) bits.push(signals.slice(0, 2).join('、'));
+
+  if (it.kind === 'repo') {
+    const stars = Number(it.stars) || 0;
+    const vel = Number(it.starVelocity) || 0;
+    if (stars > 0) {
+      bits.push(vel >= 1
+        ? '★' + fmtNum(stars) + '，日均 +' + fmtNum(vel)
+        : '★' + fmtNum(stars));
+    }
+    if (it.language) bits.push(it.language + ' 项目');
+    // 没有任何信号也没有星数时，退回描述（宁可给一句朴素说明，也不留空）
+    if (bits.length < 2 && it.description) bits.push(truncate(it.description, 60));
+  } else {
+    const points = Number(it.points) || 0;
+    const comments = Number(it.comments) || 0;
+    if (points > 0) {
+      bits.push('HN ' + fmtNum(points) + ' 分' + (comments > 0 ? '、' + fmtNum(comments) + ' 条讨论' : ''));
+    }
+    if (it.source) bits.push('来自 ' + it.source);
+    if (bits.length < 2) {
+      const desc = it.summaryZh || it.summary || '';
+      if (desc) bits.push(truncate(desc, 60));
+    }
+  }
+  if (!bits.length) return '今天新收录的内容。';
+  return bits.join('，') + '。';
+}
+
+/** 排序权重：score（= repoHeat / articleHeat × 轮换衰减）为主，重要度做小幅加成 */
+function rankOf(item) {
+  const base = Number(item.score) || Number(item.baseScore) || 0;
+  const bonus = item.importance === 'top' ? 0.06 : (item.importance === 'high' ? 0.03 : 0);
+  return base + bonus;
+}
+
+/** 按领域分组 + 每领域取 top N，返回 { domain, title, count, items }[] */
+function pickByDomain(items, modulesConfig, topN) {
+  const list = Array.isArray(items) ? items : [];
+  const byModule = new Map();
+  for (const it of list) {
+    const key = String(it.module || '');
+    if (!key) continue;
+    if (!byModule.has(key)) byModule.set(key, []);
+    byModule.get(key).push(it);
+  }
+
+  // 领域顺序以 modulesConfig.order 为准；不在 order 里的（比如 uncategorized）排在后面
+  const cfg = modulesConfig && typeof modulesConfig === 'object' ? modulesConfig : {};
+  const order = Array.isArray(cfg.order) ? cfg.order.slice() : [];
+  for (const key of byModule.keys()) if (order.indexOf(key) === -1) order.push(key);
+
+  const sections = [];
+  for (const domain of order) {
+    const bucket = byModule.get(domain);
+    if (!bucket || !bucket.length) continue;
+    const sorted = bucket.slice().sort(function (a, b) { return rankOf(b) - rankOf(a); });
+    const top = sorted.slice(0, topN);
+    const name = (cfg.modules && cfg.modules[domain] && cfg.modules[domain].name) || domain;
+    sections.push({
+      domain: domain,
+      title: name,
+      count: bucket.length,
+      items: top.map(function (it) {
+        return {
+          id: it.id,
+          title: it.titleZh || it.title || '',
+          url: it.url || '',
+          why: whyOf(it),
+          kind: it.kind === 'repo' ? 'repo' : 'article',
+          source: it.source || '',
+          stars: Number(it.stars) || 0,
+          points: Number(it.points) || 0,
+          signals: Array.isArray(it.importanceSignals) ? it.importanceSignals : [],
+          level: it.importance || 'normal',
+        };
+      }),
+    });
+  }
+  return sections;
+}
+
+/** 找当期最值得点名的两条：星数最高的仓库 + 讨论最多的文章 */
+function highlightsOf(items) {
+  const list = Array.isArray(items) ? items : [];
+  const repos = list.filter(function (x) { return x.kind === 'repo' && (Number(x.stars) || 0) > 0; });
+  const arts = list.filter(function (x) { return x.kind !== 'repo' && (Number(x.points) || 0) > 0; });
+  repos.sort(function (a, b) {
+    const va = Number(a.starVelocity) || 0;
+    const vb = Number(b.starVelocity) || 0;
+    if (vb !== va) return vb - va;
+    return (Number(b.stars) || 0) - (Number(a.stars) || 0);
+  });
+  arts.sort(function (a, b) { return (Number(b.points) || 0) - (Number(a.points) || 0); });
+  const topRepo = repos[0] || null;
+  const topArt = arts[0] || null;
+  return {
+    repo: topRepo ? {
+      title: topRepo.titleZh || topRepo.title || '',
+      stars: Number(topRepo.stars) || 0,
+      velocity: Number(topRepo.starVelocity) || 0,
+    } : null,
+    article: topArt ? {
+      title: topArt.titleZh || topArt.title || '',
+      points: Number(topArt.points) || 0,
+      comments: Number(topArt.comments) || 0,
+    } : null,
+  };
+}
+
+/**
+ * 规则生成导语（2-3 句）。
+ * 契约原文示例：「今日收录 108 条，其中 AI 前沿 18 条、开发工具 16 条…」
+ */
+export function buildLead(sections, stats, items) {
+  const total = Number(stats && stats.total) || 0;
+  const repos = Number(stats && stats.repos) || 0;
+  const arts = Number(stats && stats.articles) || 0;
+  if (!total) {
+    return '今天还没有收录到内容。可以点右上角的采集按钮跑一次，或者检查一下资讯源和领域关键词。';
+  }
+
+  // 第一句：总量 + 构成
+  const head = '今日收录 ' + total + ' 条（开源 ' + repos + ' 条、资讯 ' + arts + ' 条）';
+
+  // 第二句：领域分布，按条数取前 3 个，避免导语变成一串流水账
+  const named = (sections || [])
+    .slice()
+    .sort(function (a, b) { return (b.count || 0) - (a.count || 0); })
+    .slice(0, 3)
+    .filter(function (s) { return (s.count || 0) > 0; });
+  let second = '';
+  if (named.length) {
+    second = '，其中 ' + named.map(function (s) { return s.title + ' ' + s.count + ' 条'; }).join('、') + '。';
+    if ((sections || []).length > named.length) {
+      second = second.replace('。', '，另有 ' + ((sections || []).length - named.length) + ' 个领域也有内容。');
+    }
+  } else {
+    second = '。';
+  }
+
+  // 第三句：点名两条最值得看的（星速最高的仓库 / 讨论最多的文章）
+  const hi = highlightsOf(items);
+  const parts = [];
+  if (hi.repo) {
+    parts.push('开源侧最亮眼的是「' + truncate(hi.repo.title, 40) + '」'
+      + '（★' + fmtNum(hi.repo.stars) + (hi.repo.velocity >= 1 ? '，日均 +' + fmtNum(hi.repo.velocity) + ' 星' : '') + '）');
+  }
+  if (hi.article) {
+    parts.push('讨论最多的是「' + truncate(hi.article.title, 40) + '」'
+      + '（' + fmtNum(hi.article.points) + ' 分'
+      + (hi.article.comments > 0 ? '、' + fmtNum(hi.article.comments) + ' 条讨论' : '') + '）');
+  }
+  const third = parts.length ? '值得关注：' + parts.join('；') + '。' : '';
+
+  return head + second + third;
+}
+
+/** 纯本地拼装的模板日报（零 Key 完整可用） */
+export function buildTemplateDigest(input) {
+  const o = input || {};
+  const date = String(o.date || today());
+  const items = Array.isArray(o.items) ? o.items : [];
+  const topN = Math.min(10, Math.max(1, Number(o.topN) || DEFAULT_TOP_N));
+  const sections = pickByDomain(items, o.modulesConfig, topN);
+  const stats = {
+    total: items.length,
+    repos: items.filter(function (x) { return x.kind === 'repo'; }).length,
+    articles: items.filter(function (x) { return x.kind !== 'repo'; }).length,
+  };
+  return sanitizeDigest({
+    date: date,
+    generatedAt: new Date().toISOString(),
+    generatedBy: 'template',
+    lead: buildLead(sections, stats, items),
+    sections: sections,
+    stats: stats,
+    meta: { model: '', note: '本日报由规则生成（未配置 AI）', aiError: '', topN: topN },
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* AI 路径                                                             */
+/* ------------------------------------------------------------------ */
+
+/** 给模型的最小上下文：只给必要字段，控制 token 也减少幻觉空间 */
+function buildAiPayload(sections, date) {
+  return {
+    date: date,
+    domains: sections.map(function (s) {
+      return {
+        domain: s.domain,
+        name: s.title,
+        total: s.count,
+        items: s.items.map(function (it, i) {
+          return {
+            i: i + 1,
+            title: truncate(it.title, 90),
+            kind: it.kind,
+            source: it.source || '',
+            stars: it.stars || 0,
+            points: it.points || 0,
+            signals: it.signals || [],
+          };
+        }),
+      };
+    }),
+  };
+}
+
+function extractJson(text) {
+  if (!text) return null;
+  let s = String(text).trim();
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) s = fence[1].trim();
+  try { return JSON.parse(s); } catch { /* 继续兜底解析 */ }
+  const start = s.search(/[[{]/);
+  if (start === -1) return null;
+  const open = s[start];
+  const close = open === '{' ? '}' : ']';
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === open) depth++;
+    else if (ch === close) {
+      depth--;
+      if (depth === 0) {
+        try { return JSON.parse(s.slice(start, i + 1)); } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * AI 生成导语 + 每领域 top picks + why。
+ *
+ * 返回 { lead, picks: Map<domain, Map<index, why>> } 或抛异常（调用方降级）。
+ * 注意：这里只产出「文本增强」，条目的挑选仍以模板排序为基线——
+ * 模型可以挑，但挑不出来时我们不会少一条内容。
+ */
+async function aiEnhance(sections, date) {
+  const cfg = loadAiConfig();
+  if (!isAiReady(cfg)) throw new Error(aiReadyReason(cfg));
+
+  const sys = [
+    '你是「互联网雷达」的日报编辑。雷达每天从 GitHub / Hacker News / RSS 抓取科技内容，按领域分组。',
+    '你的任务：把当期内容压缩成一页可读的中文日报。',
+    '规则：',
+    '1. lead 是 2-3 句中文导语，说清「今天最值得知道的是什么」，不要罗列清单；',
+    '2. 每个领域挑 3-5 条最值得看的，按重要程度排序，用条目给的 i 编号指代；',
+    '3. 每条给一句 why，30-50 字中文，说清「为什么值得看」，不要复述标题；',
+    '4. 只能用给定信息，**不要编造**星数、公司、功能、数字；',
+    '5. 不要出现「本文将」「该工具」这类模板腔；专有名词（Rust、MCP、DeepSeek）保留英文；',
+    '6. 每个领域最多挑 5 条，最少 3 条（该领域不足 3 条就全挑）。',
+    '只输出 JSON，不要任何解释文字，格式：',
+    '{"lead":"...","sections":[{"domain":"ai","picks":[{"i":1,"why":"..."}]}]}',
+  ].join('\n');
+
+  const user = JSON.stringify(buildAiPayload(sections, date));
+  const r = await chat(
+    [{ role: 'system', content: sys }, { role: 'user', content: user }],
+    { maxTokens: 4000, timeoutMs: AI_TIMEOUT_MS }
+  );
+  const parsed = extractJson(r.text);
+  if (!parsed || typeof parsed !== 'object') throw new Error('模型返回的不是合法 JSON');
+
+  const picks = new Map();
+  for (const s of Array.isArray(parsed.sections) ? parsed.sections : []) {
+    if (!s || !s.domain) continue;
+    const inner = new Map();
+    for (const p of Array.isArray(s.picks) ? s.picks : []) {
+      if (!p) continue;
+      const idx = Number(p.i);
+      const why = String(p.why || '').trim();
+      // 中文界面：模型偶尔会用英文写 why，这种直接丢弃，回落到模板 why
+      if (!Number.isFinite(idx) || idx < 1 || !why || !hasCJK(why)) continue;
+      if (!inner.has(idx)) inner.set(idx, truncate(why, 200));
+    }
+    if (inner.size) picks.set(String(s.domain), inner);
+  }
+
+  const lead = String(parsed.lead || '').trim();
+  return { lead: hasCJK(lead) ? truncate(lead, 600) : '', picks: picks, model: cfg.model };
+}
+
+/* ------------------------------------------------------------------ */
+/* 双路径入口                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 生成某天的日报。
+ *
+ * @param {object} input
+ *   date           YYYY-MM-DD
+ *   items          当期条目（历史数据的 items 数组）
+ *   modulesConfig  { order, modules }（deriveModulesConfig 的产物）
+ *   topN           每领域条数，默认 5
+ *   useAi          是否允许调用本机 AI（默认按 ai.json 判断）
+ *   force          强制重新生成（默认 true；接口层可传 false 复用已有文件）
+ * @returns {object} 结构完整的日报，generatedBy 如实标注
+ */
+export async function generateDigest(input) {
+  const o = input || {};
+  const date = String(o.date || today());
+  const items = Array.isArray(o.items) ? o.items : [];
+  const topN = Math.min(10, Math.max(1, Number(o.topN) || DEFAULT_TOP_N));
+
+  // 基线永远先算出来：AI 只是「增强」，不是「前置依赖」
+  const base = buildTemplateDigest({ date: date, items: items, modulesConfig: o.modulesConfig, topN: topN });
+  if (!base) throw new Error('日报生成失败：条目结构不合法');
+
+  const wantAi = o.useAi !== false;
+  const cfg = loadAiConfig();
+  const aiAvailable = wantAi && isAiReady(cfg);
+  if (!aiAvailable) {
+    const reason = !wantAi ? '已关闭 AI 增强' : aiReadyReason(cfg);
+    // 原因本身可能已经带括号（如「未启用（设置里打开…）」），
+    // 所以用「·」分隔而不是再套一层括号，避免出现「（（…）」这种叠括号
+    return sanitizeDigest({
+      ...base,
+      generatedBy: 'template',
+      meta: { model: '', note: '本日报由规则生成 · ' + reason, aiError: '', topN: topN },
+    });
+  }
+
+  // ---- AI 路径：任何异常都回落到 base，绝不让日报变成空 ----
+  try {
+    const ai = await aiEnhance(base.sections, date);
+    let applied = 0;
+
+    const sections = base.sections.map(function (sec) {
+      const inner = ai.picks.get(sec.domain);
+      let picked = sec.items;
+      if (inner && inner.size) {
+        // 模型挑的条目按它的顺序排在前面，剩下的模板条目补在后面
+        const chosen = [];
+        const chosenIdx = new Set();
+        for (const idx of inner.keys()) {
+          const it = sec.items[idx - 1];
+          if (!it || chosenIdx.has(idx)) continue;
+          chosenIdx.add(idx);
+          chosen.push({ ...it, why: inner.get(idx) });
+        }
+        const rest = sec.items.filter(function (_, i) { return !chosenIdx.has(i + 1); });
+        picked = chosen.concat(rest).slice(0, topN);
+        applied += chosen.length;
+      }
+      return { ...sec, items: picked };
+    });
+
+    const lead = ai.lead || base.lead;
+    const aiUsed = applied > 0 || !!ai.lead;
+
+    return sanitizeDigest({
+      ...base,
+      generatedBy: aiUsed ? 'ai' : 'template',
+      lead: lead,
+      sections: sections,
+      meta: {
+        model: ai.model || cfg.model,
+        note: aiUsed
+          ? '本日报由 AI 生成（' + (ai.model || cfg.model) + '）'
+          : 'AI 没有返回可用内容，已用规则兜底',
+        aiError: '',
+        topN: topN,
+      },
+    });
+  } catch (e) {
+    // 契约硬约束：AI 失败不能中断主流程，catch 分支必须有兜底产物
+    return sanitizeDigest({
+      ...base,
+      generatedBy: 'template',
+      meta: {
+        model: cfg.model || '',
+        note: 'AI 生成失败，已用规则兜底（' + truncate(e && e.message ? e.message : String(e), 160) + '）',
+        aiError: truncate(e && e.message ? e.message : String(e), 300),
+        topN: topN,
+      },
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown 产出                                                       */
+/* ------------------------------------------------------------------ */
+
+/** 契约要求同时产出 data/digest/YYYY-MM-DD.md */
+export function digestToMarkdown(digest) {
+  const d = digest || {};
+  const lines = [];
+  lines.push('# 互联网雷达 · ' + (d.date || '') + ' 日报');
+  lines.push('');
+  const by = d.generatedBy === 'ai' ? '本日报由 AI 生成' : '本日报由规则生成（未配置 AI）';
+  lines.push('> ' + by + ' · 共 ' + ((d.stats && d.stats.total) || 0) + ' 条（开源 '
+    + ((d.stats && d.stats.repos) || 0) + ' / 资讯 ' + ((d.stats && d.stats.articles) || 0) + '）');
+  lines.push('');
+  if (d.lead) {
+    lines.push(d.lead);
+    lines.push('');
+  }
+  for (const s of d.sections || []) {
+    lines.push('## ' + s.title + '（' + s.count + ' 条）');
+    lines.push('');
+    for (const it of s.items || []) {
+      lines.push('- [' + it.title + '](' + it.url + ')');
+      if (it.why) lines.push('  ' + it.why);
+    }
+    lines.push('');
+  }
+  if (!(d.sections || []).length) {
+    lines.push('_当天没有收录到内容。_');
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+/**
+ * 便捷入口：给定日期，读历史数据 → 生成 → 落盘。
+ * run.js 采集完成后调它；POST /api/digest/generate 也调它。
+ * 历史数据不存在时抛错（由调用方转成 404）。
+ */
+export async function generateDigestForDate(date, opts) {
+  const o = opts || {};
+  const d = String(date || today());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('日期格式应为 YYYY-MM-DD');
+  const edition = readJSON(path.join(DATA_DIR, 'history', d + '.json'), null);
+  if (!edition) {
+    const err = new Error('没有 ' + d + ' 的采集数据，无法生成日报');
+    err.code = 'NO_EDITION';
+    throw err;
+  }
+  // modulesConfig 由调用方给；没给就按 domains.json 现算（永不返回空 order）
+  let modulesConfig = o.modulesConfig;
+  if (!modulesConfig) {
+    try {
+      const { deriveModulesConfig } = await import('./domains.js');
+      modulesConfig = deriveModulesConfig();
+    } catch {
+      modulesConfig = { order: [], modules: {} };
+    }
+  }
+  const digest = await generateDigest({
+    date: d,
+    items: edition.items || [],
+    modulesConfig: modulesConfig,
+    topN: o.topN,
+    useAi: o.useAi,
+  });
+  return saveDigest(digest);
+}
+
+/** 供诊断/前端展示：当前日期、是否有 AI、已有日报 */
+export function digestStatus() {
+  const cfg = loadAiConfig();
+  const dates = listDigestDates();
+  return {
+    date: today(),
+    dates: dates.slice(0, 60),
+    latest: dates[0] || '',
+    aiReady: isAiReady(cfg),
+    aiReason: aiReadyReason(cfg),
+    domainCount: (function () {
+      try { return loadDomains().domains.length; } catch { return 0; }
+    })(),
+  };
+}

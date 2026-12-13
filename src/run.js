@@ -12,10 +12,12 @@ import {
   writeJSON,
 } from './lib/util.js';
 import { collectGitHub } from './lib/github.js';
-import { collectHN, collectRSS } from './lib/feeds.js';
+import { collectHN, collectRSS, deriveHNQueries } from './lib/feeds.js';
 import { fetchSelected } from './lib/aihot.js';
 import { buildEdition } from './lib/curate.js';
-import { deriveModulesConfig, deriveGithubQueries } from './lib/domains.js';
+import { deriveModulesConfig, deriveGithubQueries, loadDomains } from './lib/domains.js';
+import { generateDigestForDate } from './lib/digest.js';
+import { loadFeeds } from './lib/sources.js';
 import { recordKeywordRun } from './lib/keyword-stats.js';
 import { enrichChinese, flushTranslateCache, isWeakSummary } from './lib/translate.js';
 import { renderSite } from './render.js';
@@ -158,6 +160,35 @@ async function runOnce(started, date) {
     ? Promise.resolve({ items: [], errors: [] })
     : fetchSelected({ limit: srcCfg.limit || 20, window: srcCfg.window || '24h' })
         .catch(function (e) { return { items: [], errors: ['aihot: ' + e.message] }; });
+
+  // HN 搜索词（契约 P0）：配置里显式写了 searchQueries 就用它；
+  // 没写时从 domains.json 的英文分类词派生——用户建了新领域，HN 也能按新领域搜。
+  // 派生结果是「本次采集生效」，不写回配置文件（用户显式配过的不该被覆盖）。
+  try {
+    config.hn = config.hn || {};
+    const configured = Array.isArray(config.hn.searchQueries) ? config.hn.searchQueries.filter(Boolean) : [];
+    if (!configured.length && config.hn.deriveFromDomains !== false) {
+      const derived = deriveHNQueries(loadDomains(), config.hn.searchQueryCount || 6);
+      if (derived.length) {
+        config.hn.searchQueries = derived;
+        log(`  HN 搜索词从领域派生：${derived.map(function (q) { return q.q; }).join(' / ')}`);
+      }
+    } else if (configured.length) {
+      log(`  HN 搜索词来自配置：${configured.length} 组`);
+    }
+  } catch (e) {
+    log(`  HN 搜索词派生失败（不影响采集）：${e.message}`);
+  }
+
+  // RSS 源：config/feeds.json 是唯一事实来源（用户可在设置页增删改）。
+  // 读不到时 sources.js 会自动从 sources.json 的 rss 数组迁移，所以这里不需要额外兜底。
+  try {
+    const feeds = loadFeeds();
+    log(`  资讯源：${feeds.feeds.filter(function (f) { return f.enabled !== false; }).length} 个启用 / 共 ${feeds.feeds.length} 个`);
+  } catch (e) {
+    log(`  资讯源读取失败（回退 sources.json）：${e.message}`);
+  }
+
   const [gh, rss, hn] = await Promise.all([
     collectGitHub(config, { extraQueries: extraQueries }).catch((e) => ({ items: [], errors: [`github: ${e.message}`] })),
     collectRSS(config).catch((e) => ({ items: [], errors: [`rss: ${e.message}`] })),
@@ -307,6 +338,25 @@ async function runOnce(started, date) {
   writeJSON(path.join(HISTORY_DIR, `${date}.json`), record);
   writeJSON(LATEST_FILE, { date, generatedAt: record.generatedAt, stats, errors });
 
+  // 每日简报（契约第三节）：采集完成后自动生成当天日报。
+  // 硬性约束「失败不能影响采集主流程」——所以整段包在 try/catch 里，
+  // 而且是在历史数据已经落盘之后才跑：即使这里挂了，当天的数据也是完整的。
+  let digestInfo = null;
+  try {
+    log('  正在生成今日日报…');
+    const dg = await generateDigestForDate(date, { modulesConfig });
+    digestInfo = {
+      generatedBy: dg.generatedBy,
+      sections: dg.sections.length,
+      items: dg.sections.reduce(function (s, x) { return s + x.items.length; }, 0),
+      note: dg.meta.note,
+    };
+    log(`  日报完成：${dg.sections.length} 个领域 / ${digestInfo.items} 条，`
+      + (dg.generatedBy === 'ai' ? '由 AI 生成' : '由规则生成'));
+  } catch (e) {
+    log(`  日报生成失败（不影响采集）：${e.message}`);
+  }
+
   // 清理过期历史
   const keepDays = limits.keepDays || 60;
   const cutoff = today(-keepDays);
@@ -319,6 +369,7 @@ async function runOnce(started, date) {
   log(
     `完成：${stats.total} 条（仓库 ${stats.repos} / 文章 ${stats.articles}），用时 ${((Date.now() - started) / 1000).toFixed(1)}s`
   );
+  if (digestInfo) log(`日报：${digestInfo.note || digestInfo.generatedBy}`);
   if (errors.length) log(`有 ${errors.length} 个源失败（不影响其它源）`);
 }
 

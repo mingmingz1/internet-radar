@@ -215,7 +215,16 @@
   "hn": {
     "enabled": true,
     "limit": 25,
-    "minPoints": 40
+    "minPoints": 40,
+    "mode": "both",
+    "searchQueries": [],
+    "searchQueryCount": 6,
+    "deriveFromDomains": true,
+    "searchPerQuery": 12,
+    "searchMinPoints": 3,
+    "searchWindowDays": 30,
+    "searchSort": "points",
+    "searchLimit": 20
   },
   "watchKeywords": [
     "huncrow",
