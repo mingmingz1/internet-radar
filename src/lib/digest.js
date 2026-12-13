@@ -157,6 +157,47 @@ function fmtNum(n) {
 }
 
 /**
+ * 取一段摘要的「首句」：到第一个句号为止。
+ *
+ * 为什么不直接 truncate：截断会把句子从中间切断（「来自 IT之家，IT之家 12 月 13 日消息，
+ * 漫步者旗下…」），读起来像坏了。取完整首句至少是通顺的。
+ */
+function firstSentence(text, max) {
+  let s = String(text || '')
+    // 摘要里混进 HTML 实体转义的 URL（https:&#x2F;&#x2F;...）时，整段都是噪声，直接丢弃
+    .replace(/https?:(?:&#x2F;|&#47;|\/){2}\S*/gi, '')
+    .replace(/&[a-z]+;|&#\d+;/gi, ' ')
+    // 上游 summaryZh 被截断时会留下「…，News 热议（197 分）」这种半个词，补回完整名称
+    .replace(/(^|[，、,（(\s])News\s*热议/g, '$1Hacker News 热议')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return '';
+  const limit = max || 80;
+  const cut = s.search(/[。！？!?]/);
+  let one = cut > 0 && cut < limit ? s.slice(0, cut + 1) : s;
+  if (one.length > limit) one = one.slice(0, limit - 1) + '…';
+
+  // 截断可能把嵌套括号切成半个（上游的 summaryZh 是「…（Hacker News 热议（197 分），142 条讨论）」，
+  // 外层括号还没闭合就被切掉了）。这里做配平：多出来的开括号连同它后面的内容一起丢掉。
+  const stack = [];
+  let safeEnd = one.length;
+  for (let i = 0; i < one.length; i++) {
+    const ch = one[i];
+    if (ch === '（' || ch === '(') stack.push(i);
+    else if (ch === '）' || ch === ')') {
+      if (!stack.length) { safeEnd = Math.min(safeEnd, i); break; }
+      stack.pop();
+    }
+  }
+  if (stack.length) safeEnd = Math.min(safeEnd, stack[0]);
+  if (safeEnd < one.length) {
+    one = one.slice(0, safeEnd).replace(/[，、,；;：:\s]+$/, '').replace(/…$/, '');
+    if (!/[。！？!?]$/.test(one)) one += '…';
+  }
+  return one;
+}
+
+/**
  * 由已有字段拼装一句「为什么值得看」。
  *
  * 全部来自 importanceOf 已经算好的 level / signals（「3 家同时报道」「星速爆发」）
@@ -166,8 +207,24 @@ function fmtNum(n) {
 export function whyOf(item) {
   const it = item || {};
   const signals = Array.isArray(it.importanceSignals) ? it.importanceSignals.filter(Boolean) : [];
+  // 信号里可能已经带了 HN 分数（translate.js 会生成「Hacker News 热议（398 分）」），
+  // 这种情况再拼一次「HN 398 分」就是重复。先看看信号里有没有说过分数。
+  const signalsMentionPoints = signals.some(function (s) {
+    return /分|points|讨论|comments/i.test(String(s));
+  });
+  // 信号里已经含「未提供摘要」这种无信息量的话时，不要再拿来当理由；
+  // 括号不配对的信号（上游截断导致）也不要——拼进句子会变成半个括号。
+  const usefulSignals = signals.filter(function (s) {
+    const t = String(s);
+    if (/未提供摘要|点击查看原文|该来源未提供/.test(t)) return false;
+    const open = (t.match(/（/g) || []).length;
+    const close = (t.match(/）/g) || []).length;
+    if (open !== close) return false;
+    if (/^[a-z]/.test(t)) return false;  // 英文残片（被截断的站名）
+    return true;
+  });
   const bits = [];
-  if (signals.length) bits.push(signals.slice(0, 2).join('、'));
+  if (usefulSignals.length) bits.push(usefulSignals.slice(0, 2).join('、'));
 
   if (it.kind === 'repo') {
     const stars = Number(it.stars) || 0;
@@ -179,21 +236,45 @@ export function whyOf(item) {
     }
     if (it.language) bits.push(it.language + ' 项目');
     // 没有任何信号也没有星数时，退回描述（宁可给一句朴素说明，也不留空）
-    if (bits.length < 2 && it.description) bits.push(truncate(it.description, 60));
+    if (bits.length < 2 && it.description) bits.push(firstSentence(it.description, 60));
   } else {
     const points = Number(it.points) || 0;
     const comments = Number(it.comments) || 0;
-    if (points > 0) {
+    const rawDesc = String(it.summaryZh || it.summary || '');
+    // 上游的 summaryZh 可能是「Hacker News 热议（398 分），182 条讨论，原文未提供摘要。」
+    // 这种纯模板串——它确实「提到了分数」，但拿它当理由等于什么都没说。
+    // 所以先判断这段摘要有没有真实信息量，再决定要不要采信它的分数。
+    const descUsable = rawDesc.length > 0
+      && !/^(Hacker News|HN)[\s\S]{0,40}?(分|条讨论)[\s\S]*?(未提供摘要|点击查看原文)/.test(rawDesc.trim())
+      && !/^[^。]{0,60}未提供摘要/.test(rawDesc.trim());
+    const descMentionsPoints = descUsable && /\d+\s*分|\d+\s*条讨论|\d+\s*points/i.test(rawDesc);
+    // 只有信号和摘要都没说过分数时，才用 HN 分数补一句
+    if (points > 0 && !signalsMentionPoints && !descMentionsPoints) {
       bits.push('HN ' + fmtNum(points) + ' 分' + (comments > 0 ? '、' + fmtNum(comments) + ' 条讨论' : ''));
     }
-    if (it.source) bits.push('来自 ' + it.source);
+    // 有信号/有分时，来源作为补充；否则来源放最后
     if (bits.length < 2) {
-      const desc = it.summaryZh || it.summary || '';
-      if (desc) bits.push(truncate(desc, 60));
+      // 无任何量化信号：给「首句摘要」+ 来源后缀。
+      // 摘要里常常已经包含了来源名（「IT之家 12 月 13 日消息…」），
+      // 这时不再重复追加「来自 IT之家」，否则就成了 PM 指出的那种重复句。
+      const desc = descUsable ? firstSentence(rawDesc, 70) : '';
+      const src = String(it.source || '').trim();
+      if (desc && !/未提供摘要/.test(desc)) {
+        bits.push(src && desc.indexOf(src) === -1 ? desc + '（来自 ' + src + '）' : desc);
+      } else if (src) {
+        bits.push('来自 ' + src);
+      }
+    } else if (it.source && !bits.some(function (b) { return b.indexOf(it.source) !== -1; })) {
+      bits.push('来自 ' + it.source);
     }
   }
   if (!bits.length) return '今天新收录的内容。';
-  return bits.join('，') + '。';
+  // 拼起来的整句末尾统一一个句号：片段自带「。」时不再叠加，
+  // 但片段以「）」结尾（如「（来自 X）」）时仍需补句号。
+  let body = bits.join('，');
+  if (/[。！？!?]$/.test(body)) return body;
+  body = body.replace(/[.．]$/, '');
+  return body + '。';
 }
 
 /** 排序权重：score（= repoHeat / articleHeat × 轮换衰减）为主，重要度做小幅加成 */
@@ -528,7 +609,21 @@ export async function generateDigest(input) {
     });
 
     const lead = ai.lead || base.lead;
-    const aiUsed = applied > 0 || !!ai.lead;
+    // generatedBy 的判据只能是「AI 真的产出了被采用的 why」。
+    // 曾经写成 `applied > 0 || !!ai.lead`，于是模型只要回一句中文导语，
+    // 哪怕 40 条理由全是模板拼的，界面也会显示「本日报由 AI 生成」——
+    // 这是契约明令禁止的混淆。导语由 AI 撰写这件事单独用 note 说明。
+    const aiUsed = applied > 0;
+    const leadByAi = !!ai.lead;
+
+    let note;
+    if (aiUsed) {
+      note = '本日报由 AI 生成（' + (ai.model || cfg.model) + '）';
+    } else if (leadByAi) {
+      note = '本日报由规则生成 · 导语由 AI 撰写，条目理由为规则拼装';
+    } else {
+      note = 'AI 没有返回可用内容，已用规则兜底';
+    }
 
     return sanitizeDigest({
       ...base,
@@ -537,9 +632,7 @@ export async function generateDigest(input) {
       sections: sections,
       meta: {
         model: ai.model || cfg.model,
-        note: aiUsed
-          ? '本日报由 AI 生成（' + (ai.model || cfg.model) + '）'
-          : 'AI 没有返回可用内容，已用规则兜底',
+        note: note,
         aiError: '',
         topN: topN,
       },

@@ -12,11 +12,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.597Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 20
+        "itemCount": 0
       }
     },
     {
@@ -30,11 +30,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.603Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 10
+        "itemCount": 0
       }
     },
     {
@@ -48,11 +48,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.603Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 10
+        "itemCount": 0
       }
     },
     {
@@ -66,11 +66,11 @@
       "weight": 0.8,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 25
+        "itemCount": 0
       }
     },
     {
@@ -84,11 +84,11 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 25
+        "itemCount": 0
       }
     },
     {
@@ -102,11 +102,11 @@
       "weight": 0.7,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 20
+        "itemCount": 0
       }
     },
     {
@@ -120,11 +120,11 @@
       "weight": 1.1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "error",
-        "lastError": "fetch failed",
-        "consecutiveFailures": 1,
-        "itemCount": 2
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 0
       }
     },
     {
@@ -138,11 +138,11 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 9
+        "itemCount": 0
       }
     },
     {
@@ -156,11 +156,11 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 20
+        "itemCount": 0
       }
     },
     {
@@ -174,11 +174,11 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 25
+        "itemCount": 0
       }
     },
     {
@@ -192,11 +192,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 14
+        "itemCount": 0
       }
     },
     {
@@ -210,11 +210,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "error",
-        "lastError": "fetch failed",
-        "consecutiveFailures": 1,
-        "itemCount": 6
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
+        "lastError": "",
+        "consecutiveFailures": 0,
+        "itemCount": 0
       }
     },
     {
@@ -228,10 +228,10 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "error",
-        "lastError": "This operation was aborted",
-        "consecutiveFailures": 2,
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
+        "lastError": "",
+        "consecutiveFailures": 0,
         "itemCount": 0
       }
     },
@@ -246,11 +246,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-13T04:17:37.252Z",
-        "lastStatus": "ok",
+        "lastFetchAt": "",
+        "lastStatus": "unknown",
         "lastError": "",
         "consecutiveFailures": 0,
-        "itemCount": 15
+        "itemCount": 0
       }
     }
   ]

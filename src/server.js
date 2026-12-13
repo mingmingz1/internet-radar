@@ -40,12 +40,12 @@ import { trialCollect } from './lib/trial.js';
 import { diagnoseDomain } from './lib/diagnose.js';
 import {
   loadFeeds, getFeed, addFeed, updateFeed, removeFeed,
-  discoverFeeds, testFeed,
+  discoverFeeds, testFeed, restoreBuiltinFeeds,
 } from './lib/sources.js';
 import {
   generateDigestForDate, loadDigest, digestStatus,
 } from './lib/digest.js';
-import { deriveHNQueries } from './lib/feeds.js';
+import { deriveHNQueries, resolveHNQueryCount } from './lib/feeds.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
@@ -1109,6 +1109,23 @@ const server = http.createServer(async function (req, res) {
           return sendErr(res, 400, e.message, 'INVALID_FEED');
         }
       }
+      /* ---------- 恢复内置源默认值（内置源被改名 / 改领域后的回退路径） ---------- */
+      // 同样必须排在 /api/feeds/:id 之前，否则 'restore' 会被当成 id。
+      if (method === 'POST' && p === '/api/feeds/restore') {
+        try {
+          const r = restoreBuiltinFeeds();
+          return sendJSON(res, 200, {
+            restored: r.restored,
+            added: r.added,
+            feeds: r.feeds,
+            message: r.restored || r.added
+              ? '已恢复内置资讯源（' + r.restored + ' 个改动被还原，' + r.added + ' 个被补回）'
+              : '内置资讯源本来就是默认状态',
+          });
+        } catch (e) {
+          return sendErr(res, 500, '恢复失败：' + e.message, 'RESTORE_FAILED');
+        }
+      }
       /* ---------- 自动发现：给一个网址，找出它背后的 RSS/Atom ---------- */
       // 必须放在 /api/feeds/:id 的通用匹配之前，否则 'discover' 会被当成 id。
       if (method === 'POST' && p === '/api/feeds/discover') {
@@ -1227,10 +1244,25 @@ const server = http.createServer(async function (req, res) {
       }
       /* ---------- HN 搜索词派生（给设置页一个「从领域生成」按钮） ---------- */
       if (method === 'GET' && p === '/api/hn/queries') {
-        const n = Number(url.searchParams.get('limit') || 8);
+        const domains = loadDomains();
+        const hnCfg = (readJSON(path.join(CONFIG_DIR, 'sources.json'), {}) || {}).hn || {};
+        // 默认值与真实采集走同一个 resolveHNQueryCount，否则设置页预览的数字
+        // 和实际跑的数字不一致——那是在骗用户（C2）。
+        const resolved = resolveHNQueryCount(domains, hnCfg.searchQueryCount);
+        const asked = Number(url.searchParams.get('limit'));
+        const count = Number.isFinite(asked) && asked > 0 ? asked : resolved;
+        const queries = deriveHNQueries(domains, count);
+        // 只回白名单字段，不把整个 hn 配置对象（含用户私有设置）甩给前端
         return sendJSON(res, 200, {
-          queries: deriveHNQueries(loadDomains(), n),
-          mode: (readJSON(path.join(CONFIG_DIR, 'sources.json'), {}) || {}).hn || {},
+          queries: queries,
+          count: queries.length,
+          configuredCount: Number(hnCfg.searchQueryCount) || 6,
+          resolvedCount: resolved,
+          mode: String(hnCfg.mode || 'top'),
+          enabled: hnCfg.enabled !== false,
+          searchMinPoints: Number(hnCfg.searchMinPoints ?? 3),
+          searchWindowDays: Number(hnCfg.searchWindowDays ?? 30),
+          enabledDomains: domains.domains.filter(function (d) { return d.enabled !== false; }).length,
         });
       }
       if (method === 'GET' && p === '/api/synonyms') {

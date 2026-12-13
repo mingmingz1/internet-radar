@@ -150,6 +150,8 @@ export const api = {
   discoverFeed: function (target) { return req('/feeds/discover', { method: 'POST', body: { url: target } }); },
   /** 立即测试单个源能不能拉通 */
   testFeed: function (id) { return req('/feeds/' + encodeURIComponent(id) + '/test', { method: 'POST', body: {} }); },
+  /** 把内置源恢复到出厂默认（名称 / 归属领域 / 上限），保留用户的启用禁用选择 */
+  restoreFeeds: function () { return req('/feeds/restore', { method: 'POST', body: {} }); },
 
   /* ---------- 每日简报 ---------- */
   /** 不带 date：返回 { dates, latest, today, aiReady, digest } */

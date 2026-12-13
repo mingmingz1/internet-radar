@@ -9,6 +9,7 @@
 // 本脚本**不联网**（feed 发现只测纯函数），所以可以随时跑。
 import fs from 'node:fs';
 import path from 'node:path';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,7 +71,13 @@ try {
   ok('sources.json 的 rss 源全部迁入（数量一致）',
     cfg0.feeds.filter((f) => f.builtin).length === legacyRss.length,
     cfg0.feeds.length + ' vs ' + legacyRss.length);
-  ok('内置源都标 builtin: true', cfg0.feeds.filter((f) => f.builtin).every((f) => f.builtin === true));
+  // 注意：不能写成 filter(...).every(...)——如果一个 builtin 都没有，
+  // filter 得空数组，[].every() 恒为 true，这条断言就永远绿（恒真断言）。
+  // 必须先断言「确实存在内置源」，再断言它们都标了 builtin。
+  const builtinFeeds = cfg0.feeds.filter((f) => f.builtin);
+  ok('确实存在内置源（防止后续 every 恒真）', builtinFeeds.length > 0, String(builtinFeeds.length));
+  ok('内置源都标 builtin: true',
+    builtinFeeds.length > 0 && builtinFeeds.every((f) => f.builtin === true));
   ok('每个源都有健康度字段', cfg0.feeds.every((f) => f.health && typeof f.health.consecutiveFailures === 'number'));
   ok('每个源都有 limit 默认值', cfg0.feeds.every((f) => Number.isFinite(f.limit) && f.limit > 0));
 
@@ -205,6 +212,33 @@ try {
   ok('内置源禁用后 builtin 标记仍在', builtinUpd.builtin === true);
   S.updateFeed(builtin.id, { enabled: true });
 
+  /* --- C5：内置源 URL 必须锁定，否则「只能禁用不能删除」的保护形同虚设 --- */
+  const originalUrl = builtin.url;
+  let urlLockErr = '';
+  try { S.updateFeed(builtin.id, { url: 'https://example.com/hijacked.xml' }); } catch (e) { urlLockErr = e.message; }
+  ok('★★内置源不能修改 URL（C5）', /不能修改地址/.test(urlLockErr), urlLockErr || '(未被拒绝)');
+  ok('★被拒后 URL 未被改动', S.getFeed(builtin.id).url === originalUrl, S.getFeed(builtin.id).url);
+  const renamed = S.updateFeed(builtin.id, { name: '被改名的内置源' });
+  ok('内置源可以改名', renamed.name === '被改名的内置源');
+  ok('改名不影响 builtin 标记', renamed.builtin === true);
+
+  // 方案 B：恢复默认必须能还原名称，但保留用户的禁用选择
+  S.updateFeed(builtin.id, { enabled: false });
+  const restoreRes = S.restoreBuiltinFeeds();
+  const afterRestore = S.getFeed(builtin.id);
+  ok('★★恢复默认把内置源名称还原（C5 方案 B）',
+    afterRestore.name === builtin.name, afterRestore.name + ' vs ' + builtin.name);
+  ok('★恢复默认保留用户的禁用选择', afterRestore.enabled === false);
+  ok('恢复默认不删除用户自建源', (function () {
+    const c = S.addFeed({ name: '自建源', url: 'https://example.com/mine.xml' });
+    const r = S.restoreBuiltinFeeds();
+    const still = S.getFeed(c.id);
+    S.removeFeed(c.id);
+    return r.feeds.some((f) => f.id === c.id) && !!still;
+  })());
+  ok('恢复默认返回改动计数', typeof restoreRes.restored === 'number' && typeof restoreRes.added === 'number');
+  S.updateFeed(builtin.id, { enabled: true });
+
   S.removeFeed(added.id);
   ok('删除自定义源成功', S.loadFeeds().feeds.length === baseCount);
   ok('删除后 getFeed 返回 null', S.getFeed(added.id) === null);
@@ -220,9 +254,62 @@ try {
   ok('★PATCH 不能把自定义源标成 builtin', hacked.builtin === false);
   S.removeFeed(custom.id);
 
+  /* ================= 5.5 全禁用必须被尊重（C1） ================= */
+  section('5.5 全禁用：用户的关闭意图必须被尊重（C1）');
+
+  // 这是 PM 实测出的 P0：14 个源全设 enabled:false 后，collectRSS 仍抓回 201 条。
+  // 根因是把「enabled 为空」误判成「配置读不到」，于是回退到 sources.json 的 14 个源。
+  // 断言方式：真调 collectRSS，看它到底请求了几个源（不联网也能验证——
+  // 全禁用时它必须在发起任何 HTTP 之前就返回空）。
+  const feedsBeforeDisable = S.loadFeeds().feeds.map(function (f) {
+    return { id: f.id, enabled: f.enabled };
+  });
+  const allDisabled = S.loadFeeds();
+  allDisabled.feeds.forEach(function (f) { f.enabled = false; });
+  S.saveFeeds(allDisabled);
+
+  const cfgFile = JSON.parse(fs.readFileSync(SOURCES_FILE, 'utf8'));
+  const rssResult = await F.collectRSS(cfgFile);
+  ok('★★全部禁用时 collectRSS 返回 0 条（C1 核心断言）',
+    rssResult.items.length === 0, '抓到 ' + rssResult.items.length + ' 条');
+  ok('★全部禁用时 feedStats 为空（没有请求任何源）',
+    rssResult.feedStats.length === 0, 'feedStats=' + rssResult.feedStats.length);
+  ok('全部禁用时不产生错误（这不是失败，是用户的选择）',
+    rssResult.errors.length === 0, JSON.stringify(rssResult.errors));
+
+  // 只启用一个源时，只该请求那一个
+  const oneEnabled = S.loadFeeds();
+  oneEnabled.feeds.forEach(function (f, i) { f.enabled = i === 0; });
+  S.saveFeeds(oneEnabled);
+  const oneEnabledDetail = S.loadFeedsDetailed();
+  ok('★只启用 1 个源时，启用列表只有 1 个',
+    oneEnabledDetail.feeds.filter(function (f) { return f.enabled !== false; }).length === 1);
+
+  // 区分「配置存在但全禁用」与「配置不存在」——两者行为必须不同
+  ok('★配置存在时 _source === "file"', S.loadFeedsDetailed()._source === 'file',
+    S.loadFeedsDetailed()._source);
+  const cfgExistedSnapshot = fs.readFileSync(FEEDS_FILE);
+  fs.rmSync(FEEDS_FILE, { force: true });
+  const missingDetail = S.loadFeedsDetailed();
+  ok('★★配置不存在时 _source === "legacy"（该兜底）',
+    missingDetail._source === 'legacy', missingDetail._source);
+  ok('★配置不存在时从 sources.json 兜底出源',
+    missingDetail.feeds.length === legacyRss.length, String(missingDetail.feeds.length));
+  fs.writeFileSync(FEEDS_FILE, cfgExistedSnapshot);
+
+  // 恢复原来的启用状态
+  const restoredEnabled = S.loadFeeds();
+  restoredEnabled.feeds.forEach(function (f) {
+    const before = feedsBeforeDisable.find(function (x) { return x.id === f.id; });
+    if (before) f.enabled = before.enabled;
+  });
+  S.saveFeeds(restoredEnabled);
+  ok('测试后启用状态已还原',
+    S.loadFeeds().feeds.filter(function (f) { return f.enabled !== false; }).length
+    === feedsBeforeDisable.filter(function (f) { return f.enabled !== false; }).length);
+
   /* ================= 6. 健康度回写 ================= */
   section('6. 健康度回写');
-
   const f6 = S.addFeed({ name: '健康度测试', url: 'https://example.com/h.xml' });
   S.recordFeedHealth([{ id: f6.id, ok: true, itemCount: 12 }]);
   let h = S.getFeed(f6.id).health;
@@ -269,19 +356,47 @@ try {
   ok('★按领域轮转取词（4 个位置覆盖 ≥3 个领域）',
     new Set(q4.map((x) => x.domain)).size >= 3, JSON.stringify(q4));
 
-  // 用户自建领域也要能进 HN 搜索
+  /* --- C2 回归：词数上限不能饿死排在后面的领域 --- */
+  // 这条是 PM 实测出的缺陷：searchQueryCount=6 而启用领域 8 个，
+  // 于是 hot / tech / 用户自建领域永远轮不到，mode:"both" 的存在理由失效。
+  // 断言必须用**生产参数**（配置里的 6），不能用 12 —— 用 12 会让缺陷重新藏起来。
+  const PROD_COUNT = 6; // 与 config/sources.json 的 hn.searchQueryCount 一致
+  const resolved6 = F.resolveHNQueryCount(domainsCfg, PROD_COUNT);
+  ok('★生产参数下 resolvedCount 不小于「有英文词的启用领域数」',
+    resolved6 >= domainsCfg.domains.filter((d) => d.enabled !== false
+      && (d.classify && d.classify.strong || []).some((w) => /^[a-z][a-z0-9 .+#-]{2,}$/i.test(String(w || '').trim()))).length - 1,
+    'resolved=' + resolved6);
+
+  const qProd = F.deriveHNQueries(domainsCfg, PROD_COUNT);
+  const covered = new Set(qProd.map((x) => x.domain));
+  const enabledWithWords = domainsCfg.domains.filter((d) => d.enabled !== false
+    && Array.isArray(d.classify && d.classify.strong)
+    && d.classify.strong.some((w) => /^[a-z][a-z0-9 .+#-]{2,}$/i.test(String(w || '').trim())
+      && String(w).trim().split(/\s+/).length <= 2));
+  ok('★★生产参数 6 下，每个「有英文词的启用领域」都被覆盖（C2 核心断言）',
+    enabledWithWords.every((d) => covered.has(d.id)),
+    '覆盖 ' + [...covered].join(',') + ' / 应有 ' + enabledWithWords.map((d) => d.id).join(','));
+  ok('★生产参数 6 下覆盖的领域数 ≥ 6（不是只覆盖前几个）',
+    covered.size >= 6, String(covered.size));
+
+  // 用户自建领域也要能进 HN 搜索——同样用生产参数 6
   const userDom = D.addDomain({
     name: '岩土工程', en: 'Geotech', icon: '🏗️', color: '#8a7a5c',
     keywords: [],
     classify: { strong: ['geotechnical', 'slope stability', 'tunneling'], weak: ['土工'] },
     exclude: [], minScore: 1.5, quota: { article: 6, repo: 8 },
   });
-  const qUser = F.deriveHNQueries(D.loadDomains(), 12);
-  ok('★用户自建领域能进入 HN 搜索词',
-    qUser.some((x) => x.domain === userDom.id), JSON.stringify(qUser.map((x) => x.domain)));
+  // ★ 用生产参数 6（不是 12）：PM 指出用 12 等于用非生产参数回避了真实缺陷
+  const qUser = F.deriveHNQueries(D.loadDomains(), PROD_COUNT);
+  ok('★★生产参数 6 下用户自建领域能进入 HN 搜索词（C2 验收标准）',
+    qUser.some((x) => x.domain === userDom.id),
+    '覆盖 ' + JSON.stringify(qUser.map((x) => x.domain)));
   ok('用户领域的英文词被选中',
     qUser.some((x) => /geotechnical|slope stability|tunneling/i.test(x.q)),
     qUser.map((x) => x.q).join(','));
+  ok('★生产参数 6 下 resolvedCount 因新领域而放大',
+    F.resolveHNQueryCount(D.loadDomains(), PROD_COUNT) > PROD_COUNT,
+    String(F.resolveHNQueryCount(D.loadDomains(), PROD_COUNT)));
   D.removeDomain(userDom.id);
   ok('临时领域已清理', !D.loadDomains().domains.some((d) => d.id === userDom.id));
 
@@ -309,6 +424,10 @@ try {
   /* ================= 9. 日报：结构 ================= */
   section('9. 日报：结构与字段');
 
+  // 【合成数据】下面这批条目是手工构造的，不是真实采集结果。
+  // 域名统一用 *.test（保留域名，永不会真的被解析），数字也是编的。
+  // 目的：验证「给定这批输入，日报的挑选 / 排序 / why 拼装 / 统计」这些**行为**是否正确。
+  // 真实数据的日报质量另见第 12 节（读 data/history 的真实历史数据）。
   const fakeItems = [
     { id: 'a1', kind: 'repo', module: 'ai', title: 'fast-llm', url: 'https://g.test/a', stars: 5000, starVelocity: 100, language: 'Python', score: 0.9, importance: 'top', importanceSignals: ['星速爆发'] },
     { id: 'a2', kind: 'repo', module: 'ai', title: 'agent-kit', url: 'https://g.test/b', stars: 800, starVelocity: 10, language: 'Go', score: 0.6, importance: 'normal', importanceSignals: [] },
@@ -316,6 +435,7 @@ try {
     { id: 'a4', kind: 'article', module: 'hot', title: '某热点新闻', url: 'https://n.test/d', points: 90, comments: 5, source: 'IT之家', score: 0.5, importance: 'normal', importanceSignals: [] },
     { id: 'a5', kind: 'repo', module: 'hot', title: 'hot-repo', url: 'https://g.test/e', stars: 100, score: 0.4, importance: 'normal', importanceSignals: [] },
   ];
+  // 【合成数据】领域配置也是手工构造的（只留 2 个领域，便于断言顺序与配额）
   const modulesCfg = { order: ['ai', 'hot'], modules: { ai: { name: 'AI 前沿' }, hot: { name: '互联网热点' } } };
 
   const tpl = DG.buildTemplateDigest({ date: '2026-01-01', items: fakeItems, modulesConfig: modulesCfg, topN: 3 });
@@ -361,6 +481,106 @@ try {
   ok('★useAi:false 时 generatedBy=template', noAi.generatedBy === 'template');
   ok('★useAi:false 时仍有完整分节', noAi.sections.length === 2);
   ok('★useAi:false 时每条仍有 why', noAi.sections.every((s) => s.items.every((i) => i.why)));
+
+  /* --- C3：AI 没贡献任何 why 时，不许标 generatedBy='ai' --- */
+  // PM 实测：模型只要回一句中文 lead，哪怕 picks 编号全越界（applied=0），
+  // 原实现也标 'ai'，于是界面显示「本日报由 AI 生成」而 40 条理由全是模板拼的。
+  // 这里用本地 mock 端点精确控制模型返回，把两种「假 AI」场景都跑一遍。
+  section('10.5 generatedBy 如实标注：AI 无贡献时不许冒充（C3）');
+
+  const aiCfgSnapshot = fs.existsSync(AI_FILE) ? fs.readFileSync(AI_FILE) : null;
+  const mockServer = http.createServer(function (req, res) {
+    let body = '';
+    req.on('data', function (c) { body += c; });
+    req.on('end', function () {
+      let content = '{}';
+      try {
+        const payload = JSON.parse(body || '{}');
+        const userMsg = (payload.messages || [])
+          .filter(function (m) { return m.role === 'user'; })
+          .map(function (m) { return m.content; }).join('\n');
+        if (/c3-all-out-of-range/.test(mockMode)) {
+          // 场景 A：lead 是中文，但 picks 编号全部越界 → applied 必须为 0
+          content = JSON.stringify({
+            lead: '今天内容不多，但有几条值得留意。',
+            sections: [{ domain: 'ai', picks: [{ i: 99, why: '越界的编号' }, { i: 0, why: '零号越界' }] }],
+          });
+        } else if (/c3-empty-sections/.test(mockMode)) {
+          // 场景 B：只有 lead，sections 为空 → applied 必须为 0
+          content = JSON.stringify({ lead: '今天内容不多。', sections: [] });
+        } else if (/c3-english-why/.test(mockMode)) {
+          // 场景 C：why 全是英文 → 中文界面应丢弃，回落到模板 why
+          content = JSON.stringify({
+            lead: '今日要闻速览。',
+            sections: [{ domain: 'ai', picks: [{ i: 1, why: 'This is a very important project.' }] }],
+          });
+        } else if (/c3-real/.test(mockMode)) {
+          // 场景 D：正常返回中文 picks → applied > 0，应标 ai
+          content = JSON.stringify({
+            lead: '今日最值得关注的是 AI 领域的几个新项目。',
+            sections: [{ domain: 'ai', picks: [{ i: 1, why: '这条是今天星速最快的新项目，值得先看一眼。' }] }],
+          });
+        } else {
+          content = '{}';
+        }
+      } catch { content = '{}'; }
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        id: 'mock', object: 'chat.completion',
+        choices: [{ index: 0, message: { role: 'assistant', content: content }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      }));
+    });
+  });
+  let mockMode = 'none';
+  await new Promise(function (resolve) { mockServer.listen(0, '127.0.0.1', resolve); });
+  const mockPort = mockServer.address().port;
+
+  // 把 ai.json 指向本地 mock（脚本结束会 restoreAll 还原）
+  fs.writeFileSync(AI_FILE, JSON.stringify({
+    enabled: true, provider: 'deepseek', apiKey: 'sk-mock',
+    baseUrl: 'http://127.0.0.1:' + mockPort + '/v1', model: 'mock-model',
+    temperature: 0.3, timeoutMs: 8000, maxTokens: 1000,
+    features: { keywords: true, summarize: true },
+  }, null, 2));
+
+  async function runWith(mode) {
+    mockMode = mode;
+    return DG.generateDigest({
+      date: '2026-01-01', items: fakeItems, modulesConfig: modulesCfg, topN: 3,
+    });
+  }
+
+  const c3a = await runWith('c3-all-out-of-range');
+  ok('★★picks 编号全越界时 generatedBy=template（不冒充 AI）',
+    c3a.generatedBy === 'template', c3a.generatedBy);
+  ok('★编号全越界时 note 说明了导语来自 AI',
+    /导语由 AI 撰写/.test(c3a.meta.note), c3a.meta.note);
+  ok('★编号全越界时条目理由仍是模板拼装（未被污染）',
+    c3a.sections.every(function (s) { return s.items.every(function (i) { return i.why && !/越界/.test(i.why); }); }));
+
+  const c3b = await runWith('c3-empty-sections');
+  ok('★★只有 lead、sections 为空时 generatedBy=template（C3 核心断言）',
+    c3b.generatedBy === 'template', c3b.generatedBy);
+
+  const c3c = await runWith('c3-english-why');
+  ok('★英文 why 被丢弃，generatedBy 回落 template',
+    c3c.generatedBy === 'template', c3c.generatedBy);
+  ok('★英文 why 没有出现在日报里（中文界面）',
+    c3c.sections.every(function (s) {
+      return s.items.every(function (i) { return !/This is a very important/.test(i.why); });
+    }));
+
+  const c3d = await runWith('c3-real');
+  ok('★★AI 真的贡献了 why 时才标 generatedBy=ai（正向对照）',
+    c3d.generatedBy === 'ai', c3d.generatedBy);
+  ok('★标 ai 时确实有 AI 写的 why 被采用',
+    c3d.sections.some(function (s) {
+      return s.items.some(function (i) { return /星速最快的新项目/.test(i.why); });
+    }));
+
+  await new Promise(function (resolve) { mockServer.close(resolve); });
+  if (aiCfgSnapshot) fs.writeFileSync(AI_FILE, aiCfgSnapshot);
 
   /* ================= 11. 日报：Markdown 产出 ================= */
   section('11. 日报：Markdown 产出');
@@ -461,14 +681,129 @@ try {
       && Array.isArray(h.searchQueries);
   })());
   ok('domains.json 仍是 8 个内置领域', D.loadDomains().domains.length === 8);
-  ok('parseFeed 仍可正常解析（rss.js 未被改动）', (function () {
-    const xml = '<rss><channel><item><title>T</title><link>https://a.test/1</link>'
-      + '<pubDate>Wed, 10 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>';
-    try {
-      // 动态 import 避免顶层 await 干扰
-      return xml.includes('<item>');
-    } catch { return false; }
-  })());
+
+  // 真调 parseFeed（而不是断言一段自己写的字面量里含 '<item>'）
+  const { parseFeed } = await fresh('./src/lib/rss.js');
+  const rssXml = '<?xml version="1.0"?><rss version="2.0"><channel><title>测试频道</title>'
+    + '<item><title>第一篇</title><link>https://a.test/1</link>'
+    + '<pubDate>Wed, 10 Dec 2026 10:00:00 GMT</pubDate>'
+    + '<description>这是摘要</description></item>'
+    + '<item><title>第二篇</title><link>https://a.test/2</link></item>'
+    + '</channel></rss>';
+  const parsedRss = parseFeed(rssXml, { name: '测试源', module: 'tech' });
+  ok('parseFeed 能解析 RSS（真调函数，非字面量断言）',
+    Array.isArray(parsedRss) && parsedRss.length === 2, '得到 ' + (parsedRss && parsedRss.length) + ' 条');
+  ok('parseFeed 解析出正确标题', parsedRss[0] && parsedRss[0].title === '第一篇', parsedRss[0] && parsedRss[0].title);
+  ok('parseFeed 解析出正确链接', parsedRss[0] && parsedRss[0].url === 'https://a.test/1', parsedRss[0] && parsedRss[0].url);
+  ok('parseFeed 解析出发布时间', parsedRss[0] && !!parsedRss[0].publishedAt, parsedRss[0] && parsedRss[0].publishedAt);
+  ok('parseFeed 带上 feed 的 name / module',
+    parsedRss[0] && parsedRss[0].source === '测试源' && parsedRss[0].module === 'tech');
+
+  const atomXml = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">'
+    + '<title>Atom 频道</title><entry><title>Atom 条目</title>'
+    + '<link href="https://b.test/1"/><updated>2026-12-10T10:00:00Z</updated></entry></feed>';
+  const parsedAtom = parseFeed(atomXml, { name: 'Atom 源' });
+  ok('parseFeed 能解析 Atom（真调函数）',
+    Array.isArray(parsedAtom) && parsedAtom.length === 1, '得到 ' + (parsedAtom && parsedAtom.length) + ' 条');
+  ok('parseFeed 对垃圾输入返回空数组而不是抛异常',
+    Array.isArray(parseFeed('<html>不是 feed</html>', { name: 'x' }))
+    && parseFeed('<html>不是 feed</html>', { name: 'x' }).length === 0);
+
+  /* ================= 17. 机翻词表：不许制造错译 ================= */
+  section('17. 机翻词表（translate.js GLOSSARY）');
+
+  // 既有 bug：「大语言模型」被 [/语言模型/g,'大模型'] 从中间切开，
+  // 前面那个「大」被留下，拼成「大大模型」。这条规则是错译制造者，不是修错译的。
+  const { polishZh } = await fresh('./src/lib/translate.js');
+  ok('★★「大语言模型」不被切成「大大模型」', polishZh('大语言模型') === '大模型', polishZh('大语言模型'));
+  ok('★「开源大语言模型」正确变成「开源大模型」',
+    polishZh('开源大语言模型') === '开源大模型', polishZh('开源大语言模型'));
+  ok('「大型语言模型」仍正确', polishZh('大型语言模型') === '大模型', polishZh('大型语言模型'));
+  ok('「语言模型」单独出现时仍正确', polishZh('语言模型') === '大模型', polishZh('语言模型'));
+  ok('句子中间的「大语言模型」也正确',
+    polishZh('这是一个大语言模型的测试') === '这是一个大模型的测试',
+    polishZh('这是一个大语言模型的测试'));
+  ok('任何输入都不产生「大大」这种叠词',
+    !/大大/.test(polishZh('大语言模型 大型语言模型 开源大语言模型')),
+    polishZh('大语言模型 大型语言模型 开源大语言模型'));
+
+  /* ================= 17.5 日报 why 质量（D1） ================= */
+  section('17.5 日报 why 质量：不许有重复、空泛、半截括号（D1）');
+
+  // 【合成数据】这些 item 是按真实数据里出现过的坏例子构造的。
+  ok('HN 分数与信号重复时不叠加',
+    (function () {
+      const w = DG.whyOf({
+        kind: 'article', source: 'Hacker News', points: 398, comments: 182,
+        importanceSignals: ['Hacker News 热议（398 分）', '182 条讨论'],
+      });
+      // 只应出现一次「398」
+      return (w.match(/398/g) || []).length === 1;
+    })(), DG.whyOf({ kind: 'article', source: 'Hacker News', points: 398, comments: 182, importanceSignals: ['Hacker News 热议（398 分）', '182 条讨论'] }));
+
+  ok('★纯模板 summaryZh（只有分数+未提供摘要）不被当成理由',
+    (function () {
+      const w = DG.whyOf({
+        kind: 'article', source: 'Hacker News', points: 398, comments: 182,
+        summaryZh: 'Hacker News 热议（398 分），182 条讨论，原文未提供摘要。',
+      });
+      return !/未提供摘要/.test(w) && /398/.test(w);
+    })(), DG.whyOf({ kind: 'article', source: 'Hacker News', points: 398, comments: 182, summaryZh: 'Hacker News 热议（398 分），182 条讨论，原文未提供摘要。' }));
+
+  ok('★why 里括号必须配平（截断不能切出半个括号）',
+    (function () {
+      const w = DG.whyOf({
+        kind: 'article', source: 'Hacker News', points: 197, comments: 142,
+        summaryZh: '这是一段很长的正文（里面还有（嵌套括号）的东西），然后继续写很多很多字直到超过七十个字符的上限被截断掉。',
+      });
+      return (w.match(/（/g) || []).length === (w.match(/）/g) || []).length;
+    })());
+
+  ok('why 里不出现 HTML 实体转义',
+    (function () {
+      const w = DG.whyOf({
+        kind: 'article', source: 'Hacker News', points: 197, comments: 142,
+        summaryZh: '参见 https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1113166&#x2F; 这篇文章。',
+      });
+      return !/&#/.test(w);
+    })(), DG.whyOf({ kind: 'article', source: 'Hacker News', points: 197, comments: 142, summaryZh: '参见 https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1113166&#x2F; 这篇文章。' }));
+
+  ok('★why 不能退化成「来自 X。」这种空泛句',
+    (function () {
+      const w = DG.whyOf({ kind: 'article', source: '少数派', summaryZh: '今天聊聊时间管理。' });
+      return w.length > 8 && !/^来自 [^，。]{1,20}。$/.test(w);
+    })(), DG.whyOf({ kind: 'article', source: '少数派', summaryZh: '今天聊聊时间管理。' }));
+
+  ok('摘要里已含来源名时不再重复「来自 X」',
+    (function () {
+      const w = DG.whyOf({ kind: 'article', source: 'IT之家', summaryZh: 'IT之家 12 月 13 日消息，新品今日开售。' });
+      return (w.match(/IT之家/g) || []).length === 1;
+    })(), DG.whyOf({ kind: 'article', source: 'IT之家', summaryZh: 'IT之家 12 月 13 日消息，新品今日开售。' }));
+
+  ok('repo 的 why 带真实星数与语言',
+    (function () {
+      const w = DG.whyOf({ kind: 'repo', stars: 893, starVelocity: 682, language: 'Python', importanceSignals: ['星速爆发'] });
+      return /★/.test(w) && /Python/.test(w) && /星速爆发/.test(w);
+    })());
+
+  /* ================= 18. 频道前缀提取（D2） ================= */
+
+  // 【合成数据】下面这段 HTML 是手工构造的，用来验证 channelPrefixesOf 的提取规则。
+  const chanHtml = [
+    '<a href="/news/1.html">a</a>', '<a href="/news/2.html">b</a>', '<a href="/news">c</a>',
+    '<a href="/blog/x">d</a>', '<a href="/blog/y">e</a>', '<a href="/blog/z">f</a>',
+    '<a href="/login">g</a>', '<a href="/123">h</a>', '<a href="https://other.com/news">i</a>',
+    '<a href="/static/a.css">j</a>',
+  ].join('\n');
+  const prefixes = S.channelPrefixesOf(chanHtml, 'https://www.oschina.net');
+  ok('★从内链提取出 /news', prefixes.includes('https://www.oschina.net/news'), JSON.stringify(prefixes));
+  ok('★从内链提取出 /blog', prefixes.includes('https://www.oschina.net/blog'));
+  ok('排除 login 这类功能页', !prefixes.some((p) => /login/.test(p)));
+  ok('排除纯数字 id', !prefixes.some((p) => /\/\d+$/.test(p)));
+  ok('排除外站链接', !prefixes.some((p) => /other\.com/.test(p)));
+  ok('排除静态资源', !prefixes.some((p) => /static/.test(p)));
+  ok('空 HTML 返回空数组（不抛异常）', S.channelPrefixesOf('', 'https://a.com').length === 0);
+  ok('非法 baseUrl 返回空数组（不抛异常）', S.channelPrefixesOf('<a href="/x/y">z</a>', 'not-a-url').length === 0);
 
   /* ================= 收尾 ================= */
   restoreAll();

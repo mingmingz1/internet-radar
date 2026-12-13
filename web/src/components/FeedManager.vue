@@ -126,6 +126,22 @@ async function testOne(f) {
   }
 }
 
+/** 恢复内置源默认值：内置源被改名 / 改了领域后的唯一回退路径 */
+const restoring = ref(false);
+async function restoreDefaults() {
+  if (!window.confirm('把内置资讯源恢复到默认的名称和归属领域？\n\n你自己添加的源不受影响，启用/禁用的选择也会保留。')) return;
+  restoring.value = true;
+  try {
+    const r = await api.restoreFeeds();
+    await load();
+    toast(r.message || '已恢复默认', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    restoring.value = false;
+  }
+}
+
 /* ================= 添加：粘贴网址 → 自动发现 ================= */
 
 const showAdd = ref(false);
@@ -137,6 +153,21 @@ const addDomain = ref('');
 const addName = ref('');
 const saving = ref(false);
 
+/** 候选列表折叠：默认只展示前 5 个，其余收起（oschina 这类站点一次能探测出几十个） */
+const showAllCandidates = ref(false);
+const CANDIDATE_PREVIEW = 5;
+
+const visibleCandidates = computed(function () {
+  const list = (discoverResult.value && discoverResult.value.candidates) || [];
+  if (showAllCandidates.value) return list;
+  return list.slice(0, CANDIDATE_PREVIEW);
+});
+
+const hiddenCandidates = computed(function () {
+  const list = (discoverResult.value && discoverResult.value.candidates) || [];
+  return Math.max(0, list.length - visibleCandidates.value.length);
+});
+
 function openAdd() {
   showAdd.value = true;
   addUrl.value = '';
@@ -144,12 +175,14 @@ function openAdd() {
   pickedUrl.value = '';
   addName.value = '';
   addDomain.value = '';
+  showAllCandidates.value = false;
 }
 
 function closeAdd() {
   showAdd.value = false;
   discoverResult.value = null;
   pickedUrl.value = '';
+  showAllCandidates.value = false;
 }
 
 async function runDiscover() {
@@ -243,6 +276,12 @@ defineExpose({ load });
       <div class="fm-head-actions">
         <button class="primary" @click="openAdd">+ 添加资讯源</button>
         <button class="sm" @click="openManual">直接填地址</button>
+        <button
+          class="sm"
+          :disabled="restoring"
+          title="把内置源恢复到默认名称和归属领域，你自己加的源不受影响"
+          @click="restoreDefaults"
+        >{{ restoring ? '恢复中…' : '恢复内置源默认值' }}</button>
       </div>
     </div>
 
@@ -373,7 +412,7 @@ defineExpose({ load });
         <div v-if="discoverResult.note" class="hint" style="margin-bottom:10px">{{ discoverResult.note }}</div>
         <div class="fm-cands">
           <label
-            v-for="c in discoverResult.candidates"
+            v-for="c in visibleCandidates"
             :key="c.url"
             class="fm-cand"
             :class="{ on: pickedUrl === c.url }"
@@ -399,6 +438,13 @@ defineExpose({ load });
             </span>
           </label>
         </div>
+        <button
+          v-if="hiddenCandidates > 0 || showAllCandidates"
+          class="sm fm-more"
+          @click="showAllCandidates = !showAllCandidates"
+        >
+          {{ showAllCandidates ? '收起' : ('还有 ' + hiddenCandidates + ' 个候选，展开查看') }}
+        </button>
 
         <div class="field" style="margin-top:14px">
           <label>显示名称</label>
@@ -550,6 +596,8 @@ defineExpose({ load });
 .fm-fail-body { font-size: 12px; margin-top: 3px; }
 
 .fm-cands { display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow-y: auto; }
+/* 候选过多时的展开按钮：左对齐、轻量，不抢主按钮的注意力 */
+.fm-more { align-self: flex-start; margin-top: 6px; }
 .fm-cand {
   display: flex;
   align-items: flex-start;

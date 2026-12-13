@@ -187,25 +187,47 @@ export function migrateFromSources() {
 /* 读写                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 读配置：永不抛异常，文件缺失时自动迁移并落盘 */
-export function loadFeeds() {
+/**
+ * 读配置：永不抛异常，文件缺失时自动迁移并落盘。
+ *
+ * 返回的对象额外带两个状态字段（下划线前缀表示「元信息，不是配置内容」）：
+ *   _source        'file'   = 读到了有效配置文件（哪怕 feeds 是空数组）
+ *                  'legacy' = 文件缺失 / 损坏，从 sources.json 推导出来的
+ *   _configExists  feeds.json 是否存在且结构可解析
+ *
+ * 为什么需要区分：`feeds: []`（用户把源全删了）和「文件不存在」是两件完全不同的事。
+ * 前者是用户的明确意图，必须尊重；后者才该兜底。曾经因为不区分，
+ * 用户把 14 个源全禁用后采集仍抓回全部 14 个，「禁用」开关在最需要它的场景下失效。
+ */
+export function loadFeedsDetailed() {
   let saved = null;
+  let readable = false;
   try {
     saved = readJSON(FEEDS_FILE, null);
+    // readJSON 失败返回 null；结构合法（有 feeds 数组）才算「读到了配置」
+    readable = !!(saved && Array.isArray(saved.feeds));
   } catch {
-    saved = null;
+    readable = false;
   }
   const cfg = sanitizeFeeds(saved);
-  if (cfg) return cfg;
+  if (cfg) {
+    return { ...cfg, _source: 'file', _configExists: readable };
+  }
 
-  // 文件不存在 / 损坏：从 sources.json 推导，并尝试落盘（写不了也不影响使用）
+  // 文件不存在 / 损坏 / 结构非法：从 sources.json 推导，并尝试落盘
   const migrated = migrateFromSources();
   try {
     writeJSON(FEEDS_FILE, migrated);
   } catch {
     /* 落盘失败就用内存里的结果，采集照跑 */
   }
-  return migrated;
+  return { ...migrated, _source: 'legacy', _configExists: false };
+}
+
+/** 读配置（不带元信息，供 API 层直接用） */
+export function loadFeeds() {
+  const d = loadFeedsDetailed();
+  return { version: d.version, feeds: d.feeds };
 }
 
 /** 写回配置；格式非法或写盘失败会抛错，由 API 层转成错误响应 */
@@ -269,6 +291,13 @@ export function updateFeed(id, patch) {
   const cur = cfg.feeds[idx];
   const p = patch && typeof patch === 'object' ? patch : {};
 
+  // 内置源锁 URL：内置源「只能禁用不能删除」的保护，如果 URL 能被改掉就形同虚设——
+  // 用户一旦把地址改成别的，原始地址就永久丢失，而且没有任何恢复路径。
+  // 所以 builtin 源只允许改 name / enabled / limit / weight / domain。
+  if (cur.builtin && p.url != null && normalizeFeedUrl(p.url) !== cur.url) {
+    throw new Error('内置资讯源不能修改地址（只能改名或禁用）。如需换源，请新增一个自定义源。');
+  }
+
   // id / builtin / health 不允许通过 PATCH 改（health 只由采集回写）
   const merged = {
     ...cur,
@@ -294,6 +323,67 @@ export function updateFeed(id, patch) {
   cfg.feeds[idx] = next;
   saveFeeds(cfg);
   return next;
+}
+
+/**
+ * 恢复内置源的出厂默认值（方案 B）。
+ *
+ * 用途：内置源被改名 / 改了归属领域 / 抓取上限之后，用户需要一个回到原状的路径。
+ * 与 migrateFromSources 的区别：
+ *   - 只动 builtin 源，用户自建源原样保留
+ *   - 保留用户的「启用/禁用」选择（禁用是用户的明确意图，不该被恢复默认冲掉）
+ *   - 按 URL 匹配旧记录，把 id 和 health 续上，避免健康度历史被清空
+ *
+ * @returns {{ restored: number, added: number, removed: number, feeds: object[] }}
+ */
+export function restoreBuiltinFeeds() {
+  const cfg = loadFeeds();
+  const pristine = migrateFromSources();
+  const byUrl = new Map();
+  for (const f of cfg.feeds) byUrl.set(f.url.toLowerCase(), f);
+
+  const kept = [];
+  let restored = 0;
+  let added = 0;
+
+  // 1) 内置源：用出厂值覆盖可变字段，但保留 enabled（用户意图）与 health（历史）
+  const seenUrls = new Set();
+  for (const p of pristine.feeds) {
+    const key = p.url.toLowerCase();
+    seenUrls.add(key);
+    const old = byUrl.get(key);
+    if (old) {
+      const changed = old.name !== p.name
+        || old.domain !== p.domain
+        || old.limit !== p.limit
+        || old.weight !== p.weight
+        || old.id !== p.id;
+      if (changed) restored++;
+      kept.push({
+        ...p,
+        id: p.id,
+        builtin: true,
+        // 用户之前显式禁用过就保持禁用
+        enabled: old.enabled !== false,
+        addedAt: old.addedAt || p.addedAt,
+        health: old.health || p.health,
+      });
+    } else {
+      // 用户删掉的（理论上 builtin 删不掉，但历史上可能被改过 URL）→ 补回来
+      added++;
+      kept.push(p);
+    }
+  }
+
+  // 2) 用户自建源：原样保留（包括那些把内置源 URL 改走的记录，它们已是 builtin:false 之外的独立条目）
+  for (const f of cfg.feeds) {
+    if (f.builtin && !seenUrls.has(f.url.toLowerCase())) continue; // 被替换掉的旧内置条目
+    if (!f.builtin) kept.push(f);
+  }
+
+  const next = sanitizeFeeds({ feeds: kept }) || { version: FEEDS_VERSION, feeds: [] };
+  saveFeeds(next);
+  return { restored: restored, added: added, feeds: next.feeds };
 }
 
 /**
@@ -592,6 +682,59 @@ export function commonPathCandidates(baseUrl) {
 }
 
 /**
+ * 从首页 HTML 里提取「频道页前缀」（D2）。
+ *
+ * 背景：oschina.net 首页没有订阅源，但 oschina.net/news 有（/news/rss 有 50 条）。
+ * 门户型站点普遍如此——首页是导航，真内容在频道页。
+ *
+ * 做法：扫所有内链，取第一段路径（/news/xxx → /news），过滤掉明显不是频道的
+ * （文章详情、静态资源、太长的、带 id 的），按出现次数排序——首页链接最多的频道
+ * 通常就是主频道。
+ */
+export function channelPrefixesOf(html, baseUrl) {
+  const s = String(html || '');
+  if (!s) return [];
+  let origin = '';
+  try { origin = new URL(baseUrl).origin; } catch { return []; }
+
+  const counts = new Map();
+  const re = /<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  let guard = 0;
+  while ((m = re.exec(s)) !== null && guard++ < 4000) {
+    const raw = m[1];
+    if (!raw || /^(#|javascript:|mailto:|tel:)/i.test(raw)) continue;
+    let u;
+    try { u = new URL(raw, origin); } catch { continue; }
+    if (u.origin !== origin) continue;                    // 只探本站
+    const seg = u.pathname.split('/').filter(Boolean)[0];
+    if (!seg) continue;                                   // 根路径不算频道
+    if (seg.length < 2 || seg.length > 24) continue;      // 太长的是文章 slug
+    if (/^\d+$/.test(seg)) continue;                      // 纯数字是 id
+    if (/\.(html?|php|xml|json|png|jpe?g|gif|svg|css|js|ico|pdf|zip)$/i.test(seg)) continue;
+    if (/^(login|logout|signup|register|signin|search|user|users|account|about|contact|privacy|terms|help|faq|download|downloads|static|assets|images|img|css|js|api|rss|feed)$/i.test(seg)) continue;
+    if (seg.length > 3 && /[-_]\d{3,}$/.test(seg)) continue; // 带长 id 后缀
+    const key = origin + '/' + seg;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .filter(function (e) { return e[1] >= 2; })   // 至少出现 2 次才算「频道」
+    .sort(function (a, b) { return b[1] - a[1]; })
+    .slice(0, 6)
+    .map(function (e) { return e[0]; });
+}
+
+/**
+ * SPA 首页兜底：试一小批最常见的频道名（D2）。
+ *
+ * 为什么不用 robots.txt 的 Sitemap：实测 oschina 的 robots.txt 有数千行
+ * `keywords_*.xml`，从文件名反推只会得到 "comment" 这种无意义的词，反而更糟。
+ * 固定频道名简单、有界、可预测——对「首页是 SPA、真内容在频道页」的站点够用。
+ */
+const COMMON_CHANNEL_PREFIXES = ['/news', '/blog', '/articles'];
+
+/**
  * 给一个网址，自动发现 RSS/Atom feed。
  *
  * 流程（契约要求，顺序不能乱）：
@@ -692,6 +835,57 @@ export async function discoverFeeds(inputUrl, opts) {
     for (const r of results) if (r) pushCandidate(r);
   }
 
+  // ---- 第 4 步：频道页二次探测（D2）----
+  // 有些站点首页是门户页、没有订阅源，但 /news、/blog 这类频道页有。
+  // 做法：从首页 HTML 里提取真实存在的内链前缀，去探 <前缀>/rss、<前缀>/feed 等。
+  // 仍然受同一个 10 秒硬超时约束（remaining() 不够就直接放弃）。
+  //
+  // 注意：SPA 首页（如 oschina.net）HTML 里一个 <a> 都没有，前缀提取会拿到空数组。
+  // 这种情况退到一小批最常见的频道名（/news /blog /articles）碰运气。
+  let sawSpaShell = false;
+  if (!candidates.length && body && remaining() > 1200) {
+    let prefixes = channelPrefixesOf(body, target);
+    if (!prefixes.length) {
+      // 首页没有任何可用的内链 → 大概率是 SPA 外壳，试固定频道名
+      sawSpaShell = true;
+      let origin = '';
+      try { origin = new URL(target).origin; } catch { origin = ''; }
+      prefixes = origin
+        ? COMMON_CHANNEL_PREFIXES.map(function (p) { return origin + p; })
+        : [];
+    }
+    if (prefixes.length) {
+      const chanProbes = [];
+      for (const pre of prefixes.slice(0, 4)) {
+        for (const suffix of ['/rss', '/feed', '/feed.xml', '/atom.xml']) {
+          chanProbes.push({ url: pre + suffix, prefix: pre });
+        }
+      }
+      const per = Math.max(700, Math.min(2200, Math.floor(remaining() / 4)));
+      const chanResults = await Promise.all(chanProbes.map(async function (c) {
+        if (remaining() < 500) return null;
+        try {
+          const xml = await fetchText(c.url, { timeout: Math.min(per, remaining()), retries: 0 });
+          if (!looksLikeFeed(xml)) return null;
+          const meta = feedMetaOf(xml, pageTitle || hostOf(c.url));
+          const parsed = parseFeed(xml, { name: meta.title || hostOf(c.url) });
+          probed++;
+          return {
+            url: c.url,
+            title: meta.title || pageTitle || hostOf(c.url),
+            type: meta.type,
+            itemCount: parsed.length,
+            from: 'channel',
+            note: '来自频道页 ' + c.prefix.replace(/^https?:\/\/[^/]+/, ''),
+          };
+        } catch {
+          return null;
+        }
+      }));
+      for (const r of chanResults) if (r) pushCandidate(r);
+    }
+  }
+
   // ---- 补充：给没有条数的候选做一次轻量校验（有剩余时间才做）----
   if (candidates.length && remaining() > 1200) {
     const need = candidates.filter(function (c) { return c.itemCount == null; }).slice(0, 5);
@@ -722,7 +916,26 @@ export async function discoverFeeds(inputUrl, opts) {
   }
 
   // ---- 组装结果 ----
-  if (!candidates.length) {
+  // 候选排序（D3）：能验证到条目数的排前面，其次「打不开」的排最后。
+  // oschina 这类站点会探测出 49 个候选，不排序的话用户要在噪声里挑。
+  candidates.sort(function (a, b) {
+    const scoreOf = function (c) {
+      if (c.verified === true && (c.itemCount || 0) > 0) return 0; // 已验证有内容
+      if (c.from === 'self') return 0;                             // URL 本身就是 feed
+      if (c.itemCount == null) return 1;                           // 还没验证
+      if ((c.itemCount || 0) > 0) return 1;
+      return 2;                                                    // 验证了但没内容
+    };
+    const sa = scoreOf(a);
+    const sb = scoreOf(b);
+    if (sa !== sb) return sa - sb;
+    return (b.itemCount || 0) - (a.itemCount || 0);
+  });
+  // 上限 12 个：再多用户也选不过来，前端还要折叠（D3）
+  const total = candidates.length;
+  const capped = candidates.slice(0, 12);
+
+  if (!capped.length) {
     if (fetchError) {
       const ex = explainFetchError(fetchError);
       return {
@@ -736,16 +949,20 @@ export async function discoverFeeds(inputUrl, opts) {
       ok: false, input: str(inputUrl, 2000), url: target, candidates: [],
       note: '',
       reason: '这个网站没有暴露 RSS/Atom 订阅地址',
-      advice: '常见路径（/feed、/rss、/feed.xml 等）都没有找到。'
-        + '如果知道订阅地址，可以直接填；也可以换一个提供 RSS 的站点。',
+      advice: sawSpaShell
+        // SPA 站点要单独说明：不是我们没找，是这个页面的内容根本不在 HTML 里
+        ? '这个网站的首页内容是用 JavaScript 动态加载的，我们读不到它的页面结构，'
+          + '所以找不到订阅入口。如果知道具体的订阅地址（或者某个频道页的地址），可以直接填进来。'
+        : '常见路径（/feed、/rss、/feed.xml 等）都没有找到。'
+          + '如果知道订阅地址，可以直接填；也可以换一个提供 RSS 的站点。',
       elapsedMs: Date.now() - started,
     };
   }
 
   const note = probed > 0
     ? '页面上没有声明订阅地址，下面的候选是从常见路径探测出来的。'
-    : (candidates.length > 1
-      ? '找到 ' + candidates.length + ' 个订阅地址，选一个添加即可。'
+    : (total > 1
+      ? '找到 ' + total + ' 个订阅地址，选一个添加即可。'
       : '找到 1 个订阅地址，确认后即可添加。');
 
   return {
@@ -753,7 +970,9 @@ export async function discoverFeeds(inputUrl, opts) {
     input: str(inputUrl, 2000),
     url: target,
     pageTitle: pageTitle,
-    candidates: candidates,
+    candidates: capped,
+    // 被截掉的候选数：前端据此显示「还有 N 个候选」而不是假装只有这些
+    hiddenCount: Math.max(0, total - capped.length),
     note: note,
     reason: '', advice: '',
     elapsedMs: Date.now() - started,

@@ -6,7 +6,7 @@
 import { parseFeed } from './rss.js';
 import { fetchJSON, fetchText, log, pool } from './util.js';
 import {
-  FEED_FETCH_TIMEOUT_MS, listEnabledFeeds, recordFeedHealth,
+  FEED_FETCH_TIMEOUT_MS, loadFeedsDetailed, recordFeedHealth,
 } from './sources.js';
 
 /**
@@ -15,18 +15,29 @@ import {
  *
  * 健康度回写是「附加动作」：它失败绝不影响 items 的返回，
  * 所以整段包在 try/catch 里，且放在 items 已经组装完之后。
+ *
+ * 三种情况必须分清（曾经混为一谈，导致「禁用」开关失效）：
+ *   ① 配置读到了，但用户把源全禁用了 → **尊重**，一个都不抓
+ *      （内置源只能禁用不能删除，所以「全禁用」是合法且唯一的关闭手段）
+ *   ② 配置读不到 / 损坏 → 从 sources.json 兜底推导
+ *   ③ 调用方显式传 config.rss 且配置读不到 → 用调用方给的
+ * 判断依据是 loadFeedsDetailed() 的 _source，不是「feeds 数组空不空」。
  */
 export async function collectRSS(config, options) {
   const opt = options || {};
-  // config.rss 只作为兜底（老调用方直接传 sources.json 时仍能工作）
-  let feeds = [];
+  let detail = null;
   try {
-    feeds = listEnabledFeeds();
+    detail = loadFeedsDetailed();
   } catch (e) {
     log('  RSS 源配置读取失败，回退到 sources.json：' + e.message);
-    feeds = [];
+    detail = null;
   }
-  if (!feeds.length && Array.isArray(config && config.rss)) {
+
+  // 只有「配置确实读不到」时才考虑兜底；配置读到了就以它为准（哪怕全禁用）
+  const configMissing = !detail || detail._source !== 'file';
+  let feeds = detail ? detail.feeds.filter(function (f) { return f.enabled !== false; }) : [];
+
+  if (!feeds.length && configMissing && Array.isArray(config && config.rss)) {
     feeds = config.rss.map(function (f, i) {
       return {
         id: 'legacy-' + i,
@@ -39,7 +50,11 @@ export async function collectRSS(config, options) {
       };
     });
   }
+
   if (!feeds.length) {
+    if (detail && detail._source === 'file' && detail.feeds.length) {
+      log(`  RSS 已全部禁用（${detail.feeds.length} 个源），本次跳过 RSS 采集`);
+    }
     return { items: [], errors: [], feedStats: [] };
   }
 
@@ -262,28 +277,30 @@ const HN_GENERIC_WORDS = new Set([
   'code review', 'linter', 'formatter', 'distributed', 'compiler', 'devops',
 ]);
 
+/** 一个词能不能拿去搜 HN（英文、够短、够长、不是泛词） */
+function isUsableHNWord(w) {
+  const s = String(w || '').trim().toLowerCase();
+  if (!s) return false;
+  if (/[\u4e00-\u9fff]/.test(s)) return false;          // 中文搜不到
+  if (s.split(/\s+/).length > 2) return false;           // 太长的短语命中率低
+  if (s.length < 3) return false;                        // 单/双字母没有意义
+  if (HN_GENERIC_WORDS.has(s)) return false;             // 泛词会捞回无关热帖
+  return true;
+}
+
 export function deriveHNQueries(domainsCfg, limit) {
-  const max = Math.min(12, Math.max(1, Number(limit) || 6));
   const cfg = domainsCfg && Array.isArray(domainsCfg.domains) ? domainsCfg : null;
   if (!cfg) return [];
 
-  const isUsable = function (w) {
-    const s = String(w || '').trim().toLowerCase();
-    if (!s) return false;
-    if (/[\u4e00-\u9fff]/.test(s)) return false;          // 中文搜不到
-    if (s.split(/\s+/).length > 2) return false;           // 太长的短语命中率低
-    if (s.length < 3) return false;                        // 单/双字母没有意义
-    if (HN_GENERIC_WORDS.has(s)) return false;             // 泛词会捞回无关热帖
-    return true;
-  };
-
-  // 每个领域一组候选，组内按词长降序，最多留 3 个
+  // 每个启用领域先各分一个词（保底），剩余额度再按轮转补第二个、第三个。
+  // 关键：max 不能小于「启用领域数」，否则后面的领域永远轮不到——
+  // 用户自建领域默认排在最后，会被永久饿死（C2）。
   const buckets = [];
   for (const d of cfg.domains) {
     if (d.enabled === false) continue;
     const words = []
       .concat(d.classify && d.classify.strong ? d.classify.strong : [])
-      .filter(isUsable)
+      .filter(isUsableHNWord)
       .sort(function (a, b) { return String(b).length - String(a).length; });
     const own = [];
     for (const w of words) {
@@ -294,6 +311,10 @@ export function deriveHNQueries(domainsCfg, limit) {
     }
     if (own.length) buckets.push({ domain: d.id, words: own });
   }
+
+  const requested = Number(limit);
+  // 至少覆盖「有可用词的领域数」；用户显式要更多时才给更多
+  const max = Math.min(24, Math.max(buckets.length, Number.isFinite(requested) && requested > 0 ? requested : 0, 1));
 
   // 轮转取词：每轮每个领域出一个，直到凑满 max
   const out = [];
@@ -316,6 +337,27 @@ export function deriveHNQueries(domainsCfg, limit) {
     if (round > 20) break;
   }
   return out;
+}
+
+/**
+ * 一次采集实际要用几个搜索词。
+ *
+ * 默认值不能小于「启用且有可用词的领域数」——否则保底逻辑被这个数字重新压死。
+ * 配置里写了 searchQueryCount 时取「配置值」和「领域数」的较大者：
+ * 用户写 6 但启用了 8 个领域，就按 8 跑，并在日志里说明为什么放大了。
+ */
+export function resolveHNQueryCount(domainsCfg, configured) {
+  const cfg = domainsCfg && Array.isArray(domainsCfg.domains) ? domainsCfg : null;
+  const enabledDomains = cfg
+    ? cfg.domains.filter(function (d) {
+      return d.enabled !== false
+        && Array.isArray(d.classify && d.classify.strong)
+        && d.classify.strong.some(isUsableHNWord);
+    }).length
+    : 0;
+  const asked = Number(configured);
+  const base = Number.isFinite(asked) && asked > 0 ? Math.round(asked) : 6;
+  return Math.min(24, Math.max(base, enabledDomains));
 }
 
 /**

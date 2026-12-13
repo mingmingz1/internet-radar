@@ -12,7 +12,7 @@ import {
   writeJSON,
 } from './lib/util.js';
 import { collectGitHub } from './lib/github.js';
-import { collectHN, collectRSS, deriveHNQueries } from './lib/feeds.js';
+import { collectHN, collectRSS, deriveHNQueries, resolveHNQueryCount } from './lib/feeds.js';
 import { fetchSelected } from './lib/aihot.js';
 import { buildEdition } from './lib/curate.js';
 import { deriveModulesConfig, deriveGithubQueries, loadDomains } from './lib/domains.js';
@@ -164,14 +164,22 @@ async function runOnce(started, date) {
   // HN 搜索词（契约 P0）：配置里显式写了 searchQueries 就用它；
   // 没写时从 domains.json 的英文分类词派生——用户建了新领域，HN 也能按新领域搜。
   // 派生结果是「本次采集生效」，不写回配置文件（用户显式配过的不该被覆盖）。
+  //
+  // 词数不能小于「启用领域数」：否则保底逻辑被这个数字重新压死，
+  // 排在最后面的用户自建领域永远轮不到（C2）。resolveHNQueryCount 负责这个放大。
   try {
     config.hn = config.hn || {};
+    const domains = loadDomains();
     const configured = Array.isArray(config.hn.searchQueries) ? config.hn.searchQueries.filter(Boolean) : [];
     if (!configured.length && config.hn.deriveFromDomains !== false) {
-      const derived = deriveHNQueries(loadDomains(), config.hn.searchQueryCount || 6);
+      const count = resolveHNQueryCount(domains, config.hn.searchQueryCount);
+      const derived = deriveHNQueries(domains, count);
       if (derived.length) {
         config.hn.searchQueries = derived;
-        log(`  HN 搜索词从领域派生：${derived.map(function (q) { return q.q; }).join(' / ')}`);
+        const asked = Number(config.hn.searchQueryCount) || 6;
+        log(`  HN 搜索词从领域派生：${derived.length} 组`
+          + (derived.length > asked ? `（配置写的是 ${asked}，已按启用领域数放大到 ${derived.length}）` : '')
+          + `：${derived.map(function (q) { return q.q; }).join(' / ')}`);
       }
     } else if (configured.length) {
       log(`  HN 搜索词来自配置：${configured.length} 组`);
