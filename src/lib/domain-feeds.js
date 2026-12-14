@@ -22,6 +22,7 @@ import { CONFIG_DIR, fetchText, log, readJSON, writeJSON } from './util.js';
 import { normalizeFeedUrl, loadFeeds, addFeed, feedBelongsTo } from './sources.js';
 import { getDomain } from './domains.js';
 import { parseFeed } from './rss.js';
+import { isWithinFeedWindow } from './feeds.js';
 
 export const DOMAIN_FEEDS_FILE = path.join(CONFIG_DIR, 'domain-feeds.json');
 export const DOMAIN_FEEDS_VERSION = 1;
@@ -118,11 +119,22 @@ function toFeed(input) {
   const url = normalizeFeedUrl(f.url);
   if (!url) return null;
   const count = Number(f.itemCount);
+  const recent = Number(f.recentCount);
   return {
     name: str(f.name, 60) || hostOf(url),
     url: url,
     verified: f.verified === true,
+    // itemCount = 源里总共有多少条；recentCount = 采集窗口（14 天）内有多少条。
+    //
+    // 契约 3.2：界面上必须让用户看到「近 14 天 N 条」，因为 itemCount 会骗人——
+    // ScienceDaily 地球科学源内有 60 条，但 14 天内只有 10 条，用户订了
+    // 只会收到 10 条。只显示 60 就是假承诺。
+    //
+    // recentCount 缺失（旧配置 / 还没验证过）时记 0，前端据此显示「未知」而不是 0，
+    // 避免把「还没测」说成「一条都没有」。
     itemCount: Number.isFinite(count) && count > 0 ? Math.round(count) : 0,
+    recentCount: Number.isFinite(recent) && recent >= 0 ? Math.round(recent) : 0,
+    recentKnown: Number.isFinite(recent) && recent >= 0,
     note: str(f.note, 120),
     // lastCheck / lastError（C5）：记录「上次什么时候检查过、那次为什么没通过」。
     // 这两个字段必须进白名单，否则写回后再读就被过滤掉，等于没记
@@ -634,6 +646,9 @@ export function suggestFeedsForDomain(domain) {
       name: f.name,
       url: f.url,
       itemCount: f.itemCount,
+      // 契约 3.2：把「近 14 天 N 条」一起给前端，否则界面只能显示源内总数（会骗人）
+      recentCount: f.recentCount,
+      recentKnown: f.recentKnown === true,
       verified: f.verified === true,
       alreadyAdded: ownedUrls.has(f.url.toLowerCase()),
       note: f.note,
@@ -811,19 +826,26 @@ export async function verifyDomainFeeds(opts) {
       if (!items.length) {
         results.push({
           domain: u.domain, name: u.feed.name, url: u.feed.url,
-          ok: false, itemCount: 0, ms: ms,
+          ok: false, itemCount: 0, recentCount: 0, ms: ms,
           reason: '能打开，但没有解析出任何条目',
         });
       } else {
+        // 契约 3.2：同时算「源内总数」和「采集窗口内条数」。
+        // 窗口口径来自 feeds.js 的 isWithinFeedWindow（唯一来源），
+        // 不在这里另写一个 14*86400000——两份口径迟早漂移，数字又开始骗人。
+        let recentCount = 0;
+        for (const it of items) {
+          if (isWithinFeedWindow(it)) recentCount++;
+        }
         results.push({
           domain: u.domain, name: u.feed.name, url: u.feed.url,
-          ok: true, itemCount: items.length, ms: ms, reason: '',
+          ok: true, itemCount: items.length, recentCount: recentCount, ms: ms, reason: '',
         });
       }
     } catch (e) {
       results.push({
         domain: u.domain, name: u.feed.name, url: u.feed.url,
-        ok: false, itemCount: 0, ms: Date.now() - started,
+        ok: false, itemCount: 0, recentCount: 0, ms: Date.now() - started,
         reason: (e && e.message) || '抓取失败',
       });
     }
@@ -861,11 +883,11 @@ export async function verifyDomainFeeds(opts) {
               if (!r) return f;
               if (r.ok) {
                 updated++;
-                return { ...f, verified: true, itemCount: r.itemCount, lastCheck: today };
+                return { ...f, verified: true, itemCount: r.itemCount, recentCount: r.recentCount, lastCheck: today };
               }
               if (markDead) {
                 updated++;
-                return { ...f, verified: false, itemCount: 0, lastCheck: today };
+                return { ...f, verified: false, itemCount: 0, recentCount: 0, lastCheck: today };
               }
               // 失败但没要求标记死源：保留原值，只记一笔「这次检查没通过」
               keptOnFailure++;

@@ -49,14 +49,17 @@
         "环境监测",
         "生态工程"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "综合地球科学新闻，更新频繁",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -64,8 +67,10 @@
           "url": "https://phys.org/rss-feed/earth-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "地球科学方向的研究进展摘要",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -73,8 +78,10 @@
           "url": "https://www.nature.com/ngeo.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 7,
+          "recentKnown": true,
           "note": "顶刊地球科学，条目少但都是硬研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -82,6 +89,8 @@
           "url": "https://www.geologyin.com/feeds/posts/default",
           "verified": true,
           "itemCount": 25,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "地质与地球科学科普资讯，Blogger 源，更新频繁",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -119,14 +128,17 @@
         "watershed",
         "water quality"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "含水文、洪涝、水资源方向的研究报道",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -134,8 +146,10 @@
           "url": "https://www.nature.com/nclimate.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "气候变化与极端水文事件的研究进展",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -143,8 +157,10 @@
           "url": "https://www.nature.com/natsustain.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "水资源管理与可持续发展相关研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -179,14 +195,17 @@
         "revit",
         "ifc"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Construction Dive",
           "url": "https://www.constructiondive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "建筑与施工行业新闻，偏欧美市场动态",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -194,8 +213,10 @@
           "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 22,
+          "recentKnown": true,
           "note": "材料与结构相关的工程研究报道",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -250,8 +271,10 @@
           "url": "https://www.sciencedaily.com/rss/health_medicine.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 60,
+          "recentKnown": true,
           "note": "综合医学健康新闻，更新频繁",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -259,8 +282,10 @@
           "url": "https://www.nature.com/nm.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "顶刊医学研究，条目少但质量高",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -268,6 +293,8 @@
           "url": "https://www.statnews.com/feed/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "医学与生命科学行业新闻，偏临床与政策",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -304,14 +331,17 @@
         "protein",
         "gene"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Nature 生物技术",
           "url": "https://www.nature.com/nbt.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "生物技术与方法学研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -319,8 +349,10 @@
           "url": "https://phys.org/rss-feed/biology-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "生物学研究进展摘要",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -328,8 +360,10 @@
           "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 19,
+          "recentKnown": true,
           "note": "植物、动物与生态方向的研究报道",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -364,14 +398,17 @@
         "livestock",
         "irrigation scheduling"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 动植物",
           "url": "https://www.sciencedaily.com/rss/plants_animals.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 19,
+          "recentKnown": true,
           "note": "偏作物与土壤科学研究，不含农机与农产品行情",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -379,8 +416,10 @@
           "url": "https://phys.org/rss-feed/biology-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "偏农业生物技术研究，不含农事操作",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -413,14 +452,17 @@
         "nanotechnology",
         "composite"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 工程材料",
           "url": "https://www.sciencedaily.com/rss/matter_energy.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 22,
+          "recentKnown": true,
           "note": "材料、能源与工程方向的研究报道",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -428,8 +470,10 @@
           "url": "https://www.nature.com/nmat.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "顶刊材料科学研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -437,8 +481,10 @@
           "url": "https://www.nature.com/natrevmats.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "材料领域综述文章，适合了解大方向",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -469,14 +515,17 @@
         "polymer",
         "cheminformatics"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Phys.org 化学",
           "url": "https://phys.org/rss-feed/chemistry-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "化学研究进展摘要",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -484,8 +533,10 @@
           "url": "https://www.nature.com/nchem.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 6,
+          "recentKnown": true,
           "note": "顶刊化学研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -523,14 +574,17 @@
         "astrophysics",
         "photonics"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Phys.org 物理",
           "url": "https://phys.org/rss-feed/physics-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "物理学研究进展摘要",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -538,8 +592,10 @@
           "url": "https://www.nature.com/nphys.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "顶刊物理研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -547,8 +603,10 @@
           "url": "https://www.sciencedaily.com/rss/space_time.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 26,
+          "recentKnown": true,
           "note": "天体物理与宇宙学方向",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -607,8 +665,10 @@
           "url": "https://www.nature.com/natmachintell.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "AI 方向学术研究，偏方法论",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -616,8 +676,10 @@
           "url": "https://www.technologyreview.com/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "科技产业评论，含 AI 议题",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -648,12 +710,15 @@
         "online retail",
         "marketplace seller"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Retail Dive",
           "url": "https://www.retaildive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "零售行业新闻，含电商与渠道动态",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -663,6 +728,8 @@
           "url": "https://www.modernretail.co/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "品牌与电商零售的商业模式报道",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -672,6 +739,8 @@
           "url": "https://digiday.com/feed/",
           "verified": true,
           "itemCount": 15,
+          "recentCount": 15,
+          "recentKnown": true,
           "note": "数字营销与电商渠道行业新闻",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -699,12 +768,15 @@
         "dashboard",
         "infographic"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "FlowingData",
           "url": "https://flowingdata.com/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "数据可视化案例与方法讲解",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -714,6 +786,8 @@
           "url": "https://blog.datawrapper.de/feed/",
           "verified": true,
           "itemCount": 1100,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "可视化工具官方博客，含大量图表实操（历史全量）",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -723,6 +797,8 @@
           "url": "https://www.anychart.com/blog/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 1,
+          "recentKnown": true,
           "note": "图表库实践与可视化案例合集",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -749,12 +825,15 @@
         "pdf generation",
         "document conversion"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "pdf.js 版本发布",
           "url": "https://github.com/mozilla/pdf.js/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "浏览器内 PDF 渲染引擎的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -764,6 +843,8 @@
           "url": "https://github.com/Stirling-Tools/Stirling-PDF/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "自托管 PDF 工具箱的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -773,6 +854,8 @@
           "url": "https://github.com/py-pdf/pypdf/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "Python PDF 库的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -797,16 +880,18 @@
         "database",
         "vector database",
         "storage engine",
-        "sql",
         "key value store",
         "query engine"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Planet PostgreSQL",
           "url": "https://planet.postgresql.org/rss20.xml",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "PostgreSQL 社区博客聚合，偏内核与实践",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -816,6 +901,8 @@
           "url": "https://www.postgresql.org/news.rss",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "PostgreSQL 官方发布与社区公告",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -825,6 +912,8 @@
           "url": "https://blog.jetbrains.com/datagrip/feed/",
           "verified": true,
           "itemCount": 12,
+          "recentCount": 1,
+          "recentKnown": true,
           "note": "数据库工具与 SQL 实践",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -834,6 +923,8 @@
           "url": "https://www.percona.com/blog/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "MySQL / PostgreSQL 运维与性能",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -856,19 +947,21 @@
         "运维",
         "编排",
         "服务网格",
-        "kubernetes",
         "cloud native",
         "container",
         "devops",
         "docker",
         "service mesh"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "CNCF Blog",
           "url": "https://www.cncf.io/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "云原生基金会官方博客，含项目与生态动态",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -878,6 +971,8 @@
           "url": "https://github.com/kubernetes/kubernetes/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 6,
+          "recentKnown": true,
           "note": "Kubernetes 版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -908,12 +1003,15 @@
         "infosec",
         "malware"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Dark Reading",
           "url": "https://www.darkreading.com/rss.xml",
           "verified": true,
           "itemCount": 50,
+          "recentCount": 47,
+          "recentKnown": true,
           "note": "企业安全行业新闻与漏洞动态",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -923,6 +1021,8 @@
           "url": "https://krebsonsecurity.com/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 3,
+          "recentKnown": true,
           "note": "深度安全调查报道",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -932,6 +1032,8 @@
           "url": "https://www.csoonline.com/feed/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "企业安全治理与合规",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -941,9 +1043,11 @@
           "url": "https://grahamcluley.com/feed/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "安全事件评论与周报",
           "lastCheck": "2026-12-14",
-          "lastError": ""
+          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -969,21 +1073,26 @@
         "css framework",
         "web components"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "CSS-Tricks",
           "url": "https://css-tricks.com/feed/",
           "verified": true,
           "itemCount": 15,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "CSS 与前端实践文章",
           "lastCheck": "2026-12-14",
-          "lastError": ""
+          "lastError": "fetch failed"
         },
         {
           "name": "Smashing Magazine",
           "url": "https://www.smashingmagazine.com/feed/",
           "verified": true,
           "itemCount": 40,
+          "recentCount": 5,
+          "recentKnown": true,
           "note": "前端设计与工程深度文章",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -993,6 +1102,8 @@
           "url": "https://frontendfoc.us/rss",
           "verified": true,
           "itemCount": 4,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "前端周报，条目少但精选",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1002,9 +1113,11 @@
           "url": "https://www.bram.us/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "Web 平台新特性与浏览器动态",
           "lastCheck": "2026-12-14",
-          "lastError": ""
+          "lastError": "fetch failed"
         }
       ]
     },
@@ -1024,18 +1137,20 @@
         "手机应用",
         "鸿蒙",
         "android",
-        "ios",
         "mobile app",
         "flutter",
         "react native",
         "app development"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "9to5Mac",
           "url": "https://9to5mac.com/feed/",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 100,
+          "recentKnown": true,
           "note": "iOS / macOS 生态资讯，更新频繁",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1045,6 +1160,8 @@
           "url": "https://9to5google.com/feed/",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 100,
+          "recentKnown": true,
           "note": "Android 生态资讯，更新频繁",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1054,6 +1171,8 @@
           "url": "https://www.androidauthority.com/feed/",
           "verified": true,
           "itemCount": 80,
+          "recentCount": 80,
+          "recentKnown": true,
           "note": "安卓设备与应用资讯",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1063,6 +1182,8 @@
           "url": "https://github.com/flutter/flutter/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "跨端框架版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1089,12 +1210,15 @@
         "video processing",
         "transcoding"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "No Film School",
           "url": "https://nofilmschool.com/feed",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "影视制作与剪辑实践",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1104,6 +1228,8 @@
           "url": "https://www.premiumbeat.com/blog/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "视频制作技巧与素材",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1113,6 +1239,8 @@
           "url": "https://github.com/obsproject/obs-studio/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 1,
+          "recentKnown": true,
           "note": "直播录制软件的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1122,6 +1250,8 @@
           "url": "https://github.com/FFmpeg/FFmpeg/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 6,
+          "recentKnown": true,
           "note": "音视频处理工具链的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1149,12 +1279,15 @@
         "tts",
         "headphone"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "SoundGuys",
           "url": "https://www.soundguys.com/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "耳机与音频设备评测",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1164,6 +1297,8 @@
           "url": "https://www.soundstagehifi.com/index.php?format=feed&type=rss",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "高保真音频设备与听感评测",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1173,6 +1308,8 @@
           "url": "https://www.psaudio.com/blogs/pauls-posts.atom",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 14,
+          "recentKnown": true,
           "note": "音频工程与器材设计随笔",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1198,12 +1335,15 @@
         "data extraction",
         "headless browser"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Apify Blog",
           "url": "https://blog.apify.com/rss/",
           "verified": true,
           "itemCount": 15,
+          "recentCount": 9,
+          "recentKnown": true,
           "note": "网页抓取与自动化实践",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1213,6 +1353,8 @@
           "url": "https://github.com/scrapy/scrapy/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "Python 爬虫框架版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1222,6 +1364,8 @@
           "url": "https://github.com/apify/crawlee/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "抓取库版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1248,21 +1392,26 @@
         "metrics",
         "tracing"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Prometheus Blog",
           "url": "https://prometheus.io/blog/feed.xml",
           "verified": true,
           "itemCount": 61,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "监控系统官方博客，含版本与生态",
           "lastCheck": "2026-12-14",
-          "lastError": ""
+          "lastError": "This operation was aborted"
         },
         {
           "name": "Datadog Blog",
           "url": "https://www.datadoghq.com/blog/index.xml",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 23,
+          "recentKnown": true,
           "note": "可观测性平台官方博客，更新频繁",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1291,12 +1440,15 @@
         "animal care",
         "pet adoption"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Petfood Industry",
           "url": "https://www.petfoodindustry.com/rss",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "宠物食品行业新闻，偏欧美市场",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1306,6 +1458,8 @@
           "url": "https://www.veterinarypracticenews.com/feed/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 15,
+          "recentKnown": true,
           "note": "兽医临床与诊所经营",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1335,12 +1489,15 @@
         "unity",
         "unreal"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "GamesIndustry.biz",
           "url": "https://www.gamesindustry.biz/feed",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 66,
+          "recentKnown": true,
           "note": "游戏产业新闻，偏商业与发行",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1350,6 +1507,8 @@
           "url": "https://www.pcgamer.com/rss/",
           "verified": true,
           "itemCount": 50,
+          "recentCount": 50,
+          "recentKnown": true,
           "note": "PC 游戏资讯与评测，偏消费端",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1359,6 +1518,8 @@
           "url": "https://github.com/godotengine/godot/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 1,
+          "recentKnown": true,
           "note": "开源游戏引擎的版本更新",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1455,8 +1616,10 @@
           "url": "https://lobste.rs/rss",
           "verified": true,
           "itemCount": 25,
+          "recentCount": 25,
+          "recentKnown": true,
           "note": "高信噪比技术社区，偏工程实践",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1464,8 +1627,10 @@
           "url": "https://hnrss.org/frontpage",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "技术圈热榜，覆盖广",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1473,9 +1638,11 @@
           "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "计算技术方向，偏硬件与系统",
-          "lastCheck": "2026-12-13",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -1508,24 +1675,29 @@
         "sensor",
         "pcb"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 半导体",
           "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "芯片与电子工程方向，不含开发板评测",
-          "lastCheck": "2026-12-13",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "IEEE Spectrum 计算",
           "url": "https://spectrum.ieee.org/feeds/topic/computing.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "计算硬件与系统方向",
-          "lastCheck": "2026-12-13",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -1556,23 +1728,28 @@
         "integrated circuit",
         "foundry"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 半导体",
           "url": "https://spectrum.ieee.org/feeds/topic/semiconductors.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "半导体工艺与产业动态",
-          "lastCheck": "2026-12-13",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "This operation was aborted"
         },
         {
           "name": "Nature 材料",
           "url": "https://www.nature.com/nmat.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "半导体材料方向的基础研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -1604,14 +1781,17 @@
         "uav",
         "embodied"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 机器人",
           "url": "https://spectrum.ieee.org/feeds/topic/robotics.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "机器人技术与产业动态",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         }
       ]
@@ -1646,14 +1826,17 @@
         "photovoltaic",
         "battery"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 能源",
           "url": "https://spectrum.ieee.org/feeds/topic/energy.rss",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "能源技术与电网方向",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1661,8 +1844,10 @@
           "url": "https://www.nature.com/nenergy.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "能源领域学术研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -1670,8 +1855,10 @@
           "url": "https://www.nature.com/natsustain.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 2,
+          "recentKnown": true,
           "note": "碳中和与可持续能源相关研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -1702,14 +1889,17 @@
         "gdal",
         "spatial data"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "遥感与地球观测方向的研究报道",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -1717,17 +1907,22 @@
           "url": "https://phys.org/rss-feed/earth-news/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "地球科学方向研究进展",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
           "name": "GIS Geography",
           "url": "https://gisgeography.com/feed/",
-          "itemCount": 10,
-          "note": "GIS 与地理信息",
           "verified": true,
-          "lastCheck": "2026-12-14"
+          "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
+          "note": "GIS 与地理信息",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
         }
       ]
     },
@@ -1768,8 +1963,10 @@
           "url": "https://www.lawnext.com/feed",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "法律科技行业资讯，偏律所与合规工具",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -1813,8 +2010,10 @@
           "url": "https://www.cfodive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "财务负责人视角的行业新闻，偏欧美市场",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -1822,6 +2021,8 @@
           "url": "https://www.accountingtoday.com/feed?rss=true",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "会计行业新闻，偏事务所与准则动态",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1831,6 +2032,8 @@
           "url": "https://www.journalofaccountancy.com/feed",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 9,
+          "recentKnown": true,
           "note": "AICPA 旗下财会资讯，偏实务与准则解读",
           "lastCheck": "2026-12-14",
           "lastError": ""
@@ -1864,14 +2067,17 @@
         "fulfillment",
         "物流"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Supply Chain Dive",
           "url": "https://www.supplychaindive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "供应链行业新闻，偏欧美市场动态",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1879,8 +2085,10 @@
           "url": "https://www.cfodive.com/feeds/news/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "供应链成本与财务视角的补充",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -1915,14 +2123,17 @@
         "curriculum",
         "mooc"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "EdSurge",
           "url": "https://www.edsurge.com/articles_rss",
           "verified": true,
           "itemCount": 50,
+          "recentCount": 11,
+          "recentKnown": true,
           "note": "教育科技行业资讯",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1930,8 +2141,10 @@
           "url": "https://edtechmagazine.com/higher/rss.xml",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 7,
+          "recentKnown": true,
           "note": "高校教育技术实践",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -1939,8 +2152,10 @@
           "url": "https://www.sciencedaily.com/rss/education_learning.xml",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "学习科学与教育研究方向",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -1975,14 +2190,17 @@
         "backend framework",
         "backend"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Baeldung",
           "url": "https://www.baeldung.com/feed",
           "verified": true,
           "itemCount": 12,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "Java/Spring 教程与实践，更新稳定",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -1990,17 +2208,21 @@
           "url": "https://foojay.io/feed/",
           "verified": true,
           "itemCount": 30,
+          "recentCount": 30,
+          "recentKnown": true,
           "note": "Java 社区（原 DZone Java）深度文章",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
           "name": "InfoQ Java",
           "url": "https://feed.infoq.com/java/",
           "verified": true,
-          "itemCount": 4,
+          "itemCount": 3,
+          "recentCount": 3,
+          "recentKnown": true,
           "note": "Java 生态行业动态，条目少但准",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2008,8 +2230,10 @@
           "url": "https://spring.io/blog.atom",
           "verified": true,
           "itemCount": 4,
+          "recentCount": 4,
+          "recentKnown": true,
           "note": "Spring 官方发布与版本说明",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -2044,23 +2268,28 @@
         "版本管理",
         "容器化"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "GitHub Blog",
           "url": "https://github.blog/feed/",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "GitHub 官方产品与工程实践",
-          "lastCheck": "",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "fetch failed"
         },
         {
           "name": "Lobste.rs",
           "url": "https://lobste.rs/rss",
           "verified": true,
           "itemCount": 25,
+          "recentCount": 25,
+          "recentKnown": true,
           "note": "高信噪比技术社区，工具类内容多",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         },
         {
@@ -2068,8 +2297,10 @@
           "url": "https://hnrss.org/frontpage",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "技术圈热榜，新工具常在此首发",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         }
       ]
@@ -2098,14 +2329,17 @@
         "markdown notes",
         "office suite"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "少数派",
           "url": "https://sspai.com/feed",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "中文效率工具与工作流实践",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2113,8 +2347,10 @@
           "url": "https://zapier.com/blog/feeds/latest/",
           "verified": true,
           "itemCount": 25,
+          "recentCount": 25,
+          "recentKnown": true,
           "note": "自动化与办公流程提效",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2122,8 +2358,10 @@
           "url": "https://lifehacker.com/feed/rss",
           "verified": true,
           "itemCount": 100,
+          "recentCount": 100,
+          "recentKnown": true,
           "note": "效率与工具类内容，含办公软件",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -2154,23 +2392,28 @@
         "slidev",
         "powerpoint"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Slidev 版本发布",
           "url": "https://github.com/slidevjs/slidev/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "Markdown 做幻灯片的开源项目动态",
-          "lastCheck": "",
-          "lastError": ""
+          "lastCheck": "2026-12-14",
+          "lastError": "fetch failed"
         },
         {
           "name": "reveal.js 版本发布",
           "url": "https://github.com/hakimel/reveal.js/releases.atom",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 0,
+          "recentKnown": true,
           "note": "HTML 演示框架的版本更新",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2178,8 +2421,10 @@
           "url": "https://sspai.com/feed",
           "verified": true,
           "itemCount": 10,
+          "recentCount": 10,
+          "recentKnown": true,
           "note": "含演示与效率工具的中文实践",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -2204,14 +2449,17 @@
         "multi-agent",
         "llm agent"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/technology/ai/rss/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 14,
+          "recentKnown": true,
           "note": "Google 官方 AI 产品与研究动态",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2219,8 +2467,10 @@
           "url": "https://openai.com/blog/rss.xml",
           "verified": true,
           "itemCount": 1459,
+          "recentCount": 26,
+          "recentKnown": true,
           "note": "OpenAI 官方博客，含 Agent 与工具调用",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2228,8 +2478,10 @@
           "url": "https://www.nature.com/natmachintell.rss",
           "verified": true,
           "itemCount": 8,
+          "recentCount": 8,
+          "recentKnown": true,
           "note": "Agent 方向学术研究",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         }
       ]
@@ -2256,14 +2508,17 @@
         "tech news",
         "daily news"
       ],
+      "weakAliases": [],
       "feeds": [
         {
           "name": "IT之家",
           "url": "https://www.ithome.com/rss/",
           "verified": true,
           "itemCount": 60,
+          "recentCount": 60,
+          "recentKnown": true,
           "note": "中文科技资讯，更新频繁",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2271,8 +2526,10 @@
           "url": "https://techcrunch.com/feed/",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "国际科技产业新闻",
-          "lastCheck": "",
+          "lastCheck": "2026-12-14",
           "lastError": ""
         },
         {
@@ -2280,8 +2537,10 @@
           "url": "https://hnrss.org/frontpage",
           "verified": true,
           "itemCount": 20,
+          "recentCount": 20,
+          "recentKnown": true,
           "note": "技术圈热榜",
-          "lastCheck": "2026-12-13",
+          "lastCheck": "2026-12-14",
           "lastError": "This operation was aborted"
         }
       ]

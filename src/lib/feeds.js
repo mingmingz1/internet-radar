@@ -10,6 +10,46 @@ import {
 } from './sources.js';
 
 /**
+ * 采集窗口：只收最近 N 天的条目（Round 6）。
+ *
+ * 这个常量是「近期条数（recentCount）」口径的**唯一来源**。
+ * 背景：`config/domain-feeds.json` 里的 `itemCount` 是「源内总共有多少条」，
+ * 但采集有 14 天窗口，实际能进来的远少于这个数——ScienceDaily 地球科学
+ * 源内有 60 条，14 天内只有 10 条。用户看到「60 条」会以为订了就能收到 60 条。
+ *
+ * 所以：窗口只在这里定义一次，domain-feeds.js 的 recentCount、
+ * sources.js 的健康度回写都必须调用下面的 `isWithinFeedWindow`，
+ * 绝不允许各写一份 `14 * 86400000`——两份口径迟早会漂移，
+ * 界面上的数字就又开始骗人了。
+ */
+export const FEED_WINDOW_DAYS = 14;
+export const FEED_WINDOW_MS = FEED_WINDOW_DAYS * 86400000;
+
+/** 窗口起点（毫秒时间戳）。now 可注入，便于测试固定时钟 */
+export function feedWindowCutoff(now) {
+  const t = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  return t - FEED_WINDOW_MS;
+}
+
+/**
+ * 一条 feed 条目是否落在采集窗口内。
+ *
+ * **没有日期字段（或日期解析不了）的条目计入窗口**——这是刻意的乐观策略：
+ *   · 采集侧原来就是 `!it.publishedAt || ...`（无日期保留），行为一致；
+ *   · 如果反过来「无日期 = 不算近期」，那么所有不写 pubDate 的源
+ *     （不少中文 RSS 就是这样）在界面上会显示「近 14 天 0 条」，
+ *     用户以为订了收不到，实际每天都能收到——那才是真的骗人。
+ *   无法判断时宁可乐观，注释与测试都锁定这条策略。
+ */
+export function isWithinFeedWindow(item, now) {
+  const raw = item && item.publishedAt;
+  if (!raw) return true;
+  const t = Date.parse(raw);
+  if (!Number.isFinite(t)) return true;
+  return t >= feedWindowCutoff(now);
+}
+
+/**
  * 采集所有启用的 RSS 源。
  * 返回 { items, errors }（契约第二节的统一接口）。
  *
@@ -71,10 +111,10 @@ export async function collectRSS(config, options) {
         module: feed.domain || '',
         weight: feed.weight,
       });
-      // 只保留最近 14 天，并按发布时间倒序截断，避免历史长库刷屏
-      const cutoff = Date.now() - 14 * 86400000;
+      // 只保留最近 14 天，并按发布时间倒序截断，避免历史长库刷屏。
+      // 窗口判断统一走 isWithinFeedWindow（口径的唯一定义处，见文件顶部）。
       items = items
-        .filter((it) => !it.publishedAt || Date.parse(it.publishedAt) >= cutoff)
+        .filter((it) => isWithinFeedWindow(it))
         .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0))
         .slice(0, feed.limit || 25);
 

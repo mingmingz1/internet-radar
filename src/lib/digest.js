@@ -162,6 +162,39 @@ function fmtNum(n) {
  * 为什么不直接 truncate：截断会把句子从中间切断（「来自 IT之家，IT之家 12 月 13 日消息，
  * 漫步者旗下…」），读起来像坏了。取完整首句至少是通顺的。
  */
+/**
+ * 剥掉中文资讯稿开头那些「什么也没说」的套话（Round 6，契约 3.1）。
+ *
+ * 真实样本（IT之家）：
+ *   「IT之家 12 月 13 日消息，漫步者旗下 HECATE G2 MAX…」
+ *     ↑ 这 15 个字占掉了 why 的前半段，信息量为零
+ *   「据《EVE Online》官网于 12 月 11 日发布的安全公告，…」
+ *     ↑ 「据…公告，」这种引导语同样可以去掉
+ *
+ * 注意只剥**开头**，不碰正文中间的同形文本——否则会把「该公司 12 月 13 日
+ * 宣布…」这类真实信息也切掉。
+ */
+function stripBoilerplate(text) {
+  let s = String(text || '').trim();
+  const patterns = [
+    // 「IT之家 12 月 13 日消息，」/「快科技 12 月 13 日消息，」——来源名 + 日期 + 消息
+    /^[^\s，。]{1,12}\s*\d{1,2}\s*月\s*\d{1,2}\s*日\s*消息[，,]\s*/,
+    // 「12 月 13 日消息，」——没有来源名的纯日期套话
+    /^\d{1,2}\s*月\s*\d{1,2}\s*日\s*消息[，,]\s*/,
+    // 「2026 年 12 月 13 日消息，」
+    /^\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日\s*消息[，,]\s*/,
+    // 「原标题：」「摘要：」「导语：」
+    /^(?:原标题|摘要|导语|编者按)\s*[：:]\s*/,
+    // 「据…报道，」「据…消息，」——引导语后跟逗号
+    /^据[^，。]{2,30}?(?:报道|消息|公告|通报|介绍)[，,]\s*/,
+  ];
+  for (const re of patterns) {
+    const next = s.replace(re, '');
+    if (next !== s && next.trim()) s = next.trim();
+  }
+  return s;
+}
+
 function firstSentence(text, max) {
   let s = String(text || '')
     // 摘要里混进 HTML 实体转义的 URL（https:&#x2F;&#x2F;...）时，整段都是噪声，直接丢弃
@@ -171,11 +204,31 @@ function firstSentence(text, max) {
     .replace(/(^|[，、,（(\s])News\s*热议/g, '$1Hacker News 热议')
     .replace(/\s+/g, ' ')
     .trim();
+  s = stripBoilerplate(s);
   if (!s) return '';
   const limit = max || 80;
   const cut = s.search(/[。！？!?]/);
   let one = cut > 0 && cut < limit ? s.slice(0, cut + 1) : s;
-  if (one.length > limit) one = one.slice(0, limit - 1) + '…';
+  if (one.length > limit) {
+    // 契约 3.1：截断必须落在句读边界，绝不能出现「业…」这种半个词。
+    // 优先在最后一个逗号/分号处断；找不到就在最后一个空格处断；
+    // 都没有才硬切，且切点前至少要留下 60% 的内容，避免切得太碎。
+    const slice = one.slice(0, limit);
+    const punct = Math.max(
+      slice.lastIndexOf('，'), slice.lastIndexOf('、'), slice.lastIndexOf('；'),
+      slice.lastIndexOf(','), slice.lastIndexOf(';'), slice.lastIndexOf('：'),
+    );
+    if (punct >= Math.floor(limit * 0.5)) {
+      one = slice.slice(0, punct).replace(/[，、,；;：:\s]+$/, '') + '…';
+    } else {
+      const space = slice.lastIndexOf(' ');
+      if (space >= Math.floor(limit * 0.5)) {
+        one = slice.slice(0, space).replace(/[，、,；;：:\s]+$/, '') + '…';
+      } else {
+        one = slice.slice(0, limit - 1) + '…';
+      }
+    }
+  }
 
   // 截断可能把嵌套括号切成半个（上游的 summaryZh 是「…（Hacker News 热议（197 分），142 条讨论）」，
   // 外层括号还没闭合就被切掉了）。这里做配平：多出来的开括号连同它后面的内容一起丢掉。
@@ -262,7 +315,20 @@ export function whyOf(item) {
       if (desc && !/未提供摘要/.test(desc)) {
         bits.push(src && desc.indexOf(src) === -1 ? desc + '（来自 ' + src + '）' : desc);
       } else if (src) {
-        bits.push('来自 ' + src);
+        // 契约 3.1：不能退化成「来自 X。」——那等于什么都没说。
+        //
+        // 实测：真实日报 80 条里有 30 条所有描述字段全空（OSCHINA / Product Hunt /
+        // IT之家 / 掘金 的部分条目上游就没给摘要）。这种时候标题本身是唯一
+        // 有信息量的东西，用它比报个来源名有用得多。
+        // 标题也空（极端情况）时退到「该来源今天有新内容」，仍然比「来自 X。」有信息量。
+        const title = String(it.title || '').trim();
+        if (title) {
+          bits.push('「' + firstSentence(title, 40) + '」' + (src ? '（' + src + '）' : ''));
+        } else if (src) {
+          bits.push(src + ' 今天有新内容');
+        } else {
+          bits.push('今天新收录的内容');
+        }
       }
     } else if (it.source && !bits.some(function (b) { return b.indexOf(it.source) !== -1; })) {
       bits.push('来自 ' + it.source);

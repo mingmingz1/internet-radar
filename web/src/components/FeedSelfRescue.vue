@@ -362,9 +362,22 @@ defineExpose({ runDiscover, loadRelated });
             <span class="fm-cand-body">
               <span class="fm-cand-title">
                 {{ f.name }}
-                <span v-if="f.itemCount" class="badge ok">{{ f.itemCount }} 条</span>
+                <!-- 契约 3.2：显示「近 14 天 N 条」，因为 itemCount（源内总数）会骗人。
+                     ScienceDaily 源内 60 条，14 天内只有 10 条，只显示 60 就是假承诺。 -->
+                <span v-if="f.recentKnown" class="badge" :class="f.recentCount > 0 ? 'ok' : 'warn'">
+                  近 14 天 {{ f.recentCount }} 条
+                </span>
+                <span v-else-if="f.itemCount" class="badge muted">{{ f.itemCount }} 条</span>
               </span>
               <span class="fm-cand-url">{{ f.url }}</span>
+              <!-- 近 14 天 0 条必须明说「可能已停更」，否则用户订了个死源还以为正常。
+                   实测：6 个 IEEE Spectrum 源都是源内有 30 条但 14 天内 0 条。 -->
+              <span v-if="f.recentKnown && f.recentCount === 0" class="fm-cand-note">
+                这个源最近 14 天没有新内容，可能已停更；先订上也不影响，收不到再换。
+              </span>
+              <span v-else-if="f.recentKnown && f.itemCount > f.recentCount" class="fm-cand-note">
+                源内共 {{ f.itemCount }} 条，按 14 天窗口采集
+              </span>
               <span v-if="f.note" class="fm-cand-note">{{ f.note }}</span>
             </span>
           </label>
