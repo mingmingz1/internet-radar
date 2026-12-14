@@ -287,6 +287,39 @@ GitHub 上中文仓库名极少，「岩土工程」直接搜命中率接近零�
 > 现实样本：`config/keywords.json` 里有一条 `"Domain Drive Design"`（`Domain-Driven Design` 的拼写错误），
 > 跑了多轮从未命中，且没有任何机制告诉用户。这就是缺归因的代价。
 
+### 4.5 「这个领域没有预置资讯源」——不能只给提示，要给出口
+
+领域推荐源（Round 4）能覆盖 26 个领域，但**永远覆盖不全**。用户建一个冷门领域时，
+空态不能只说「暂时没有预置源」，必须给可操作的下一步。
+
+**实测数据（2026-12-13，20 个垂直行业网站）**：`discoverFeeds`（贴网址自动发现 RSS）
+命中率 **8/20 = 40%**。
+
+| 结果 | 站点 |
+|---|---|
+| ✅ 成功（8） | journalofaccountancy / petfoodindustry / geologyin / statnews / accountingtoday / gamesindustry / constructiondive / supplychaindive |
+| ❌ 无 RSS（5） | asce.org / law.com / shopify.com/blog / ecommercebytes / geolsoc.org.uk |
+| ❌ 403 反爬（5） | medscape / engineering.com / medicalnewstoday / abovethelaw / gamedeveloper |
+| ❌ 其他（2） | geotimes（523）/ petbusiness（域名不存在） |
+
+**这个数字决定了设计**：光靠 discover 不够，6 成用户贴了网址还是失败。所以空态必须是三层：
+
+1. **贴网址自动发现**（内嵌，不跳转）——覆盖 40%
+2. **从相近领域借源**——冷门领域往往有相邻的热门领域（跨境电商 → retail / logistics）
+3. **只有 GitHub 也能用**——兜底不残废
+
+**失败也必须给出路**，不能停在「失败了」：
+
+| 失败类型 | 必须给的下一步 |
+|---|---|
+| 403 / 429 | 「网站拒绝自动访问，搜『网站名 + RSS』找到地址粘贴进来」 |
+| 无 RSS | 「试试它的 /news 或 /blog 子页面」 |
+| 404 | 「网址不存在，检查拼写」 |
+| 5xx | 「对方服务器出错，稍后再试」 |
+| 超时 | 「检查网络或网址」 |
+
+**判断标准**：用户在任何一步失败后，都必须知道**下一步该做什么**，而不是回到起点。
+
 ---
 
 ## 五、场景级验收（每轮迭代的准入门槛）
