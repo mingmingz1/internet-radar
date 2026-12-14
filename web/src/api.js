@@ -152,6 +152,10 @@ export const api = {
   testFeed: function (id) { return req('/feeds/' + encodeURIComponent(id) + '/test', { method: 'POST', body: {} }); },
   /** 把内置源恢复到出厂默认（名称 / 归属领域 / 上限），保留用户的启用禁用选择 */
   restoreFeeds: function () { return req('/feeds/restore', { method: 'POST', body: {} }); },
+  /** 健康度总览：{ total, enabled, ok, failing, unknown, disabled, statusOf } */
+  feedHealth: function () { return req('/feeds/health'); },
+  /** 批量重新验证（「重新验证全部」）：{ total, ok, failing, results[], overview } */
+  verifyAllFeeds: function (body) { return req('/feeds/verify-all', { method: 'POST', body: body || {} }); },
 
   /* ---------- 每日简报 ---------- */
   /** 不带 date：返回 { dates, latest, today, aiReady, digest } */
@@ -181,6 +185,19 @@ export const api = {
   /** 重新验证推荐源配置里所有源的可用性（维护用，防配置腐烂） */
   verifyDomainFeeds: function (body) { return req('/domain-feeds/verify', { method: 'POST', body: body || {} }); },
   domainFeeds: function () { return req('/domain-feeds'); },
+  /**
+   * 相近领域借源（Round 5 空态第 ② 步）。
+   * 传已保存领域 id，或草稿的 name/desc。
+   * 返回 { matched, family, familyLabel, hint, items:[{domain,label,feeds[],why}] }
+   */
+  relatedDomains: function (draft) {
+    const d = draft || {};
+    let u = '/domains/related?';
+    if (d.id) u += 'id=' + encodeURIComponent(d.id);
+    else u += 'name=' + encodeURIComponent(d.name || '');
+    if (d.desc) u += '&desc=' + encodeURIComponent(d.desc);
+    return req(u);
+  },
 
   /* ---------- HN 搜索词派生 ---------- */
   hnQueries: function (limit) { return req('/hn/queries' + (limit ? '?limit=' + limit : '')); }

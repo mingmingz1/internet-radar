@@ -148,14 +148,29 @@ try {
   ok('★「岩土工程」匹配到 earth', r1.matched === 'earth', r1.matched + ' / ' + r1.matchedBy);
   ok('★「岩土工程」的 matchedBy 是中文别名（不是内部 id）',
     /^alias:/.test(r1.matchedBy) && /[\u4e00-\u9fff]/.test(r1.matchedBy), r1.matchedBy);
-  ok('★「岩土工程」拿到了 3 个源（配置里 earth 就是 3 个）',
-    r1.feeds.length === 3, String(r1.feeds.length));
+
+  // 数量与顺序**从配置推导**，不写死 3 个 / [60,30,8]。
+  // 写死的代价：Round 5 给 earth 补了一个实测源，这两条就红了——
+  // 红的是「数据变了」，不是「功能坏了」。而真正要验的是
+  // 「推荐结果 = 配置里这个映射的源，一个不多一个不少、顺序不变」。
+  const earthCfg = M.loadDomainFeeds().mappings.find(function (m) { return m.domain === 'earth'; });
+  ok('前置：配置里 earth 至少有 3 个源（否则下面的顺序断言在短数组上恒真）',
+    !!earthCfg && earthCfg.feeds.length >= 3, String(earthCfg && earthCfg.feeds.length));
+  ok('★「岩土工程」拿到的源数与配置一致（配置里 earth 有几个就给几个）',
+    r1.feeds.length === earthCfg.feeds.length,
+    r1.feeds.length + ' vs ' + earthCfg.feeds.length);
   ok('每个推荐源都带真实条目数（全部 > 0）',
     r1.feeds.filter(function (f) { return !(f.itemCount > 0); }).length === 0,
     JSON.stringify(r1.feeds.map(function (f) { return f.itemCount; })));
-  ok('推荐源顺序与配置一致（60 / 30 / 8）',
-    JSON.stringify(r1.feeds.map(function (f) { return f.itemCount; })) === JSON.stringify([60, 30, 8]),
-    JSON.stringify(r1.feeds.map(function (f) { return f.itemCount; })));
+  ok('★ 推荐源顺序与配置一致（itemCount 序列逐个对上）',
+    JSON.stringify(r1.feeds.map(function (f) { return f.itemCount; }))
+      === JSON.stringify(earthCfg.feeds.map(function (f) { return f.itemCount; })),
+    JSON.stringify(r1.feeds.map(function (f) { return f.itemCount; }))
+      + ' vs ' + JSON.stringify(earthCfg.feeds.map(function (f) { return f.itemCount; })));
+  ok('★ 推荐源 URL 与配置完全一致（不是另外凑的一批）',
+    JSON.stringify(r1.feeds.map(function (f) { return f.url; }))
+      === JSON.stringify(earthCfg.feeds.map(function (f) { return f.url; })),
+    JSON.stringify(r1.feeds.map(function (f) { return f.url; })));
   ok('返回了 verifiedAt（界面要显示「最后验证」）', /^\d{4}-\d{2}-\d{2}$/.test(r1.verifiedAt),
     r1.verifiedAt);
 
@@ -213,9 +228,25 @@ try {
 
   /* ================= 3. 匹配不到 ================= */
   section('3. 匹配不到：空数组 + 人话说明（不能装成功）');
+  //
+  // ⚠️ Round 5 改动：原用例拿「跨境电商」「宠物殡葬」当「一定匹配不到」的样本，
+  // 但 Round 5 正是要给这两个领域补专属源（PM 的核心诉求）。
+  // 写死具体领域名 = 把测试绑在配置快照上，配置一改就红，而红的是数据不是行为。
+  // 改成：先**从配置推导**一个确实不在任何别名里的名字（保证真的匹配不到），
+  // 再断言空态行为。这样配置怎么长，这条都验的是「匹配不到时怎么表现」。
 
-  const rNone = M.suggestFeedsForDomain({ id: 'd-t5', name: '跨境电商', desc: '选品、独立站' });
-  ok('★「跨境电商」匹配不到（配置里确实没有这个领域）',
+  const cfgForNone = M.loadDomainFeeds();
+  const allAliasText = cfgForNone.mappings.map(function (m) {
+    return (m.aliases || []).concat(m.weakAliases || []).join(' ');
+  }).join(' ').toLowerCase();
+  // 【合成数据】这些名字是脚本编的，不对应任何真实领域；用来保证「匹配不到」这个前提成立。
+  const FAKE_NAMES = ['殡葬服务', '民宿旅游', '咖啡烘焙', '花卉园艺'];
+  const noneName = FAKE_NAMES.filter(function (n) { return allAliasText.indexOf(n.toLowerCase()) === -1; })[0];
+  ok('前置：确实能构造出一个配置里没有的领域名（否则下面的空态断言恒真）',
+    !!noneName, JSON.stringify(FAKE_NAMES));
+
+  const rNone = M.suggestFeedsForDomain({ id: 'd-t5', name: noneName, desc: '完全不相关的行业' });
+  ok('★「' + noneName + '」匹配不到（配置里确实没有这个领域）',
     rNone.matched === '', rNone.matched + ' / ' + rNone.matchedBy);
   ok('★ 匹配不到时 feeds 是空数组', Array.isArray(rNone.feeds) && rNone.feeds.length === 0,
     JSON.stringify(rNone.feeds));
@@ -226,8 +257,18 @@ try {
   ok('说明文字里不出现内部标识符（d-t5 / earth / alias:）',
     rNone.message.indexOf('d-t5') === -1 && rNone.message.indexOf('alias:') === -1,
     rNone.message);
+  // Round 5：空态必须同时给出「相近领域借源」的数据，否则用户还是没出路。
+  // 契约 4.5 第 ② 步。这里只断言**结构可用**；具体借到了谁由 verify-round5 断言。
+  ok('★ 空态返回 related 数组（第 ② 步「从相近领域借源」的数据源）',
+    Array.isArray(rNone.related), JSON.stringify(rNone.related));
+  ok('★ 空态每个 related 项都带 domain / label / feeds（前端要能直接渲染勾选框）',
+    rNone.related.length === 0 || rNone.related.filter(function (x) {
+      return !x.domain || !x.label || !Array.isArray(x.feeds);
+    }).length === 0, JSON.stringify(rNone.related && rNone.related.map(function (x) { return x.domain; })));
 
-  const rNone2 = M.suggestFeedsForDomain({ id: 'd-t6', name: '宠物殡葬', desc: '' });
+  // 另一个对不上的领域也返回空 + 说明
+  const noneName2 = FAKE_NAMES.filter(function (n) { return n !== noneName; })[0];
+  const rNone2 = M.suggestFeedsForDomain({ id: 'd-t6', name: noneName2, desc: '' });
   ok('另一个对不上的领域也返回空 + 说明', rNone2.feeds.length === 0 && !!rNone2.message,
     rNone2.matched + ' / ' + rNone2.message);
 
@@ -254,7 +295,10 @@ try {
     ['开发环境', '', 'earth', 'devtools'],
     ['环境变量', '', 'earth', 'tech'],
     ['文档处理生态', '', 'earth', 'office'],
-    ['图表生态', '', 'earth', 'tech'],
+    // Round 5：图表 / 可视化 已从 tech 的强别名移交给专属的 dataviz 映射
+    // （否则「数据可视化」同分时靠配置顺序裁决，顺序一变就回到老 bug）。
+    // 这里仍断言「不能跑到 earth」，并把期望从 tech 改成 dataviz。
+    ['图表生态', '', 'earth', 'dataviz'],
     ['安全合规', '', 'finance', null],
     ['法律科技', '', 'tech', 'legal'],
     ['金融科技', '', 'tech', 'finance'],
@@ -271,7 +315,14 @@ try {
   }
 
   // 泛词命中必须标记成 fallback（C3）：前端据此显示提示且默认不勾选
-  const rFallback = M.suggestFeedsForDomain({ id: 'd-probe', name: '游戏引擎', desc: '' });
+  //
+  // Round 5：原用例用「游戏引擎」当泛技术兜底样本，但游戏现在有专属映射了
+  // （fallback=false 才是对的）。改用仍然只能走弱别名兜底的样本，
+  // 并且**先断言这个前提**——否则这条会在「恰好有专属源」的领域上恒真/恒假。
+  const rFallback = M.suggestFeedsForDomain({ id: 'd-probe', name: 'Node.js 后端', desc: '' });
+  ok('★ 前置：该样本确实走的是弱别名兜底（否则下面两条断言验不到 fallback）',
+    rFallback.matched === 'tech' && rFallback.viaWeak === true,
+    rFallback.matched + ' viaWeak=' + rFallback.viaWeak);
   ok('★ 泛技术兜底命中标记 fallback=true（C3）', rFallback.fallback === true,
     String(rFallback.fallback) + ' / ' + rFallback.matchedBy);
   ok('★ 泛技术兜底带明确提示文案（不能含糊承诺）',
@@ -350,10 +401,10 @@ try {
 
   // 全局：整个配置覆盖的源数量应该是一个有限集合，不是「全部内置源」
   const summary = M.domainFeedsSummary();
-  ok('配置概览：覆盖 26 个领域（20 行业 + 6 内置专属）',
-    summary.domains === 26, String(summary.domains));
-  ok('配置概览：唯一 URL 数在 40-60 之间（有限集合，不是全量塞）',
-    summary.uniqueUrls >= 40 && summary.uniqueUrls <= 60, String(summary.uniqueUrls));
+  ok('配置概览：覆盖 26 个领域以上（20 行业 + 6 内置专属，Round 5 继续扩）',
+    summary.domains >= 26, String(summary.domains));
+  ok('配置概览：唯一 URL 数是个有限集合（>=40 且 <=120，不是全量塞）',
+    summary.uniqueUrls >= 40 && summary.uniqueUrls <= 120, String(summary.uniqueUrls));
   // Dev.to 曾被写进配置，实测时连接超时被 /api/domain-feeds/verify 抓出来并移除。
   // 这条断言防止它（或任何「已知不可用」的源）被重新加回去。
   const allUrls = [];
@@ -382,19 +433,23 @@ try {
   ok('临时领域创建成功（测试结束后会删除）', !!dom.id, dom.id);
 
   const earthUrls = r1.feeds.map(function (f) { return f.url; });
-  ok('测试用 URL 来自真实推荐（3 个）', earthUrls.length === 3, String(earthUrls.length));
+  // 数量从配置推导（earth 现在 4 个源），不写死 3
+  const EARTH_N = earthCfg.feeds.length;
+  ok('测试用 URL 来自真实推荐（与配置里 earth 的源数一致）',
+    earthUrls.length === EARTH_N, earthUrls.length + ' vs ' + EARTH_N);
 
   const a1 = M.applySuggestedFeeds(dom.id, earthUrls);
-  ok('★ 首次 apply：added = 3', a1.added === 3, JSON.stringify({ added: a1.added, skipped: a1.skipped, failed: a1.failed }));
+  ok('★ 首次 apply：added = ' + EARTH_N, a1.added === EARTH_N,
+    JSON.stringify({ added: a1.added, skipped: a1.skipped, failed: a1.failed }));
   ok('★ 首次 apply：skipped = 0', a1.skipped === 0, String(a1.skipped));
   ok('★ 首次 apply：failed = 0', a1.failed === 0, String(a1.failed));
-  ok('apply 返回的 feeds 有 3 条', a1.feeds.length === 3, String(a1.feeds.length));
+  ok('apply 返回的 feeds 与源数一致', a1.feeds.length === EARTH_N, String(a1.feeds.length));
 
   // 新加的源必须归属到该领域，且 builtin=false
   const after1 = S.loadFeeds().feeds.filter(function (f) {
     return earthUrls.indexOf(f.url) !== -1;
   });
-  ok('★ 新加的 3 个源都进了 feeds.json', after1.length === 3, String(after1.length));
+  ok('★ 新加的 ' + EARTH_N + ' 个源都进了 feeds.json', after1.length === EARTH_N, String(after1.length));
   const wrongDomain = after1.filter(function (f) { return f.domain !== dom.id; });
   ok('★ 新加的源 domain 字段 = 该领域 id', wrongDomain.length === 0,
     JSON.stringify(wrongDomain.map(function (f) { return f.domain; })));
@@ -407,7 +462,8 @@ try {
   // 再 apply 一次同样的 URL：全部 skipped，不是错误
   const a2 = M.applySuggestedFeeds(dom.id, earthUrls);
   ok('★ 重复 apply：added = 0', a2.added === 0, String(a2.added));
-  ok('★ 重复 apply：skipped = 3（已存在的算跳过，不算错误）', a2.skipped === 3, String(a2.skipped));
+  ok('★ 重复 apply：skipped = ' + EARTH_N + '（已存在的算跳过，不算错误）',
+    a2.skipped === EARTH_N, String(a2.skipped));
   ok('★ 重复 apply：failed = 0（跳过不是失败）', a2.failed === 0, String(a2.failed));
 
   // 混合：1 个已在 + 1 个不在推荐列表 + 1 个非法 URL
@@ -520,7 +576,7 @@ try {
   const M6 = await fresh('./src/lib/domain-feeds.js');
   const rZeroKey = M6.suggestFeedsForDomain({ id: 'd-x', name: '岩土工程', desc: '' });
   ok('★ AI 关闭时推荐源照常工作（matched=earth）', rZeroKey.matched === 'earth', rZeroKey.matched);
-  ok('★ AI 关闭时条目数仍是真实值', rZeroKey.feeds.length === 3,
+  ok('★ AI 关闭时条目数仍是真实值', rZeroKey.feeds.length === EARTH_N,
     JSON.stringify(rZeroKey.feeds.map(function (f) { return f.itemCount; })));
 
   // 源码层面确认没有引入 AI 模块
@@ -613,8 +669,8 @@ try {
         res1.status === 200, String(res1.status));
       const j1 = await res1.json();
       // M7（草稿分支丢掉 name）会让这里返回空列表
-      ok('★ HTTP 草稿推荐返回 3 个源（M7：丢掉 name 就变 0 个）',
-        Array.isArray(j1.feeds) && j1.feeds.length === 3,
+      ok('★ HTTP 草稿推荐返回的源数与配置里 earth 一致（M7：丢掉 name 就变 0 个）',
+        Array.isArray(j1.feeds) && j1.feeds.length === EARTH_N,
         JSON.stringify(j1.feeds ? j1.feeds.length : j1.feeds));
       ok('★ HTTP 草稿推荐第一个源是 ScienceDaily 地球科学',
         j1.feeds && j1.feeds[0] && j1.feeds[0].name === 'ScienceDaily 地球科学',
@@ -627,8 +683,10 @@ try {
       ok('HTTP 草稿推荐带 verifiedAt', !!j1.verifiedAt, j1.verifiedAt);
 
       // --- 9.2 不匹配的领域走空态（不是把全部源倒出来） ---
+      // 用脚本构造的、配置里确实不存在的名字（FAKE_NAMES[0]），
+      // 而不是「跨境电商」——后者在 Round 5 已经有专属源了。
       const res2 = await fetch(BASE + '/api/domains/_draft/suggested-feeds?name='
-        + encodeURIComponent('跨境电商'));
+        + encodeURIComponent(FAKE_NAMES[0]));
       const j2 = await res2.json();
       ok('★ HTTP 不匹配领域返回 0 个源（不能把 14 个内置源全倒出来）',
         Array.isArray(j2.feeds) && j2.feeds.length === 0,
@@ -661,15 +719,15 @@ try {
         ok('★ HTTP 200：POST /api/domains/:id/feeds/apply（M10：路由改名就 404）',
           applyRes.status === 200, String(applyRes.status));
         const applyJson = await applyRes.json();
-        ok('★ HTTP apply 真的加了 3 个源',
-          applyJson.added === 3, JSON.stringify({ added: applyJson.added, skipped: applyJson.skipped }));
+        ok('★ HTTP apply 真的加了 ' + EARTH_N + ' 个源',
+          applyJson.added === EARTH_N, JSON.stringify({ added: applyJson.added, skipped: applyJson.skipped }));
 
         // --- 9.4 卡片 feedCount 与名下源数一致（C2 的 HTTP 级验证） ---
         const domsRes = await fetch(BASE + '/api/domains');
         const domsJson = await domsRes.json();
         const card = (domsJson.domains || []).find(function (d) { return d.id === httpDomId; });
-        ok('★ HTTP 领域卡片 feedCount = 3',
-          card && card.feedCount === 3, String(card && card.feedCount));
+        ok('★ HTTP 领域卡片 feedCount = ' + EARTH_N,
+          card && card.feedCount === EARTH_N, String(card && card.feedCount));
 
         // --- 9.5 同族第二个领域也能拿到源（C2 端到端） ---
         const bRes = await fetch(BASE + '/api/domains', {
@@ -691,12 +749,12 @@ try {
           });
           const bApplyJson = await bApply.json();
           // 修复前：added=0, skipped=3，B 名下一个源都没有，还谎报「已订阅」
-          ok('★ HTTP 同族第二个领域 apply 后 added=3（修复前是 0）',
-            bApplyJson.added === 3, JSON.stringify(bApplyJson));
+          ok('★ HTTP 同族第二个领域 apply 后 added=' + EARTH_N + '（修复前是 0）',
+            bApplyJson.added === EARTH_N, JSON.stringify(bApplyJson));
           const bDoms = await (await fetch(BASE + '/api/domains')).json();
           const bCard = (bDoms.domains || []).find(function (d) { return d.id === bId; });
-          ok('★ HTTP 第二个领域卡片 feedCount=3（修复前是 0）',
-            bCard && bCard.feedCount === 3, String(bCard && bCard.feedCount));
+          ok('★ HTTP 第二个领域卡片 feedCount=' + EARTH_N + '（修复前是 0）',
+            bCard && bCard.feedCount === EARTH_N, String(bCard && bCard.feedCount));
           // 源总数不能因为共享而翻倍
           const feedsRes = await fetch(BASE + '/api/feeds');
           const feedsJson = await feedsRes.json();
@@ -704,7 +762,7 @@ try {
             return urlsToApply.indexOf(f.url) !== -1;
           }).length;
           ok('★ HTTP 共享归属不会复制源（同 URL 仍只有 1 条）',
-            earthCount === 3, String(earthCount));
+            earthCount === EARTH_N, String(earthCount));
 
           // --- 9.5b DELETE 领域要返回联动明细（C6） ---
           // 前端靠这个字段提示「N 个源已停用」。曾经 server.js 只返回
@@ -717,16 +775,16 @@ try {
             typeof delJson.feedsDisabled === 'number', JSON.stringify(delJson.feedsDisabled));
           ok('★ HTTP DELETE 返回 feedsUnlinked 字段',
             typeof delJson.feedsUnlinked === 'number', JSON.stringify(delJson.feedsUnlinked));
-          // B 与 A 共享这 3 个源，所以删 B 应该 unlinked=3、disabled=0
-          ok('★ HTTP 删共享领域的领域：unlinked=3（源仍归 A，不能整体停用）',
-            delJson.feedsUnlinked === 3 && delJson.feedsDisabled === 0, JSON.stringify(delJson));
+          // B 与 A 共享这 N 个源，所以删 B 应该 unlinked=N、disabled=0
+          ok('★ HTTP 删共享领域：unlinked=' + EARTH_N + '（源仍归 A，不能整体停用）',
+            delJson.feedsUnlinked === EARTH_N && delJson.feedsDisabled === 0, JSON.stringify(delJson));
           const idxB = httpCreated.indexOf(bId);
           if (idxB !== -1) httpCreated.splice(idxB, 1); // 已删，别重复删
           const afterDelFeeds = await (await fetch(BASE + '/api/feeds')).json();
           const stillEnabled = (afterDelFeeds.feeds || []).filter(function (f) {
             return urlsToApply.indexOf(f.url) !== -1;
           }).filter(function (f) { return f.enabled !== false; }).length;
-          ok('★ HTTP 删共享领域后源仍启用（A 还在用）', stillEnabled === 3, String(stillEnabled));
+          ok('★ HTTP 删共享领域后源仍启用（A 还在用）', stillEnabled === EARTH_N, String(stillEnabled));
         }
       }
 
@@ -735,7 +793,7 @@ try {
       ok('★ HTTP 200：GET /api/domain-feeds', dfRes.status === 200, String(dfRes.status));
       const dfJson = await dfRes.json();
       ok('★ HTTP 概览报告覆盖领域数与配置一致',
-        dfJson.summary && dfJson.summary.domains === 26,
+        dfJson.summary && dfJson.summary.domains >= 26,
         String(dfJson.summary && dfJson.summary.domains));
     }
   } finally {
@@ -1032,7 +1090,9 @@ try {
     const cases = [
       ['健康管理', '健康医学'],
       ['审计', '财会金融'],
-      ['游戏引擎', '泛技术'],
+      // Round 5：「游戏引擎」已有专属映射（game），不再是兜底样本。
+      // 换成仍只能走弱别名兜底的「Node.js 后端」。
+      ['Node.js 后端', '泛技术'],
     ];
     for (const [n, wantLabel] of cases) {
       const r = M.suggestFeedsForDomain({ id: 'd-probe', name: n, desc: '' });
@@ -1050,15 +1110,25 @@ try {
   ok('前端 DomainManager 调用 suggestedFeeds', /api\.suggestedFeeds\(/.test(dmSrc));
   ok('前端 DomainManager 调用 applySuggestedFeeds', /api\.applySuggestedFeeds\(/.test(dmSrc));
   ok('前端显示真实条目数（itemCount）', /f\.itemCount/.test(dmSrc));
-  ok('前端有「暂时没有预置资讯源」的空态文案', /暂时没有预置资讯源/.test(dmSrc));
+  // Round 5：空态文案从 DomainManager 搬到了 FeedSelfRescue 组件里
+  // （三步自救要复用同一套 UI，不能再在向导里维护一份）。断言改成「组件里必须有」，
+  // 并且 DomainManager 必须真的把这个组件挂上——否则文案搬走了但没接回去。
+  const rescueSrc = fs.readFileSync(
+    path.join(ROOT, 'web', 'src', 'components', 'FeedSelfRescue.vue'), 'utf8');
+  ok('★ 前端空态仍说清「暂时没有预置资讯源」（搬到了自救组件里）',
+    /暂时没有预置资讯源/.test(rescueSrc), rescueSrc.slice(0, 0) || 'FeedSelfRescue.vue');
+  ok('★ 向导第 2 步真的挂上了自救组件（不是把文案搬走就完事）',
+    /<FeedSelfRescue/.test(dmSrc) && /FeedSelfRescue/.test(dmSrc));
   ok('前端领域卡片显示资讯源数量', /d\.feedCount/.test(dmSrc));
 
   // D2：第 2 步改领域名要重新拉推荐，否则用户改成「跨境电商」还订着地球科学源
   ok('★ D2 第 2 步监听了领域名/描述变化（watch）', /watch\(/.test(dmSrc));
   ok('★ D2 重拉有防抖（400ms，避免每敲一个字就请求一次）', /400/.test(dmSrc));
-  // D4：空态文案优先用后端 message，避免前后端两份文案漂移
+  // D4：空态文案优先用后端 message，避免前后端两份文案漂移。
+  // Round 5：这段渲染搬进了 FeedSelfRescue 组件，所以断言也跟过去。
   ok('★ D4 空态优先渲染后端 message（两份文案会漂移）',
-    /suggest\.message \|\|/.test(dmSrc));
+    /suggest\.message \|\||related\.message \|\||result\.advice \|\||r\.advice \|\|/.test(dmSrc)
+    || /advice \|\|/.test(rescueSrc));
   // C3：前端必须真的根据 fallback 决定默认勾选，而不是只显示提示
   ok('★ C3 前端按 fallback 决定默认不勾选',
     /!f\.alreadyAdded && !fallback/.test(dmSrc));

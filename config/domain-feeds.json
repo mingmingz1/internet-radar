@@ -1,10 +1,16 @@
 {
   "version": 1,
-  "verifiedAt": "2026-12-13",
-  "note": "每个 itemCount 都是 2026-12-13 用真实 HTTP 抓取后解析出的条目数（<item>/<entry> 计数），不是估计值。新增源必须先实测再写进来，否则就是对用户撒谎。aliases 是强别名（具体领域特征词），weakAliases 是泛词（只在没有任何强别名命中时才生效，避免「边坡安全监测」被技术类抢走）。",
+  "verifiedAt": "2026-12-14",
+  "note": "每个 itemCount 都是 2026-12-14 用真实 HTTP 抓取后解析出的条目数（<item>/<entry> 计数），不是估计值；同日第二轮复核数值一致。新增源必须先实测再写进来，否则就是对用户撒谎。aliases 是强别名（具体领域特征词），weakAliases 是泛词（只在没有任何强别名命中时才生效，避免「边坡安全监测」被技术类抢走）。family 是领域族，related 是人工指定的相近领域，空态「从相近领域借源」按这两项推荐。",
   "mappings": [
     {
       "domain": "earth",
+      "family": "environment",
+      "related": [
+        "water",
+        "arch",
+        "gis"
+      ],
       "aliases": [
         "岩土",
         "岩土工程",
@@ -43,7 +49,6 @@
         "环境监测",
         "生态工程"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
@@ -71,11 +76,26 @@
           "note": "顶刊地球科学，条目少但都是硬研究",
           "lastCheck": "2026-12-13",
           "lastError": ""
+        },
+        {
+          "name": "Geology In",
+          "url": "https://www.geologyin.com/feeds/posts/default",
+          "verified": true,
+          "itemCount": 25,
+          "note": "地质与地球科学科普资讯，Blogger 源，更新频繁",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
         }
       ]
     },
     {
       "domain": "water",
+      "family": "environment",
+      "related": [
+        "earth",
+        "energy",
+        "agri"
+      ],
       "aliases": [
         "水利",
         "水利工程",
@@ -99,7 +119,6 @@
         "watershed",
         "water quality"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 地球科学",
@@ -132,6 +151,12 @@
     },
     {
       "domain": "arch",
+      "family": "engineering",
+      "related": [
+        "earth",
+        "eng",
+        "energy"
+      ],
       "aliases": [
         "建筑",
         "建筑设计",
@@ -154,7 +179,6 @@
         "revit",
         "ifc"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Construction Dive",
@@ -178,6 +202,12 @@
     },
     {
       "domain": "med",
+      "family": "life",
+      "related": [
+        "bio",
+        "agri",
+        "pet"
+      ],
       "aliases": [
         "医学",
         "医学影像",
@@ -241,11 +271,26 @@
           "note": "医疗器械与生物医学工程方向，偏工程视角",
           "lastCheck": "2026-12-13",
           "lastError": "This operation was aborted"
+        },
+        {
+          "name": "STAT News",
+          "url": "https://www.statnews.com/feed/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "医学与生命科学行业新闻，偏临床与政策",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
         }
       ]
     },
     {
       "domain": "bio",
+      "family": "life",
+      "related": [
+        "med",
+        "agri",
+        "chem"
+      ],
       "aliases": [
         "生物",
         "生物信息",
@@ -268,7 +313,6 @@
         "protein",
         "gene"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Nature 生物技术",
@@ -301,6 +345,12 @@
     },
     {
       "domain": "agri",
+      "family": "life",
+      "related": [
+        "bio",
+        "water",
+        "earth"
+      ],
       "aliases": [
         "农业",
         "种植",
@@ -323,7 +373,6 @@
         "livestock",
         "irrigation scheduling"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 动植物",
@@ -347,6 +396,12 @@
     },
     {
       "domain": "eng",
+      "family": "engineering",
+      "related": [
+        "chem",
+        "physics",
+        "hardware"
+      ],
       "aliases": [
         "材料",
         "材料科学",
@@ -367,7 +422,6 @@
         "nanotechnology",
         "composite"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "ScienceDaily 工程材料",
@@ -400,6 +454,12 @@
     },
     {
       "domain": "chem",
+      "family": "science",
+      "related": [
+        "eng",
+        "physics",
+        "bio"
+      ],
       "aliases": [
         "化学",
         "化学反应",
@@ -418,7 +478,6 @@
         "polymer",
         "cheminformatics"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Phys.org 化学",
@@ -442,6 +501,12 @@
     },
     {
       "domain": "physics",
+      "family": "science",
+      "related": [
+        "chem",
+        "eng",
+        "semiconductor"
+      ],
       "aliases": [
         "物理",
         "物理学",
@@ -467,7 +532,6 @@
         "astrophysics",
         "photonics"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Phys.org 物理",
@@ -500,6 +564,12 @@
     },
     {
       "domain": "ai",
+      "family": "ai",
+      "related": [
+        "dsh",
+        "robot",
+        "dataviz"
+      ],
       "aliases": [
         "人工智能",
         "大模型",
@@ -571,7 +641,774 @@
       ]
     },
     {
+      "domain": "ecommerce",
+      "family": "business",
+      "related": [
+        "logistics",
+        "finance",
+        "tech"
+      ],
+      "aliases": [
+        "跨境电商",
+        "电商",
+        "独立站",
+        "选品",
+        "店铺",
+        "网店",
+        "零售电商",
+        "外贸电商",
+        "跨境卖家",
+        "cross-border ecommerce",
+        "ecommerce",
+        "e-commerce",
+        "dropshipping",
+        "shopify",
+        "online retail",
+        "marketplace seller"
+      ],
+      "feeds": [
+        {
+          "name": "Retail Dive",
+          "url": "https://www.retaildive.com/feeds/news/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "零售行业新闻，含电商与渠道动态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Modern Retail",
+          "url": "https://www.modernretail.co/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "品牌与电商零售的商业模式报道",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Digiday",
+          "url": "https://digiday.com/feed/",
+          "verified": true,
+          "itemCount": 15,
+          "note": "数字营销与电商渠道行业新闻",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "dataviz",
+      "family": "content",
+      "related": [
+        "office",
+        "ppt",
+        "frontend"
+      ],
+      "aliases": [
+        "图表",
+        "数据可视化",
+        "大屏",
+        "图表库",
+        "可视化分析",
+        "数据看板",
+        "data visualization",
+        "dataviz",
+        "chart library",
+        "dashboard",
+        "infographic"
+      ],
+      "feeds": [
+        {
+          "name": "FlowingData",
+          "url": "https://flowingdata.com/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "数据可视化案例与方法讲解",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Datawrapper Blog",
+          "url": "https://blog.datawrapper.de/feed/",
+          "verified": true,
+          "itemCount": 1100,
+          "note": "可视化工具官方博客，含大量图表实操（历史全量）",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "AnyChart Blog",
+          "url": "https://www.anychart.com/blog/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "图表库实践与可视化案例合集",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "pdf",
+      "family": "content",
+      "related": [
+        "office",
+        "ppt",
+        "tech"
+      ],
+      "aliases": [
+        "PDF",
+        "文档转换",
+        "电子书",
+        "文档解析",
+        "PDF 处理",
+        "pdf converter",
+        "pdf editor",
+        "pdf parser",
+        "pdf generation",
+        "document conversion"
+      ],
+      "feeds": [
+        {
+          "name": "pdf.js 版本发布",
+          "url": "https://github.com/mozilla/pdf.js/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "浏览器内 PDF 渲染引擎的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Stirling-PDF 版本发布",
+          "url": "https://github.com/Stirling-Tools/Stirling-PDF/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "自托管 PDF 工具箱的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "pypdf 版本发布",
+          "url": "https://github.com/py-pdf/pypdf/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "Python PDF 库的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "database",
+      "family": "software",
+      "related": [
+        "tech",
+        "javaweb",
+        "cloudnative"
+      ],
+      "aliases": [
+        "数据库",
+        "向量数据库",
+        "存储引擎",
+        "SQL",
+        "关系型数据库",
+        "数据库内核",
+        "database",
+        "vector database",
+        "storage engine",
+        "sql",
+        "key value store",
+        "query engine"
+      ],
+      "feeds": [
+        {
+          "name": "Planet PostgreSQL",
+          "url": "https://planet.postgresql.org/rss20.xml",
+          "verified": true,
+          "itemCount": 30,
+          "note": "PostgreSQL 社区博客聚合，偏内核与实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "PostgreSQL 官方新闻",
+          "url": "https://www.postgresql.org/news.rss",
+          "verified": true,
+          "itemCount": 10,
+          "note": "PostgreSQL 官方发布与社区公告",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "DataGrip Blog",
+          "url": "https://blog.jetbrains.com/datagrip/feed/",
+          "verified": true,
+          "itemCount": 12,
+          "note": "数据库工具与 SQL 实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Percona Blog",
+          "url": "https://www.percona.com/blog/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "MySQL / PostgreSQL 运维与性能",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "cloudnative",
+      "family": "software",
+      "related": [
+        "tech",
+        "devtools",
+        "monitor"
+      ],
+      "aliases": [
+        "云原生",
+        "容器",
+        "K8s",
+        "Kubernetes",
+        "运维",
+        "编排",
+        "服务网格",
+        "kubernetes",
+        "cloud native",
+        "container",
+        "devops",
+        "docker",
+        "service mesh"
+      ],
+      "feeds": [
+        {
+          "name": "CNCF Blog",
+          "url": "https://www.cncf.io/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "云原生基金会官方博客，含项目与生态动态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Grafana Blog",
+          "url": "https://grafana.com/blog/index.xml",
+          "verified": true,
+          "itemCount": 10,
+          "note": "可观测性与云原生运维实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Kubernetes 版本发布",
+          "url": "https://github.com/kubernetes/kubernetes/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "Kubernetes 版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "security",
+      "family": "software",
+      "related": [
+        "tech",
+        "cloudnative",
+        "monitor"
+      ],
+      "aliases": [
+        "安全",
+        "加密",
+        "隐私",
+        "渗透",
+        "漏洞",
+        "攻防",
+        "网络安全",
+        "security",
+        "encryption",
+        "privacy",
+        "penetration testing",
+        "vulnerability",
+        "infosec",
+        "malware"
+      ],
+      "feeds": [
+        {
+          "name": "Dark Reading",
+          "url": "https://www.darkreading.com/rss.xml",
+          "verified": true,
+          "itemCount": 50,
+          "note": "企业安全行业新闻与漏洞动态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Krebs on Security",
+          "url": "https://krebsonsecurity.com/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "深度安全调查报道",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "CSO Online",
+          "url": "https://www.csoonline.com/feed/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "企业安全治理与合规",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Graham Cluley",
+          "url": "https://grahamcluley.com/feed/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "安全事件评论与周报",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "frontend",
+      "family": "software",
+      "related": [
+        "tech",
+        "dataviz",
+        "mobile"
+      ],
+      "aliases": [
+        "前端",
+        "组件库",
+        "网页",
+        "CSS",
+        "浏览器",
+        "frontend",
+        "front-end",
+        "component library",
+        "react",
+        "vue",
+        "css framework",
+        "web components"
+      ],
+      "feeds": [
+        {
+          "name": "CSS-Tricks",
+          "url": "https://css-tricks.com/feed/",
+          "verified": true,
+          "itemCount": 15,
+          "note": "CSS 与前端实践文章",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Smashing Magazine",
+          "url": "https://www.smashingmagazine.com/feed/",
+          "verified": true,
+          "itemCount": 40,
+          "note": "前端设计与工程深度文章",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Frontend Focus",
+          "url": "https://frontendfoc.us/rss",
+          "verified": true,
+          "itemCount": 4,
+          "note": "前端周报，条目少但精选",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "bram.us",
+          "url": "https://www.bram.us/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "Web 平台新特性与浏览器动态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "mobile",
+      "family": "software",
+      "related": [
+        "frontend",
+        "tech",
+        "video"
+      ],
+      "aliases": [
+        "移动端",
+        "安卓",
+        "iOS",
+        "小程序",
+        "手机应用",
+        "鸿蒙",
+        "android",
+        "ios",
+        "mobile app",
+        "flutter",
+        "react native",
+        "app development"
+      ],
+      "feeds": [
+        {
+          "name": "9to5Mac",
+          "url": "https://9to5mac.com/feed/",
+          "verified": true,
+          "itemCount": 100,
+          "note": "iOS / macOS 生态资讯，更新频繁",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "9to5Google",
+          "url": "https://9to5google.com/feed/",
+          "verified": true,
+          "itemCount": 100,
+          "note": "Android 生态资讯，更新频繁",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Android Authority",
+          "url": "https://www.androidauthority.com/feed/",
+          "verified": true,
+          "itemCount": 80,
+          "note": "安卓设备与应用资讯",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Flutter 版本发布",
+          "url": "https://github.com/flutter/flutter/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "跨端框架版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "video",
+      "family": "content",
+      "related": [
+        "audio",
+        "ppt",
+        "dataviz"
+      ],
+      "aliases": [
+        "视频",
+        "剪辑",
+        "播放器",
+        "视频处理",
+        "转码",
+        "video editor",
+        "video player",
+        "ffmpeg",
+        "video processing",
+        "transcoding"
+      ],
+      "feeds": [
+        {
+          "name": "No Film School",
+          "url": "https://nofilmschool.com/feed",
+          "verified": true,
+          "itemCount": 30,
+          "note": "影视制作与剪辑实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "PremiumBeat Blog",
+          "url": "https://www.premiumbeat.com/blog/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "视频制作技巧与素材",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "OBS Studio 版本发布",
+          "url": "https://github.com/obsproject/obs-studio/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "直播录制软件的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "FFmpeg 版本发布",
+          "url": "https://github.com/FFmpeg/FFmpeg/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "音视频处理工具链的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "audio",
+      "family": "content",
+      "related": [
+        "video",
+        "tech",
+        "pdf"
+      ],
+      "aliases": [
+        "音频",
+        "音乐",
+        "语音",
+        "耳机",
+        "音质",
+        "audio",
+        "music",
+        "speech recognition",
+        "text to speech",
+        "tts",
+        "headphone"
+      ],
+      "feeds": [
+        {
+          "name": "SoundGuys",
+          "url": "https://www.soundguys.com/feed/",
+          "verified": true,
+          "itemCount": 10,
+          "note": "耳机与音频设备评测",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "SoundStage! Hi-Fi",
+          "url": "https://www.soundstagehifi.com/index.php?format=feed&type=rss",
+          "verified": true,
+          "itemCount": 20,
+          "note": "高保真音频设备与听感评测",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "PS Audio",
+          "url": "https://www.psaudio.com/blogs/pauls-posts.atom",
+          "verified": true,
+          "itemCount": 30,
+          "note": "音频工程与器材设计随笔",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "scraping",
+      "family": "software",
+      "related": [
+        "tech",
+        "monitor",
+        "dataviz"
+      ],
+      "aliases": [
+        "爬虫",
+        "数据采集",
+        "抓取",
+        "网页抓取",
+        "web scraping",
+        "crawler",
+        "spider",
+        "data extraction",
+        "headless browser"
+      ],
+      "feeds": [
+        {
+          "name": "Apify Blog",
+          "url": "https://blog.apify.com/rss/",
+          "verified": true,
+          "itemCount": 15,
+          "note": "网页抓取与自动化实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Scrapy 版本发布",
+          "url": "https://github.com/scrapy/scrapy/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "Python 爬虫框架版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Crawlee 版本发布",
+          "url": "https://github.com/apify/crawlee/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "抓取库版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "monitor",
+      "family": "software",
+      "related": [
+        "cloudnative",
+        "security",
+        "tech"
+      ],
+      "aliases": [
+        "监控",
+        "可观测性",
+        "日志",
+        "指标",
+        "链路追踪",
+        "monitoring",
+        "observability",
+        "logging",
+        "metrics",
+        "tracing"
+      ],
+      "feeds": [
+        {
+          "name": "Prometheus Blog",
+          "url": "https://prometheus.io/blog/feed.xml",
+          "verified": true,
+          "itemCount": 61,
+          "note": "监控系统官方博客，含版本与生态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Datadog Blog",
+          "url": "https://www.datadoghq.com/blog/index.xml",
+          "verified": true,
+          "itemCount": 100,
+          "note": "可观测性平台官方博客，更新频繁",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Grafana Blog",
+          "url": "https://grafana.com/blog/index.xml",
+          "verified": true,
+          "itemCount": 10,
+          "note": "可视化监控与可观测性实践",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "pet",
+      "family": "life",
+      "related": [
+        "med",
+        "bio",
+        "agri"
+      ],
+      "aliases": [
+        "宠物",
+        "猫",
+        "狗",
+        "兽医",
+        "领养",
+        "宠物食品",
+        "pet",
+        "veterinary",
+        "dog",
+        "cat",
+        "animal care",
+        "pet adoption"
+      ],
+      "feeds": [
+        {
+          "name": "Petfood Industry",
+          "url": "https://www.petfoodindustry.com/rss",
+          "verified": true,
+          "itemCount": 10,
+          "note": "宠物食品行业新闻，偏欧美市场",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Veterinary Practice News",
+          "url": "https://www.veterinarypracticenews.com/feed/",
+          "verified": true,
+          "itemCount": 20,
+          "note": "兽医临床与诊所经营",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
+      "domain": "game",
+      "family": "content",
+      "related": [
+        "video",
+        "audio",
+        "ai"
+      ],
+      "aliases": [
+        "游戏",
+        "游戏开发",
+        "独立游戏",
+        "游戏引擎",
+        "主机游戏",
+        "手游",
+        "game",
+        "gamedev",
+        "game development",
+        "game engine",
+        "indie game",
+        "unity",
+        "unreal"
+      ],
+      "feeds": [
+        {
+          "name": "GamesIndustry.biz",
+          "url": "https://www.gamesindustry.biz/feed",
+          "verified": true,
+          "itemCount": 100,
+          "note": "游戏产业新闻，偏商业与发行",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "PC Gamer",
+          "url": "https://www.pcgamer.com/rss/",
+          "verified": true,
+          "itemCount": 50,
+          "note": "PC 游戏资讯与评测，偏消费端",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Godot 版本发布",
+          "url": "https://github.com/godotengine/godot/releases.atom",
+          "verified": true,
+          "itemCount": 10,
+          "note": "开源游戏引擎的版本更新",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        }
+      ]
+    },
+    {
       "domain": "tech",
+      "family": "software",
+      "related": [
+        "devtools",
+        "frontend",
+        "cloudnative"
+      ],
       "aliases": [
         "开发者",
         "程序员",
@@ -584,11 +1421,7 @@
         "programming",
         "环境变量",
         "运行时",
-        "编译",
-        "图表",
-        "可视化",
-        "数据可视化",
-        "仪表盘"
+        "编译"
       ],
       "weakAliases": [
         "开发工具",
@@ -684,6 +1517,12 @@
     },
     {
       "domain": "hardware",
+      "family": "engineering",
+      "related": [
+        "semiconductor",
+        "robot",
+        "eng"
+      ],
       "aliases": [
         "嵌入式",
         "单片机",
@@ -705,7 +1544,6 @@
         "sensor",
         "pcb"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 半导体",
@@ -729,6 +1567,12 @@
     },
     {
       "domain": "semiconductor",
+      "family": "engineering",
+      "related": [
+        "hardware",
+        "physics",
+        "robot"
+      ],
       "aliases": [
         "半导体",
         "芯片",
@@ -748,7 +1592,6 @@
         "integrated circuit",
         "foundry"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 半导体",
@@ -772,6 +1615,12 @@
     },
     {
       "domain": "robot",
+      "family": "ai",
+      "related": [
+        "ai",
+        "hardware",
+        "semiconductor"
+      ],
       "aliases": [
         "机器人",
         "机械臂",
@@ -791,7 +1640,6 @@
         "uav",
         "embodied"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 机器人",
@@ -815,6 +1663,12 @@
     },
     {
       "domain": "energy",
+      "family": "engineering",
+      "related": [
+        "earth",
+        "water",
+        "arch"
+      ],
       "aliases": [
         "能源",
         "光伏",
@@ -837,7 +1691,6 @@
         "photovoltaic",
         "battery"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "IEEE Spectrum 能源",
@@ -870,6 +1723,12 @@
     },
     {
       "domain": "gis",
+      "family": "environment",
+      "related": [
+        "earth",
+        "dataviz",
+        "agri"
+      ],
       "aliases": [
         "地理信息",
         "遥感",
@@ -888,7 +1747,6 @@
         "gdal",
         "spatial data"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "GIS Lounge",
@@ -921,6 +1779,12 @@
     },
     {
       "domain": "legal",
+      "family": "business",
+      "related": [
+        "finance",
+        "ecommerce",
+        "hot"
+      ],
       "aliases": [
         "法律",
         "法规",
@@ -958,6 +1822,12 @@
     },
     {
       "domain": "finance",
+      "family": "business",
+      "related": [
+        "ecommerce",
+        "logistics",
+        "legal"
+      ],
       "aliases": [
         "财会",
         "会计",
@@ -992,11 +1862,35 @@
           "note": "财务负责人视角的行业新闻，偏欧美市场",
           "lastCheck": "2026-12-13",
           "lastError": ""
+        },
+        {
+          "name": "Accounting Today",
+          "url": "https://www.accountingtoday.com/feed?rss=true",
+          "verified": true,
+          "itemCount": 10,
+          "note": "会计行业新闻，偏事务所与准则动态",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
+        },
+        {
+          "name": "Journal of Accountancy",
+          "url": "https://www.journalofaccountancy.com/feed",
+          "verified": true,
+          "itemCount": 20,
+          "note": "AICPA 旗下财会资讯，偏实务与准则解读",
+          "lastCheck": "2026-12-14",
+          "lastError": ""
         }
       ]
     },
     {
       "domain": "logistics",
+      "family": "business",
+      "related": [
+        "ecommerce",
+        "finance",
+        "agri"
+      ],
       "aliases": [
         "供应链",
         "仓储",
@@ -1016,7 +1910,6 @@
         "fulfillment",
         "物流"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Supply Chain Dive",
@@ -1040,6 +1933,12 @@
     },
     {
       "domain": "edu",
+      "family": "business",
+      "related": [
+        "office",
+        "ppt",
+        "legal"
+      ],
       "aliases": [
         "教育",
         "教学",
@@ -1062,7 +1961,6 @@
         "curriculum",
         "mooc"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "EdSurge",
@@ -1095,6 +1993,12 @@
     },
     {
       "domain": "javaweb",
+      "family": "software",
+      "related": [
+        "tech",
+        "database",
+        "devtools"
+      ],
       "aliases": [
         "Java",
         "JavaWeb",
@@ -1117,7 +2021,6 @@
         "backend framework",
         "backend"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Baeldung",
@@ -1159,6 +2062,12 @@
     },
     {
       "domain": "devtools",
+      "family": "software",
+      "related": [
+        "tech",
+        "javaweb",
+        "cloudnative"
+      ],
       "aliases": [
         "开发工具",
         "命令行",
@@ -1181,7 +2090,6 @@
         "版本管理",
         "容器化"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "GitHub Blog",
@@ -1214,6 +2122,12 @@
     },
     {
       "domain": "office",
+      "family": "content",
+      "related": [
+        "ppt",
+        "pdf",
+        "dataviz"
+      ],
       "aliases": [
         "办公",
         "办公提效",
@@ -1230,7 +2144,6 @@
         "markdown notes",
         "office suite"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "少数派",
@@ -1263,6 +2176,12 @@
     },
     {
       "domain": "ppt",
+      "family": "content",
+      "related": [
+        "office",
+        "dataviz",
+        "video"
+      ],
       "aliases": [
         "PPT",
         "幻灯片",
@@ -1281,7 +2200,6 @@
         "slidev",
         "powerpoint"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Slidev 版本发布",
@@ -1314,6 +2232,12 @@
     },
     {
       "domain": "dsh",
+      "family": "ai",
+      "related": [
+        "ai",
+        "devtools",
+        "robot"
+      ],
       "aliases": [
         "DSH",
         "Agent",
@@ -1326,7 +2250,6 @@
         "multi-agent",
         "llm agent"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "Google AI Blog",
@@ -1359,6 +2282,12 @@
     },
     {
       "domain": "hot",
+      "family": "business",
+      "related": [
+        "tech",
+        "ai",
+        "finance"
+      ],
       "aliases": [
         "互联网热点",
         "热点",
@@ -1373,7 +2302,6 @@
         "tech news",
         "daily news"
       ],
-      "weakAliases": [],
       "feeds": [
         {
           "name": "IT之家",

@@ -8,6 +8,7 @@
 // 零 Key：整个面板不依赖 AI，纯本地 HTTP 探测。
 import { ref, computed, onMounted, inject, watch } from 'vue';
 import { api } from '../api.js';
+import FeedSelfRescue from './FeedSelfRescue.vue';
 
 const props = defineProps({
   // 领域卡片点「N 个资讯源」跳进来时带上：{ id, name }
@@ -38,9 +39,83 @@ const filterName = computed(function () {
   const d = domains.value.find(function (x) { return x.id === domainFilter.value; });
   return (d && d.name) || (props.filterDomain && props.filterDomain.name) || '该领域';
 });
+
+/* ================= 健康度总览（Round 5） ================= */
+
+/**
+ * 后端 /api/feeds 返回的 health 是**唯一口径**，前端不再自己算一遍。
+ * 两套算法是「卡片说 3 个、点进去 4 行」这类 bug 的根源（Round 4 的 feedCount 踩过）。
+ */
+const health = ref({ total: 0, enabled: 0, ok: 0, failing: 0, unknown: 0, disabled: 0, statusOf: {} });
+const healthFilter = ref('');
+const verifying = ref(false);
+const verifyReport = ref(null);
+
+const HEALTH_LABELS = { ok: '正常', failing: '失败', unknown: '还没验证过', disabled: '已禁用' };
+const healthFilterLabel = computed(function () {
+  return HEALTH_LABELS[healthFilter.value] || '';
+});
+
+/** 点同一个筛选项两次 = 取消筛选（关不掉的过滤比没有过滤更烦人） */
+function toggleHealthFilter(kind) {
+  healthFilter.value = healthFilter.value === kind ? '' : kind;
+}
+
+/* ================= 领域空态自救（Round 5） ================= */
+
+/** 当前过滤领域已有的源 URL，传给自救组件避免重复勾选 */
+const domainFeedUrls = computed(function () {
+  if (!domainFilter.value) return [];
+  return feeds.value
+    .filter(function (f) { return f.domain === domainFilter.value; })
+    .map(function (f) { return f.url; });
+});
+
+/** 自救组件加完源后刷新列表（否则用户加完还看到空态，以为没成功） */
+async function onRescueAdded() {
+  await load();
+  healthFilter.value = '';
+}
+
+/** 一个源属于哪一类——优先用后端给的 statusOf，拿不到时本地兜底（不能让界面空掉） */
+function healthStateOf(f) {
+  const map = health.value.statusOf || {};
+  if (f.id && map[f.id]) return map[f.id];
+  if (f.enabled === false) return 'disabled';
+  const h = f.health || {};
+  if ((Number(h.consecutiveFailures) || 0) > 0 || h.lastStatus === 'error') return 'failing';
+  if (h.lastStatus === 'ok') return 'ok';
+  return 'unknown';
+}
+
+/** 「重新验证全部」：真去拉一遍，报告放在按钮下方，失败源各自带原因 */
+async function verifyAll() {
+  verifying.value = true;
+  verifyReport.value = null;
+  try {
+    const r = await api.verifyAllFeeds();
+    verifyReport.value = r;
+    await load();
+    const bad = r.failing || 0;
+    toast(bad
+      ? '验证完成：' + r.ok + ' 个正常，' + bad + ' 个失败'
+      : '验证完成：' + r.ok + ' 个源全部正常', bad ? 'info' : 'ok');
+  } catch (e) {
+    toast('验证失败：' + e.message, 'err');
+  } finally {
+    verifying.value = false;
+  }
+}
 const shownFeeds = computed(function () {
-  if (!domainFilter.value) return feeds.value;
-  return feeds.value.filter(function (f) { return f.domain === domainFilter.value; });
+  let list = feeds.value;
+  if (domainFilter.value) {
+    list = list.filter(function (f) { return f.domain === domainFilter.value; });
+  }
+  // 健康度筛选（Round 5）：点「1 失败」就只看那 1 个
+  if (healthFilter.value) {
+    list = list.filter(function (f) { return healthStateOf(f) === healthFilter.value; });
+  }
+  return list;
 });
 
 /** id → 最近一次测试结果（点「立即测试」后显示细节） */
@@ -55,6 +130,7 @@ async function load() {
     feeds.value = r.feeds || [];
     domains.value = r.domains || [];
     summary.value = r.summary || { total: 0, enabled: 0, failing: 0, builtin: 0 };
+    health.value = r.health || { total: 0, enabled: 0, ok: 0, failing: 0, unknown: 0, disabled: 0, statusOf: {} };
   } catch (e) {
     toast('资讯源加载失败：' + e.message, 'err');
   } finally {
@@ -97,15 +173,45 @@ function lastFetchLabel(f) {
   return Math.floor(hours / 24) + ' 天前';
 }
 
-/** 失败源的一句话建议（契约：标黄 + 错误原因 + 一句话建议） */
+/**
+ * 失败源的一句话建议（契约：标黄 + 错误原因 + 一句话建议）。
+ *
+ * Round 5：优先用后端给的 kind（稳定分类），拿不到时再退回正则匹配旧文案。
+ * 为什么加 kind：靠正则猜中文文案，文案一改就静默失效——这类「悄悄不显示建议」
+ * 的 bug 在界面上看不出来，只能靠单测。kind 是接口契约的一部分。
+ */
+const KIND_ADVICE = {
+  blocked: '这个网站拒绝自动访问（反爬）。可以手动搜索「网站名 + RSS」找到订阅地址粘贴进来，或换一个同类站点。',
+  ratelimit: '被对方限流了，过几分钟再试。反复被限流的话，手动搜索「网站名 + RSS」拿到地址直接填。',
+  notfound: '这个地址已经不存在了，检查一下拼写，或者用「自动发现」从网站首页重新找一次。',
+  server: '对方服务器出错，这不是你的配置问题，稍后再试或先禁用。',
+  timeout: '对方站点响应太慢，稍后再试；一直超时的话先禁用它。',
+  dns: '域名解析不到，确认网址是否拼错、网站是否还在。',
+  network: '连不上这个地址，确认它在浏览器里能打开；也可以换一个同类站点。',
+  tls: '证书有问题，确认网站证书是否过期；只支持 http 的站点把地址改成 http:// 再试。',
+  nofeed: '这个地址返回的是网页而不是订阅源。用「自动发现」贴网站首页，让它自己找。',
+  invalid: '地址格式不对，需要以 http:// 或 https:// 开头的完整网址。',
+};
+
+function adviceOfText(kind, reason) {
+  if (kind && KIND_ADVICE[kind]) return KIND_ADVICE[kind];
+  return adviceOf({ health: { lastError: reason || '' } })
+    || '可以先点「立即测试」看看现在的状态，或改用「自动发现」重新找地址。';
+}
+
 function adviceOf(f) {
   const h = f.health || {};
   const msg = String(h.lastError || '');
   if (!msg) return '';
+  // 后端已经给出 kind 时优先用它（同一套分类，不会前后端各说一套）
+  if (h.kind && KIND_ADVICE[h.kind]) return KIND_ADVICE[h.kind];
   if (/超时|timeout|abort/i.test(msg)) return '对方站点响应太慢，可以稍后再试，或先禁用它。';
   if (/ENOTFOUND|解析失败|getaddrinfo/i.test(msg)) return '域名解析不到，确认网址是否拼错。';
   if (/404/.test(msg)) return '这个地址已经不存在了，建议用「自动发现」重新找一次。';
-  if (/403|401|拒绝/i.test(msg)) return '对方可能屏蔽了自动抓取，换一个公开源试试。';
+  if (/403|401|拒绝|反爬/i.test(msg)) {
+    return '这个网站拒绝自动访问（反爬），不是你的配置错了。'
+      + '手动搜索「网站名 + RSS」拿到订阅地址粘贴进来，或者换一个同类站点。';
+  }
   if (/429/.test(msg)) return '被对方限流了，过几分钟再试。';
   if (/5\d\d/.test(msg)) return '对方服务器出错，这不是你的配置问题，稍后再试。';
   return '可以先点「立即测试」看看现在的状态，或改用「自动发现」重新找地址。';
@@ -326,6 +432,71 @@ defineExpose({ load });
       </div>
     </div>
 
+    <!-- ================= 源健康度总览（Round 5） ================= -->
+    <!--
+      「14 个源 · 12 正常 · 1 失败 · 1 未知  [重新验证全部]」
+      点「失败」/「未知」直接筛选，不用用户自己去一长串里找。
+      口径来自后端 health（与 /api/feeds 同一份），前端不再自己算一遍。
+    -->
+    <div v-if="health.total" class="fm-health" role="group" aria-label="资讯源健康度总览">
+      <span class="fm-health-total">{{ health.total }} 个源</span>
+      <span class="fm-health-sep">·</span>
+      <button
+        class="fm-health-chip ok"
+        :class="{ on: healthFilter === 'ok' }"
+        :aria-pressed="healthFilter === 'ok'"
+        aria-label="只看正常的资讯源"
+        @click="toggleHealthFilter('ok')"
+      >{{ health.ok }} 正常</button>
+      <span class="fm-health-sep">·</span>
+      <button
+        class="fm-health-chip bad"
+        :class="{ on: healthFilter === 'failing' }"
+        :disabled="!health.failing"
+        :aria-pressed="healthFilter === 'failing'"
+        aria-label="只看失败的资讯源"
+        @click="toggleHealthFilter('failing')"
+      >{{ health.failing }} 失败</button>
+      <span class="fm-health-sep">·</span>
+      <button
+        class="fm-health-chip muted"
+        :class="{ on: healthFilter === 'unknown' }"
+        :disabled="!health.unknown"
+        :aria-pressed="healthFilter === 'unknown'"
+        aria-label="只看还没验证过的资讯源"
+        @click="toggleHealthFilter('unknown')"
+      >{{ health.unknown }} 未知</button>
+      <span v-if="health.disabled" class="fm-health-disabled">· {{ health.disabled }} 已禁用</span>
+      <button
+        class="sm fm-health-verify"
+        :disabled="verifying"
+        aria-label="重新验证全部资讯源"
+        @click="verifyAll"
+      >{{ verifying ? '验证中…' : '重新验证全部' }}</button>
+    </div>
+
+    <div v-if="healthFilter" class="fm-filter">
+      <span>只显示{{ healthFilterLabel }}的资讯源</span>
+      <span class="fm-filter-count">{{ shownFeeds.length }} 个</span>
+      <button class="link-btn" @click="healthFilter = ''">显示全部</button>
+    </div>
+
+    <!-- 验证报告：哪个源挂了、为什么、下一步做什么 -->
+    <div v-if="verifyReport" class="fm-verify-report">
+      <div class="fm-verify-head">
+        刚验证了 {{ verifyReport.total }} 个源：{{ verifyReport.ok }} 个正常，{{ verifyReport.failing }} 个失败
+      </div>
+      <div
+        v-for="r in verifyReport.results.filter(function (x) { return !x.ok; })"
+        :key="r.id"
+        class="fm-verify-bad"
+      >
+        <b>{{ r.name }}</b>：{{ r.reason }}
+        <div class="fm-verify-advice">{{ adviceOfText(r.kind, r.reason) }}</div>
+      </div>
+      <button class="link-btn" @click="verifyReport = null">收起</button>
+    </div>
+
     <div v-if="domainFilter" class="fm-filter">
       <span>只显示「{{ filterName }}」的资讯源</span>
       <span class="fm-filter-count">{{ shownFeeds.length }} 个</span>
@@ -334,22 +505,32 @@ defineExpose({ load });
 
     <div v-if="loading && !feeds.length" class="hint">正在读取资讯源…</div>
 
+    <!-- 领域过滤下没有源：说清「这个领域还没有」，并给出三步自救出口 -->
+    <div v-else-if="!shownFeeds.length && domainFilter" class="fm-rescue-wrap">
+      <FeedSelfRescue
+        :domain="{ id: domainFilter, name: filterName, desc: '' }"
+        :existing-urls="domainFeedUrls"
+        @added="onRescueAdded"
+      />
+      <div style="margin-top:10px">
+        <button class="link-btn" @click="domainFilter = ''">显示全部资讯源</button>
+      </div>
+    </div>
+
+    <!-- 健康度筛选下没有源：这是筛选条件的问题，不是数据的问题 -->
+    <div v-else-if="!shownFeeds.length && healthFilter" class="empty" style="padding:36px 12px">
+      <div class="empty-icon">◱</div>
+      <div class="empty-title">没有「{{ healthFilterLabel }}」的资讯源</div>
+      <div class="empty-sub">换个筛选条件看看，或者点上面的「重新验证全部」刷新状态。</div>
+      <button class="sm" style="margin-top:12px" @click="healthFilter = ''">显示全部资讯源</button>
+    </div>
+
     <div v-else-if="!feeds.length" class="empty" style="padding:36px 12px">
       <div class="empty-icon">◱</div>
       <div class="empty-title">还没有任何资讯源</div>
       <div class="empty-sub">
         点上面的「添加资讯源」，粘一个网站首页就行，系统会自动找它的订阅地址。
       </div>
-    </div>
-
-    <!-- 领域过滤下没有源：说清「这个领域还没有」，而不是「还没有任何源」 -->
-    <div v-else-if="!shownFeeds.length" class="empty" style="padding:36px 12px">
-      <div class="empty-icon">◱</div>
-      <div class="empty-title">「{{ filterName }}」还没有资讯源</div>
-      <div class="empty-sub">
-        可以点上面的「添加资讯源」手动加，或者回到领域卡片重新走一次向导，勾选推荐源。
-      </div>
-      <button class="sm" style="margin-top:12px" @click="domainFilter = ''">显示全部资讯源</button>
     </div>
 
     <div v-else class="fm-list">
@@ -571,6 +752,54 @@ defineExpose({ load });
 .fm-stat { display: flex; flex-direction: column; gap: 1px; }
 .fm-stat b { font-size: 17px; font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
 .fm-stat span { font-size: 11px; color: var(--ink-4); }
+
+/* 健康度总览（Round 5）：14 个源 · 12 正常 · 1 失败 · 1 未知  [重新验证全部] */
+.fm-health {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.fm-health-total { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.fm-health-sep { color: var(--ink-4); }
+.fm-health-disabled { color: var(--ink-4); font-size: 12px; }
+.fm-health-chip {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.fm-health-chip.ok { color: var(--ok-ink, #2f9e44); }
+.fm-health-chip.bad { color: var(--amber-ink); }
+.fm-health-chip.muted { color: var(--ink-4); }
+.fm-health-chip:hover:not(:disabled) { background: var(--bg-sunk); }
+.fm-health-chip.on { border-color: currentColor; background: var(--bg-sunk); }
+.fm-health-chip:disabled { opacity: .5; cursor: default; }
+.fm-health-verify { margin-left: auto; }
+
+.fm-verify-report {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--amber);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunk);
+  font-size: 12.5px;
+}
+.fm-verify-head { font-weight: 600; margin-bottom: 6px; color: var(--ink); }
+.fm-verify-bad { padding: 5px 0; border-top: 1px dashed var(--line); }
+.fm-verify-advice { color: var(--ink-3); margin-top: 2px; }
+
+/* 领域空态自救（Round 5）：把三步出口直接铺在面板里，不让用户跳走 */
+.fm-rescue-wrap { margin-top: 4px; }
 
 .fm-list { display: flex; flex-direction: column; gap: 9px; }
 .fm-row {

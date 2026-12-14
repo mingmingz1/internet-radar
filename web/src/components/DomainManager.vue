@@ -11,6 +11,7 @@ import { api } from '../api.js';
 import {
   ICON_PRESETS, COLOR_PRESETS, statusOf, verdictOf, guessExcludeWords
 } from '../domain-ui.js';
+import FeedSelfRescue from './FeedSelfRescue.vue';
 
 const toast = inject('toast');
 const bump = inject('bump');
@@ -241,6 +242,45 @@ function togglePickAll(on) {
   feedPicked.value = picked;
 }
 
+/* ================= 空态自救：草稿领域的待订阅源（Round 5） ================= */
+//
+// 向导里领域还没有 id（id='' 是草稿），所以不能调 applySuggestedFeeds——
+// 那个接口要真实领域 id 才能把源归属过去。
+// 做法：用户在第 2 步空态里自己发现的源，先存在这里（draftFeeds），
+// 点「确认启用」时和勾选的推荐源一起、在领域建好之后批量提交。
+//
+// 为什么不能「发现完立刻落盘」：用户在向导里点了取消，源却已经进了 feeds.json，
+// 变成一个不属于任何领域的孤儿源——比没加更糟。
+const draftFeeds = ref([]);   // [{ url, name, from }]
+
+const draftFeedUrls = computed(function () {
+  return draftFeeds.value.map(function (x) { return x.url; });
+});
+
+/** 已订阅的推荐源也算「已有」，避免重复勾选 */
+const rescueExistingUrls = computed(function () {
+  return (suggest.value.feeds || [])
+    .filter(function (f) { return f.alreadyAdded; })
+    .map(function (f) { return f.url; });
+});
+
+function pickDraftFeed(x) {
+  if (!x || !x.url) return;
+  if (draftFeeds.value.some(function (y) { return y.url === x.url; })) return;
+  draftFeeds.value = draftFeeds.value.concat([{ url: x.url, name: x.name || x.url, from: x.from || '' }]);
+}
+
+function unpickDraftFeed(x) {
+  const u = x && x.url;
+  if (!u) return;
+  draftFeeds.value = draftFeeds.value.filter(function (y) { return y.url !== u; });
+}
+
+/** 从空态里移除一个已记下的源（用户改主意） */
+function dropDraftFeed(u) {
+  draftFeeds.value = draftFeeds.value.filter(function (y) { return y.url !== u; });
+}
+
 function emptyWizard() {
   return {
     name: '',
@@ -274,6 +314,7 @@ function openWizard() {
   // 每次打开都重置推荐源状态，避免上一次的勾选串到新领域上
   suggest.value = { feeds: [], message: '', matched: '', verifiedAt: '' };
   feedPicked.value = {};
+  draftFeeds.value = [];
   wantGithub.value = true;
   showWizard.value = true;
 }
@@ -403,6 +444,27 @@ async function confirmCreate() {
         if (fr.added) feedMsg = '，订阅 ' + fr.added + ' 个资讯源';
       } catch (e) {
         toast('领域已建好，但资讯源订阅失败：' + e.message + '（可以在资讯源面板手动添加）', 'err');
+      }
+    }
+
+    // 空态自救里用户自己发现的源（Round 5）。
+    // 这些 URL 不在预置推荐列表里，applySuggestedFeeds 会全部判 failed，
+    // 所以必须走 addFeed 逐个加——否则用户在第 2 步辛苦找到的源会静默丢掉。
+    if (draftFeeds.value.length) {
+      let selfAdded = 0;
+      const failedNames = [];
+      for (const x of draftFeeds.value) {
+        try {
+          await api.addFeed({ name: x.name, url: x.url, domain: dom.id });
+          selfAdded++;
+        } catch (e) {
+          failedNames.push(x.name || x.url);
+        }
+      }
+      if (selfAdded) feedMsg += '，订阅 ' + selfAdded + ' 个自己找到的资讯源';
+      if (failedNames.length) {
+        toast('有 ' + failedNames.length + ' 个源没能加上：' + failedNames.join('、')
+          + '。可以在资讯源面板里重新添加。', 'info');
       }
     }
 
@@ -691,14 +753,32 @@ defineExpose({ loadDomains });
                 </div>
               </div>
 
-              <!-- 没推荐：明确说明，不显示空列表 -->
-              <div v-else class="wiz-feed-empty">
-                <div class="wiz-feed-empty-title">这个领域暂时没有预置资讯源</div>
-                <div class="hint">
-                  <!-- D4：优先用后端给的 message，避免前后端两份文案漂移 -->
-                  {{ suggest.message || '建好后可以在「资讯源」面板里手动添加，或者用「自动发现」贴一个网站地址让它自己找。只有 GitHub 也能正常采集。' }}
-                </div>
+              <!-- 没推荐：不再是一句干巴巴的提示，而是三步自救出口（Round 5 / 契约 4.5） -->
+              <FeedSelfRescue
+                v-else
+                class="wiz-rescue"
+                :domain="{ id: '', name: wizard.name, desc: wizard.desc }"
+                draft
+                :existing-urls="rescueExistingUrls"
+                :picked-urls="draftFeedUrls"
+                @pick="pickDraftFeed"
+                @unpick="unpickDraftFeed"
+              />
+            </div>
+
+            <!-- 空态自救里已经记下的源：列出来让用户能反悔 -->
+            <div v-if="draftFeeds.length" class="wiz-draft-feeds">
+              <div class="wiz-draft-head">确认启用后会订阅这 {{ draftFeeds.length }} 个源</div>
+              <div v-for="x in draftFeeds" :key="x.url" class="wiz-draft-row">
+                <span class="wiz-draft-name">{{ x.name }}</span>
+                <span class="wiz-draft-url">{{ x.url }}</span>
+                <button
+                  class="link-btn"
+                  :aria-label="'不再订阅 ' + x.name"
+                  @click="dropDraftFeed(x.url)"
+                >不要了</button>
               </div>
+              <div class="hint">现在还没写入，点下面的「立即试采」或取消都不会留下痕迹。</div>
             </div>
           </div>
         </div>
@@ -1215,6 +1295,25 @@ defineExpose({ loadDomains });
   background: var(--surface);
 }
 .wiz-feed-empty-title { font-size: 12.5px; font-weight: 550; color: var(--ink-2); margin-bottom: 4px; }
+
+/* 空态自救里已记下的草稿源（Round 5）：还没落盘，可反悔 */
+.wiz-rescue { margin-top: 8px; }
+.wiz-draft-feeds {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.wiz-draft-head { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); margin-bottom: 5px; }
+.wiz-draft-row {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.wiz-draft-name { color: var(--ink); font-weight: 550; }
+.wiz-draft-url { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-4); word-break: break-all; flex: 1; min-width: 0; }
+.wiz-draft-row .link-btn { flex: 0 0 auto; }
 
 /* 领域卡片上的资讯源数量：可点，但视觉上是文字链接 */
 .dm-feed-link { font-size: 12px; color: var(--accent-ink); }

@@ -85,6 +85,9 @@ function toHealth(input) {
     lastFetchAt: str(h.lastFetchAt, 40),
     lastStatus: h.lastStatus === 'ok' || h.lastStatus === 'error' ? h.lastStatus : 'unknown',
     lastError: str(h.lastError, 300),
+    // 失败分类（Round 5）：blocked / ratelimit / notfound / server / timeout /
+    // dns / network / tls / nofeed / other。老数据没有这个字段 → 空串，前端自动退回正则。
+    lastErrorKind: str(h.lastErrorKind, 20),
     consecutiveFailures: Number.isFinite(fails) && fails > 0 ? Math.min(999, Math.round(fails)) : 0,
     itemCount: Number.isFinite(count) && count > 0 ? Math.round(count) : 0,
   };
@@ -517,6 +520,9 @@ export function recordFeedHealth(results) {
       } else {
         health.lastStatus = 'error';
         health.lastError = str(r.error, 300) || '未知错误';
+        // Round 5：把失败分类也存下来。前端「重新验证全部」的报告和单源建议
+        // 都要按 kind 给不同的下一步，光有中文 reason 得靠正则猜，文案一改就静默失效。
+        health.lastErrorKind = str(r.kind, 20);
         health.consecutiveFailures = (health.consecutiveFailures || 0) + 1;
       }
       f.health = health;
@@ -563,48 +569,132 @@ export function flattenError(err) {
   }).join(' / ');
 }
 
-/** 把底层异常翻译成「用户能看懂 + 知道下一步做什么」的原因 */
+/**
+ * 把底层异常翻译成「用户能看懂 + 知道下一步做什么」的原因。
+ *
+ * Round 5 补强（契约 4.5）：每种失败都必须有**下一步**，不能停在「失败了」。
+ * 返回的 `kind` 是稳定的机器可读分类，前端据此选图标/文案，不用正则猜中文。
+ *   blocked   反爬（403/401）
+ *   ratelimit 限流（429）
+ *   notfound  地址不存在（404）
+ *   server    对方服务器出错（5xx）
+ *   timeout   超时
+ *   dns       域名解析失败
+ *   network   连不上（含连接被拒 / 被重置 / 网络不可达）
+ *   tls       证书问题
+ *   other     其它
+ *
+ * ⚠️ reason 的措辞被 Round 3 回归断言锁定（/拒绝|403/、/不存在|404/、
+ * /限流|429/、/服务器|500/、/超时/、/域名解析|找不到/、/连不上|网络/），
+ * 改文案时必须同步跑 verify-round3.mjs。
+ */
 export function explainFetchError(input) {
   const m = typeof input === 'string' ? input : flattenError(input);
   if (/abort|timeout|timed out|ETIMEDOUT/i.test(m)) {
-    return { reason: '请求超时（服务器在限定时间内没有响应）', advice: '换个网络环境再试，或者确认这个地址在浏览器里能打开。' };
+    return {
+      kind: 'timeout',
+      reason: '请求超时（服务器在限定时间内没有响应）',
+      advice: '换个网络环境再试，或者确认这个地址在浏览器里能打开。'
+        + '如果浏览器能打开而这里超时，多半是对方限制了自动抓取，可以手动找到订阅地址直接填。',
+    };
   }
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) {
-    return { reason: '域名解析失败（找不到这个网站）', advice: '检查网址是否拼错，或者这个站点在当前网络下不可访问。' };
+    return {
+      kind: 'dns',
+      reason: '域名解析失败（找不到这个网站）',
+      advice: '检查网址是否拼错，或者这个站点在当前网络下不可访问。'
+        + '先确认域名本身存在——拼错的域名和已下线的站点，表现是一样的。',
+    };
   }
   if (/ECONNREFUSED/i.test(m)) {
-    return { reason: '连接被拒绝（服务器没有响应这个端口）', advice: '确认地址和端口是否正确，网站是否还在运行。' };
+    return {
+      kind: 'network',
+      reason: '连接被拒绝（服务器没有响应这个端口）',
+      advice: '确认地址和端口是否正确，网站是否还在运行。'
+        + '如果这是 http 地址，试试改成 https（或反过来）。',
+    };
   }
   if (/ECONNRESET|socket hang up|UND_ERR_SOCKET/i.test(m)) {
-    return { reason: '连接被服务器中断', advice: '这个站点可能屏蔽了自动抓取，或者需要更长时间，稍后再试。' };
+    return {
+      kind: 'network',
+      reason: '连接被服务器中断',
+      advice: '这个站点可能屏蔽了自动抓取，或者需要更长时间，稍后再试。'
+        + '也可以直接在浏览器里打开它的「新闻」或「博客」页面，从页面上找订阅入口。',
+    };
   }
   if (/CERT|certificate|SSL|TLS|self.signed/i.test(m)) {
-    return { reason: 'HTTPS 证书有问题', advice: '确认网站证书是否过期；如果站点只支持 http，把地址改成 http:// 再试。' };
+    return {
+      kind: 'tls',
+      reason: 'HTTPS 证书有问题',
+      advice: '确认网站证书是否过期；如果站点只支持 http，把地址改成 http:// 再试。',
+    };
   }
   if (/ENETUNREACH|EHOSTUNREACH/i.test(m)) {
-    return { reason: '网络不可达（连不上这个地址）', advice: '检查当前网络，或者这个站点是否屏蔽了你的网络。' };
+    return {
+      kind: 'network',
+      reason: '网络不可达（连不上这个地址）',
+      advice: '检查当前网络，或者这个站点是否屏蔽了你的网络。'
+        + '换一个同类站点通常比继续排查更快。',
+    };
   }
   const http = m.match(/HTTP\s+(\d{3})/i);
   if (http) {
     const code = Number(http[1]);
     if (code === 401 || code === 403) {
-      return { reason: '服务器拒绝访问（HTTP ' + code + '）', advice: '这个源可能需要登录或屏蔽了自动抓取，换一个公开源试试。' };
+      return {
+        kind: 'blocked',
+        reason: '服务器拒绝访问（HTTP ' + code + '）',
+        // 契约 4.5 明确要求：反爬必须给出「手动搜索 RSS」这条出路，
+        // 而不是让用户反复重试一个永远不会成功的地址。
+        advice: '这个网站拒绝自动访问（反爬），不是你的配置错了。'
+          + '可以手动搜索「网站名 + RSS」找到它的订阅地址，粘贴进来直接添加；'
+          + '或者换一个同类站点。',
+      };
     }
     if (code === 404) {
-      return { reason: '这个地址不存在（HTTP 404）', advice: '地址可能已经变了。试试用「自动发现」从网站首页重新找。' };
+      return {
+        kind: 'notfound',
+        reason: '这个地址不存在（HTTP 404）',
+        advice: '网址可能拼错了，或者这个页面已经搬家。'
+          + '检查一下拼写；如果域名本身是对的，试试它的首页地址，让系统重新找订阅入口。',
+      };
     }
     if (code === 429) {
-      return { reason: '请求太频繁被限流（HTTP 429）', advice: '过几分钟再试，或者把这个源的抓取上限调低。' };
+      return {
+        kind: 'ratelimit',
+        reason: '请求太频繁被限流（HTTP 429）',
+        advice: '对方在限流，不是地址错了。过几分钟再试；'
+          + '如果反复被限流，可以手动搜索「网站名 + RSS」拿到订阅地址直接填，减少探测请求。',
+      };
     }
     if (code >= 500) {
-      return { reason: '对方服务器出错（HTTP ' + code + '）', advice: '这是对方站点的问题，稍后再试或先禁用它。' };
+      return {
+        kind: 'server',
+        reason: '对方服务器出错（HTTP ' + code + '）',
+        advice: '这是对方站点的问题，不是你的配置。稍后再试，或者先换一个同类站点。',
+      };
     }
-    return { reason: '服务器返回 HTTP ' + code, advice: '确认这个地址是不是一个 RSS/Atom 地址。' };
+    return {
+      kind: 'other',
+      reason: '服务器返回 HTTP ' + code,
+      advice: '确认这个地址是不是一个 RSS/Atom 地址。'
+        + '不确定的话，粘网站首页地址让系统自动找订阅入口。',
+    };
   }
   if (/fetch failed/i.test(m)) {
-    return { reason: '连不上这个地址（网络层失败）', advice: '确认网址能在浏览器里打开；如果网站正常，可能是当前网络限制了访问。' };
+    return {
+      kind: 'network',
+      reason: '连不上这个地址（网络层失败）',
+      advice: '确认网址能在浏览器里打开；如果网站正常，可能是当前网络限制了访问。'
+        + '也可以手动搜索「网站名 + RSS」找到订阅地址直接填。',
+    };
   }
-  return { reason: m || '未知错误', advice: '确认地址能在浏览器里打开，并且返回的是 RSS/Atom 内容。' };
+  return {
+    kind: 'other',
+    reason: m || '未知错误',
+    advice: '确认地址能在浏览器里打开，并且返回的是 RSS/Atom 内容。'
+      + '不确定订阅地址时，粘网站首页让系统自动找。',
+  };
 }
 
 /**
@@ -618,6 +708,7 @@ export async function testFeedUrl(url, opts) {
   if (!target) {
     return {
       ok: false, url: str(url, 2000), ms: 0, itemCount: 0, sample: [],
+      kind: 'invalid',
       reason: '地址不合法（需要一个 http 或 https 网址）',
       advice: '把网站首页地址粘进来，例如 https://example.com',
     };
@@ -633,6 +724,7 @@ export async function testFeedUrl(url, opts) {
       const looksHtml = /^<!doctype html|^<html/i.test(head);
       return {
         ok: false, url: target, ms: ms, itemCount: 0, sample: [],
+        kind: 'nofeed',
         reason: looksHtml
           ? '这个地址返回的是网页，不是 RSS/Atom'
           : '这个地址能打开，但里面没有可识别的条目',
@@ -646,12 +738,13 @@ export async function testFeedUrl(url, opts) {
       sample: items.slice(0, 3).map(function (it) {
         return { title: str(it.title, 120), url: it.url, publishedAt: it.publishedAt || '' };
       }),
-      reason: '', advice: '',
+      reason: '', advice: '', kind: '',
     };
   } catch (e) {
     const ex = explainFetchError(e);
     return {
       ok: false, url: target, ms: Date.now() - started, itemCount: 0, sample: [],
+      kind: ex.kind || 'other',
       reason: ex.reason, advice: ex.advice,
     };
   }
@@ -662,8 +755,136 @@ export async function testFeed(id) {
   const feed = getFeed(id);
   if (!feed) throw new Error('资讯源不存在：' + str(id, 40));
   const r = await testFeedUrl(feed.url, { name: feed.name });
-  recordFeedHealth([{ id: feed.id, ok: r.ok, error: r.reason, itemCount: r.itemCount }]);
+  recordFeedHealth([{ id: feed.id, ok: r.ok, error: r.reason, kind: r.kind, itemCount: r.itemCount }]);
   return { ...r, id: feed.id, name: feed.name };
+}
+
+/* ------------------------------------------------------------------ */
+/* 源健康度总览（Round 5）                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 把一堆源聚合成「N 个源 · X 正常 · Y 失败 · Z 未知」。
+ *
+ * 口径必须写死在代码里、并由测试锁定，否则前端和后端各算一套，
+ * 用户看到的总数与点进去筛选出的行数对不上（Round 4 的 feedCount 就踩过）。
+ *
+ * 分类规则（互斥，且只统计启用中的源——禁用是用户的明确意图，不算「坏」）：
+ *   failing   consecutiveFailures > 0 或 lastStatus === 'error'
+ *   ok        lastStatus === 'ok'
+ *   unknown   其余（还没抓过 / 从没测试过）
+ *   disabled  用户显式禁用（单独计数，不参与「好/坏」判定）
+ *
+ * @returns {{ total, enabled, ok, failing, unknown, disabled, statusOf }}
+ */
+export function healthOverview(feeds) {
+  const list = Array.isArray(feeds) ? feeds : loadFeeds().feeds;
+  let ok = 0;
+  let failing = 0;
+  let unknown = 0;
+  let disabled = 0;
+  // id → 'ok' | 'failing' | 'unknown' | 'disabled'，前端筛选用，避免两端各写一套规则
+  const statusOf = {};
+  for (const f of list) {
+    const h = f.health && typeof f.health === 'object' ? f.health : {};
+    let state;
+    if (f.enabled === false) {
+      state = 'disabled';
+      disabled++;
+    } else if ((Number(h.consecutiveFailures) || 0) > 0 || h.lastStatus === 'error') {
+      state = 'failing';
+      failing++;
+    } else if (h.lastStatus === 'ok') {
+      state = 'ok';
+      ok++;
+    } else {
+      state = 'unknown';
+      unknown++;
+    }
+    if (f.id) statusOf[f.id] = state;
+  }
+  return {
+    total: list.length,
+    // 启用中的源数：好 + 坏 + 未知，就是用户点「重新验证全部」会验的那批
+    enabled: ok + failing + unknown,
+    ok: ok,
+    failing: failing,
+    unknown: unknown,
+    disabled: disabled,
+    statusOf: statusOf,
+  };
+}
+
+/**
+ * 批量重新验证一批源（「重新验证全部」按钮）。
+ *
+ * 与 testFeed 的区别：不抛异常、限并发、超时更短，并且**一次写盘**。
+ * 15 个源串行测试要 15×18 秒，用户会以为卡死；这里用并发池压到 4-6 秒。
+ *
+ * @param {object} opts { ids: string[]（缺省=全部启用中的源）, concurrency, timeoutMs, max }
+ * @returns {{ checkedAt, total, ok, failing, results:[{id,name,url,ok,itemCount,ms,reason,kind}] }}
+ */
+export async function verifyAllFeeds(opts) {
+  const o = opts || {};
+  const cfg = loadFeeds();
+  const wanted = Array.isArray(o.ids) && o.ids.length
+    ? new Set(o.ids.map(function (x) { return str(x, 40); }))
+    : null;
+  // 上限 60：再多就是配置出问题了，不能因为按钮点一下就把用户网络打满
+  const max = Math.min(Math.max(Number(o.max) || 60, 1), 60);
+  const timeout = Math.min(Math.max(Number(o.timeoutMs) || FEED_FETCH_TIMEOUT_MS, 3000), FEED_FETCH_TIMEOUT_MS);
+  const concurrency = Math.min(Math.max(Number(o.concurrency) || 6, 1), 8);
+
+  const targets = cfg.feeds
+    .filter(function (f) { return f.enabled !== false; })
+    .filter(function (f) { return !wanted || wanted.has(f.id); })
+    .slice(0, max);
+
+  const results = [];
+  let cursor = 0;
+  const worker = async function () {
+    while (cursor < targets.length) {
+      const f = targets[cursor++];
+      const started = Date.now();
+      // 单源失败绝不能中断整批：一个 403 不该让后面的源都显示「未知」
+      try {
+        const r = await testFeedUrl(f.url, { name: f.name, timeoutMs: timeout });
+        results.push({
+          id: f.id, name: f.name, url: f.url,
+          ok: r.ok, itemCount: r.itemCount, ms: r.ms,
+          reason: r.reason || '',
+          kind: r.ok ? '' : (r.kind || 'other'),
+        });
+      } catch (e) {
+        const ex = explainFetchError(e);
+        results.push({
+          id: f.id, name: f.name, url: f.url,
+          ok: false, itemCount: 0, ms: Date.now() - started,
+          reason: ex.reason, kind: ex.kind || 'other',
+        });
+      }
+    }
+  };
+  const runners = [];
+  for (let i = 0; i < Math.min(concurrency, targets.length); i++) runners.push(worker());
+  await Promise.all(runners);
+
+  // 顺序与列表一致，前端不用二次排序
+  const order = new Map(cfg.feeds.map(function (f, i) { return [f.id, i]; }));
+  results.sort(function (a, b) { return (order.get(a.id) || 0) - (order.get(b.id) || 0); });
+
+  recordFeedHealth(results.map(function (r) {
+    return { id: r.id, ok: r.ok, error: r.reason, kind: r.kind, itemCount: r.itemCount };
+  }));
+
+  const okCount = results.filter(function (r) { return r.ok; }).length;
+  return {
+    checkedAt: new Date().toISOString(),
+    total: results.length,
+    ok: okCount,
+    failing: results.length - okCount,
+    results: results,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1025,20 +1246,27 @@ export async function discoverFeeds(inputUrl, opts) {
       return {
         ok: false, input: str(inputUrl, 2000), url: target, candidates: [],
         note: '',
-        reason: ex.reason, advice: ex.advice + '（也可以直接把这个网站的订阅地址填进来）',
+        // kind 是稳定的机器可读分类（blocked / notfound / server / timeout / dns /
+        // network / tls / other），前端据此选「下一步」的呈现，不用正则猜中文
+        kind: ex.kind || 'other',
+        reason: ex.reason,
+        advice: ex.advice,
         elapsedMs: Date.now() - started,
       };
     }
     return {
       ok: false, input: str(inputUrl, 2000), url: target, candidates: [],
       note: '',
+      kind: 'nofeed',
       reason: '这个网站没有暴露 RSS/Atom 订阅地址',
       advice: sawSpaShell
         // SPA 站点要单独说明：不是我们没找，是这个页面的内容根本不在 HTML 里
         ? '这个网站的首页内容是用 JavaScript 动态加载的，我们读不到它的页面结构，'
-          + '所以找不到订阅入口。如果知道具体的订阅地址（或者某个频道页的地址），可以直接填进来。'
+          + '所以找不到订阅入口。试试它的「新闻」或「博客」子页面（地址后面加 /news、/blog），'
+          + '把那个页面的地址粘进来；也可以手动搜索「网站名 + RSS」。'
         : '常见路径（/feed、/rss、/feed.xml 等）都没有找到。'
-          + '如果知道订阅地址，可以直接填；也可以换一个提供 RSS 的站点。',
+          + '试试它的「新闻」或「博客」子页面——很多站点只在频道页挂订阅入口，'
+          + '把子页面地址粘进来重新找一次；也可以手动搜索「网站名 + RSS」拿到地址直接填。',
       elapsedMs: Date.now() - started,
     };
   }

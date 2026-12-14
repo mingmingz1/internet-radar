@@ -163,6 +163,12 @@ export function sanitizeDomainFeeds(input) {
     for (const f of feeds) seenUrls.add(f.url);
     mappings.push({
       domain: domain,
+      // family / related（Round 5）：空态「从相近领域借源」用。
+      // family 是领域族（environment / engineering / life / science / ai /
+      // software / business / content），related 是人工指定的相近领域。
+      // 都是可选字段：旧配置没有它们也能跑，只是借源时只能靠名字相似度兜底。
+      family: str(raw.family, 24),
+      related: toList(raw.related, 8),
       aliases: toList(raw.aliases, 60),
       // weakAliases 是「泛词」：只在没有任何强别名命中时才允许生效。
       // 例如技术类的「安全 / 软件 / 数据库」——它们能描述几乎所有软件领域，
@@ -182,7 +188,14 @@ export function sanitizeDomainFeeds(input) {
     verifiedAt: /^\d{4}-\d{2}-\d{2}$/.test(verifiedAt) ? verifiedAt : '',
     note: str(obj.note, 400),
     mappings: mappings.map(function (m) {
-      return { domain: m.domain, aliases: m.aliases, weakAliases: m.weakAliases, feeds: m.feeds };
+      return {
+        domain: m.domain,
+        ...(m.family ? { family: m.family } : {}),
+        ...(m.related && m.related.length ? { related: m.related } : {}),
+        aliases: m.aliases,
+        weakAliases: m.weakAliases,
+        feeds: m.feeds,
+      };
     }),
   };
 }
@@ -380,6 +393,165 @@ export function matchDomainFeed(domain, cfg) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 相近领域借源（Round 5）                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 领域族的中文名（空态里给用户看「这些源其实属于哪个方向」）。
+ * 内部标识符绝不泄漏到界面（契约 5.7）。
+ */
+const FAMILY_LABELS = {
+  environment: '环境与地球',
+  engineering: '工程与制造',
+  life: '生命与健康',
+  science: '基础科学',
+  ai: '人工智能',
+  software: '软件与工程',
+  business: '商业与行业',
+  content: '内容与创作',
+};
+
+/** 领域族 → 一句人话说明（借源时告诉用户「为什么这几个领域算相近」） */
+const FAMILY_HINTS = {
+  environment: '都关心自然环境、空间数据与工程现场',
+  engineering: '都关心材料、结构与设备',
+  life: '都关心生物、健康与养殖',
+  science: '都关心基础研究与实验',
+  ai: '都关心模型、智能体与自动化',
+  software: '都关心代码、系统与工具链',
+  business: '都关心交易、合规与运营',
+  content: '都关心内容的生产与呈现',
+};
+
+/**
+ * 中文别名的字符二元组（用于「没匹配到任何映射」时按名字找相近领域）。
+ *
+ * 为什么不用编辑距离：中文领域名普遍很短（「跨境电商」4 字），编辑距离
+ * 会把「电商」和「电影」算得很近。二元组重叠对短中文名的区分度更好，
+ * 而且天然偏向「共享一个完整词」的候选（跨境电商 / 电商 共享「电商」）。
+ */
+function bigrams(text) {
+  const s = String(text || '').toLowerCase().replace(/[\s\p{P}]/gu, '');
+  const out = new Set();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+
+/**
+ * 给一个**没有预置源**的领域找「相近领域」（空态第 ② 步用）。
+ *
+ * 三种线索，按可靠度排序：
+ *   1. 领域的 family 字段（如果调用方传了）→ 同族领域，人工保证可靠
+ *   2. related 反查：哪些映射把本领域列进了 related（对称扩展）
+ *   3. 名字相似度：中文二元组重叠 / 英文词重叠 —— 兜底，可能不准，所以给 score
+ *
+ * @returns {{ matched:string, family:string, familyLabel:string, hint:string,
+ *             items:[{ domain, label, family, feeds:[{name,url,itemCount,note}],
+ *                      why, score }] }}
+ */
+export function relatedDomains(domain, cfg) {
+  const d = domain && typeof domain === 'object' ? domain : {};
+  const config = cfg && Array.isArray(cfg.mappings) ? cfg : loadDomainFeeds();
+  const byDomain = new Map(config.mappings.map(function (m) { return [m.domain, m]; }));
+
+  const id = str(d.id, 40).toLowerCase();
+  const name = str(d.name, 40).toLowerCase();
+  const hit = matchDomainFeed(d, config);
+  const selfDomain = hit.mapping ? hit.mapping.domain : (byDomain.has(id) ? id : '');
+  const selfFamily = str(d.family, 24) || (selfDomain && byDomain.get(selfDomain)
+    ? str(byDomain.get(selfDomain).family, 24) : '');
+
+  const picked = [];
+  const seen = new Set(selfDomain ? [selfDomain] : []);
+
+  const push = function (mapping, why, score) {
+    if (!mapping || seen.has(mapping.domain)) return;
+    seen.add(mapping.domain);
+    picked.push({
+      domain: mapping.domain,
+      label: DOMAIN_LABELS[mapping.domain] || mapping.aliases[0] || mapping.domain,
+      family: str(mapping.family, 24),
+      // 只带 3 个源：借源是「先有东西看」，不是把别人整个订阅列表搬过来
+      feeds: mapping.feeds.slice(0, 3).map(function (f) {
+        return { name: f.name, url: f.url, itemCount: f.itemCount, verified: f.verified === true, note: f.note };
+      }),
+      why: why,
+      score: score,
+    });
+  };
+
+  // 1) 显式 related（人工指定，最可靠）
+  if (selfDomain) {
+    const self = byDomain.get(selfDomain);
+    for (const r of (self && Array.isArray(self.related) ? self.related : [])) {
+      push(byDomain.get(str(r, 40).toLowerCase()), '同类领域', 100);
+    }
+  }
+  // 2) 反查：别人把本领域当相近领域
+  if (selfDomain) {
+    for (const m of config.mappings) {
+      if (!Array.isArray(m.related)) continue;
+      if (m.related.indexOf(selfDomain) === -1) continue;
+      push(m, '同类领域', 95);
+    }
+  }
+  // 3) 同族（family）
+  if (selfFamily) {
+    for (const m of config.mappings) {
+      if (str(m.family, 24) !== selfFamily) continue;
+      push(m, '同属' + (FAMILY_LABELS[selfFamily] || '这一类'), 80);
+    }
+  }
+  // 4) 名字相似度兜底：只在前三步一个都没有时用，避免把不相干领域塞给用户
+  if (!picked.length) {
+    const probes = bigrams(name);
+    const scored = [];
+    for (const m of config.mappings) {
+      if (m.domain === selfDomain) continue;
+      let score = 0;
+      for (const a of m.aliases) {
+        const bg = bigrams(a);
+        if (!bg.size) continue;
+        let common = 0;
+        for (const g of bg) if (probes.has(g)) common++;
+        if (common >= 2) score = Math.max(score, common / Math.min(bg.size, Math.max(probes.size, 1)));
+      }
+      if (score > 0) scored.push({ mapping: m, score: score });
+    }
+    scored.sort(function (a, b) { return b.score - a.score; });
+    for (const s of scored.slice(0, 3)) {
+      push(s.mapping, '名字相近', Math.round(40 + s.score * 20));
+    }
+  }
+
+  // 5) 最后的兜底：名字八竿子打不着（「殡葬服务」「民宿旅游」）时，
+  //    也不能返回空列表让用户面对一堵墙。
+  //
+  //    为什么给「泛技术 + 商业」而不是随便挑几个：这两个映射的源覆盖面最广
+  //    （技术媒体会报道各行各业，商业媒体会报道各种生意），借来看个大概
+  //    比什么都没有强。**必须标注 why，让用户知道这不是对口的源**——
+  //    悄悄塞不相干的源，比空态更伤害信任。
+  if (!picked.length) {
+    for (const id of ['tech', 'hot']) {
+      const m = byDomain.get(id);
+      if (m) push(m, '覆盖面较广的通用源（不对口，仅供参考）', 10);
+    }
+  }
+
+  // 按 score 降序，最多 4 个（再多用户选不过来）
+  picked.sort(function (a, b) { return b.score - a.score; });
+  const items = picked.slice(0, 4);
+
+  return {
+    matched: selfDomain,
+    family: selfFamily,
+    familyLabel: selfFamily ? (FAMILY_LABELS[selfFamily] || '') : '',
+    hint: selfFamily ? (FAMILY_HINTS[selfFamily] || '') : '',
+    items: items,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* 推荐（核心接口）                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -400,6 +572,11 @@ const DOMAIN_LABELS = {
   energy: '能源', gis: '地理信息', legal: '法律', finance: '财会金融',
   logistics: '物流', edu: '教育', javaweb: 'Java 后端', devtools: '开发工具',
   office: '办公', ppt: '演示', dsh: 'Agent', hot: '互联网热点',
+  // Round 5 新增的 14 个专属领域：借源时要用中文名，内部 id 不能露给用户（契约 5.7）
+  ecommerce: '电商零售', dataviz: '数据可视化', pdf: 'PDF 文档', database: '数据库',
+  cloudnative: '云原生', security: '网络安全', frontend: '前端', mobile: '移动端',
+  video: '视频制作', audio: '音频', scraping: '数据采集', monitor: '监控运维',
+  pet: '宠物', game: '游戏',
 };
 
 /**
@@ -418,6 +595,11 @@ export function suggestFeedsForDomain(domain) {
   const hit = matchDomainFeed(d, cfg);
 
   if (!hit.mapping) {
+    // Round 5：没有预置源时，光说「暂时没有」不够——用户需要一条出路。
+    // 这里把「相近领域 + 它们的源」一并返回，前端第 ② 步直接可勾选。
+    // 借源失败（配置损坏等）绝不能让整个推荐 500：related 为空数组即可。
+    let related = { matched: '', family: '', familyLabel: '', hint: '', items: [] };
+    try { related = relatedDomains(d, cfg); } catch { /* 借源是增强，不是必需 */ }
     return {
       domain: str(d.id, 40),
       matched: '',
@@ -429,6 +611,10 @@ export function suggestFeedsForDomain(domain) {
       feeds: [],
       message: NO_MATCH_MESSAGE,
       verifiedAt: cfg.verifiedAt || '',
+      // 空态三步出口需要的数据（Round 5）
+      related: related.items,
+      relatedFamily: related.familyLabel,
+      relatedHint: related.hint,
     };
   }
 

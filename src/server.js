@@ -41,10 +41,11 @@ import { diagnoseDomain } from './lib/diagnose.js';
 import {
   loadFeeds, getFeed, addFeed, updateFeed, removeFeed,
   discoverFeeds, testFeed, restoreBuiltinFeeds, feedBelongsTo,
+  healthOverview, verifyAllFeeds,
 } from './lib/sources.js';
 import {
   suggestFeedsForDomain, applySuggestedFeeds, verifyDomainFeeds,
-  domainFeedsSummary, loadDomainFeeds,
+  domainFeedsSummary, loadDomainFeeds, relatedDomains,
 } from './lib/domain-feeds.js';
 import {
   generateDigestForDate, loadDigest, digestStatus,
@@ -943,6 +944,54 @@ const server = http.createServer(async function (req, res) {
           }
         }
       }
+      /* ---------- 相近领域借源（Round 5 空态第 ② 步） ---------- */
+      // 单独一个路由，而不是只塞在 suggested-feeds 的响应里：
+      // 空态里第 ② 步是「独立的一块 UI」，用户点「换一批相近领域」时可以只刷它，
+      // 不必连带重跑整个推荐（推荐里可能有刚贴网址发现的结果）。
+      // 同样支持草稿领域（?name=...）——向导第 2 步就是草稿态。
+      if (method === 'GET' && p === '/api/domains/related') {
+        const savedId = String(url.searchParams.get('id') || '').trim();
+        const draftName = String(url.searchParams.get('name') || '').trim();
+        const draftDesc = String(url.searchParams.get('desc') || '').trim();
+        let target = savedId ? getDomain(savedId) : null;
+        if (!target) {
+          if (!savedId && !draftName) {
+            return sendErr(res, 400, '缺少 id 或 name：请给出领域名', 'INVALID_ARGUMENT');
+          }
+          target = {
+            id: savedId, name: draftName.slice(0, 40), desc: draftDesc.slice(0, 200),
+            classify: { strong: [], weak: [] }, keywords: [],
+          };
+        }
+        try {
+          return sendJSON(res, 200, relatedDomains(target));
+        } catch (e) {
+          // 借源是增强功能：读不出来就返回空列表 + 人话，绝不 500
+          return sendJSON(res, 200, {
+            matched: '', family: '', familyLabel: '', hint: '', items: [],
+            message: '相近领域暂时读不出来（' + e.message + '），可以直接贴一个网址让我找订阅地址。',
+          });
+        }
+      }
+      /* ---------- 源健康度总览（Round 5）：14 个源 · 12 正常 · 1 失败 · 1 未知 ---------- */
+      if (method === 'GET' && p === '/api/feeds/health') {
+        const cfg = loadFeeds();
+        return sendJSON(res, 200, healthOverview(cfg.feeds));
+      }
+      // 「重新验证全部」：真去拉一遍，把结果写回 feeds.json。
+      // 与 POST /api/feeds/:id/test 的区别是批量和限并发，且单源失败不影响整批。
+      if (method === 'POST' && p === '/api/feeds/verify-all') {
+        const body = await readBody(req).catch(function () { return {}; });
+        try {
+          const r = await verifyAllFeeds({
+            ids: Array.isArray(body && body.ids) ? body.ids : undefined,
+            timeoutMs: Number(body && body.timeoutMs) || undefined,
+          });
+          return sendJSON(res, 200, { ...r, overview: healthOverview(loadFeeds().feeds) });
+        } catch (e) {
+          return sendErr(res, 500, '验证失败：' + e.message, 'VERIFY_FAILED');
+        }
+      }
       /* ---------- 推荐源维护：重新验证配置里的源还活不活 ---------- */
       // 这些 URL 是写死在配置里的承诺，站点改版/下线后配置会腐烂。
       // 默认 update=1 把结果写回（verified / itemCount），只有全部成功才更新 verifiedAt。
@@ -1209,6 +1258,10 @@ const server = http.createServer(async function (req, res) {
             failing: cfg.feeds.filter(function (f) { return f.health && f.health.consecutiveFailures > 0; }).length,
             builtin: cfg.feeds.filter(function (f) { return f.builtin; }).length,
           },
+          // 健康度总览（Round 5）：「14 个源 · 12 正常 · 1 失败 · 1 未知」。
+          // 与 summary 并存而不是替换：summary 是历史字段（前端和旧测试都在用），
+          // health 是新口径（含 unknown / disabled 与逐源状态），两者语义不同不能合并。
+          health: healthOverview(cfg.feeds),
         });
       }
       if (method === 'POST' && p === '/api/feeds') {
