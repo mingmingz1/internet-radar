@@ -176,6 +176,39 @@ ok('有标题时 why 必须包含标题内容（不能只报来源）',
   D.whyOf({ kind: 'article', source: 'OSCHINA', title: '某产品发布了新版本' }).indexOf('某产品发布了新版本') !== -1,
   D.whyOf({ kind: 'article', source: 'OSCHINA', title: '某产品发布了新版本' }));
 
+// 【合成数据】有信号但无摘要无标题时，不能补「X 今天有新内容」——
+// 信号里已经含来源名，再补一遍只是重复，等于零信息。
+const signalNoTitle = D.whyOf({
+  kind: 'article', source: 'Hacker News', title: '',
+  summaryZh: 'Hacker News 热议（191 分），141 条讨论，原文未提供摘要。',
+  points: 191, comments: 141,
+  importanceSignals: ['Hacker News 热议（191 分）'],
+});
+ok('★ 有信号时不再补「今天有新内容」（那只是重复来源名）',
+  !/今天有新内容/.test(signalNoTitle), signalNoTitle);
+
+// 【合成数据】摘要整段是 HTML 实体转义 URL 时（真实踩到过）：
+//   summaryZh = "https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;..."
+// 剥掉 URL 后只剩模板串，此时必须改用标题，不能输出
+// 「Hacker News 热议（191 分），141 条讨论…。」
+//
+// 注意：这个用例必须**没有 points / 没有 signals**，否则 HN 分数分支会先补上
+// bits，摘要分支根本不被执行，变异点也就观测不到（第一版就是这么漏掉 M6 的）。
+const escapedUrlItem = {
+  kind: 'article', source: 'Hacker News',
+  title: 'Critical security update in Home Assistant',
+  // 剥掉 URL 后剩下「News 热议（191 分），141 条讨论）」——长度足够，
+  // 但仍然是零信息模板串，必须被 descUsable 判为不可用
+  summaryZh: 'https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1113166&#x2F; News 热议（191 分），141 条讨论）',
+};
+const escapedWhy = D.whyOf(escapedUrlItem);
+ok('★ 摘要是转义 URL 时改用标题（不输出模板串）',
+  escapedWhy.indexOf('Critical security update') !== -1,
+  escapedWhy);
+ok('★ 摘要是转义 URL 时不出现「热议（N 分），N 条讨论…」这种半截模板',
+  !/热议（\d+ 分），\d+ 条讨论…/.test(escapedWhy),
+  escapedWhy);
+
 /* ================================================================== */
 section('2. 源条数口径（契约 3.2）');
 

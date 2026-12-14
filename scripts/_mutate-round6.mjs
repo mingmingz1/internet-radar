@@ -32,8 +32,15 @@ const MUTATIONS = [
   {
     name: 'M3 无摘要时退回「来自 X。」（空泛句）',
     file: 'src/lib/digest.js',
-    find: /        const title = String\(it\.title \|\| ''\)\.trim\(\);/,
-    replace: "        const title = ''; // 变异：不采用标题",
+    // 变异点：把「用标题兜底」改成「直接报来源」，等价于回到 Round 5 的空泛行为
+    find: /        bits\.push\('「' \+ firstSentence\(title, 40\) \+ '」' \+ \(src \? '（' \+ src \+ '）' : ''\)\);/,
+    replace: "        bits.push('来自 ' + src); // 变异：不采用标题",
+  },
+  {
+    name: 'M6 摘要是转义 URL 时仍当可用（输出半截模板串）',
+    file: 'src/lib/digest.js',
+    find: /      && !descLooksTemplate\n      && descAfterStrip\.replace\(\/\[。，、；：\\s\]\/g, ''\)\.length >= 8;/,
+    replace: '      ; // 变异：不检查剥完后的内容',
   },
   {
     name: 'M4 窗口判定永远为 true（近期条数=总数）',

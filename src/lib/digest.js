@@ -297,9 +297,21 @@ export function whyOf(item) {
     // 上游的 summaryZh 可能是「Hacker News 热议（398 分），182 条讨论，原文未提供摘要。」
     // 这种纯模板串——它确实「提到了分数」，但拿它当理由等于什么都没说。
     // 所以先判断这段摘要有没有真实信息量，再决定要不要采信它的分数。
+    //
+    // 还有一种更隐蔽的情况（Round 6 实测）：summaryZh 整段是 HTML 实体转义的 URL
+    //   "https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1113166&#x2F; ..."
+    // firstSentence 会把 URL 剥掉，剥完只剩「News 热议（191 分），141 条讨论）」——
+    // 仍然是纯模板串，但原来的 descUsable 判它「可用」，于是 why 就变成了
+    // 「Hacker News 热议（191 分），141 条讨论…。」，明明有条目自己的标题却没用上。
+    // 所以要用**剥完之后的实际内容**来判断，而不是用原始串。
+    const descAfterStrip = firstSentence(rawDesc, 70);
+    const descLooksTemplate = /^(?:Hacker\s*)?News\s*热议|^HN\s*\d+\s*分/.test(descAfterStrip)
+      || /^\s*[，、）)]/.test(descAfterStrip);
     const descUsable = rawDesc.length > 0
       && !/^(Hacker News|HN)[\s\S]{0,40}?(分|条讨论)[\s\S]*?(未提供摘要|点击查看原文)/.test(rawDesc.trim())
-      && !/^[^。]{0,60}未提供摘要/.test(rawDesc.trim());
+      && !/^[^。]{0,60}未提供摘要/.test(rawDesc.trim())
+      && !descLooksTemplate
+      && descAfterStrip.replace(/[。，、；：\s]/g, '').length >= 8;
     const descMentionsPoints = descUsable && /\d+\s*分|\d+\s*条讨论|\d+\s*points/i.test(rawDesc);
     // 只有信号和摘要都没说过分数时，才用 HN 分数补一句
     if (points > 0 && !signalsMentionPoints && !descMentionsPoints) {
@@ -312,23 +324,26 @@ export function whyOf(item) {
       // 这时不再重复追加「来自 IT之家」，否则就成了 PM 指出的那种重复句。
       const desc = descUsable ? firstSentence(rawDesc, 70) : '';
       const src = String(it.source || '').trim();
+      const title = String(it.title || '').trim();
       if (desc && !/未提供摘要/.test(desc)) {
         bits.push(src && desc.indexOf(src) === -1 ? desc + '（来自 ' + src + '）' : desc);
-      } else if (src) {
+      } else if (title) {
         // 契约 3.1：不能退化成「来自 X。」——那等于什么都没说。
         //
         // 实测：真实日报 80 条里有 30 条所有描述字段全空（OSCHINA / Product Hunt /
         // IT之家 / 掘金 的部分条目上游就没给摘要）。这种时候标题本身是唯一
         // 有信息量的东西，用它比报个来源名有用得多。
-        // 标题也空（极端情况）时退到「该来源今天有新内容」，仍然比「来自 X。」有信息量。
-        const title = String(it.title || '').trim();
-        if (title) {
-          bits.push('「' + firstSentence(title, 40) + '」' + (src ? '（' + src + '）' : ''));
-        } else if (src) {
-          bits.push(src + ' 今天有新内容');
-        } else {
-          bits.push('今天新收录的内容');
-        }
+        //
+        // 注意顺序：**标题优先于「X 今天有新内容」**。有信号时（比如
+        // 「Hacker News 热议（191 分）」）再加一句「Hacker News 今天有新内容」
+        // 只是把来源名重复了一遍，等于零信息。
+        bits.push('「' + firstSentence(title, 40) + '」' + (src ? '（' + src + '）' : ''));
+      } else if (src && !bits.length) {
+        // 连标题都没有（极端情况）：这时才退到「该来源今天有新内容」。
+        // 若 bits 里已经有信号，就不要再补来源名——信号本身已经说明了来源。
+        bits.push(src + ' 今天有新内容');
+      } else if (!bits.length) {
+        bits.push('今天新收录的内容');
       }
     } else if (it.source && !bits.some(function (b) { return b.indexOf(it.source) !== -1; })) {
       bits.push('来自 ' + it.source);
