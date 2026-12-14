@@ -264,15 +264,6 @@
           "lastError": ""
         },
         {
-          "name": "IEEE Spectrum 生物医学",
-          "url": "https://spectrum.ieee.org/feeds/topic/biomedical.rss",
-          "verified": true,
-          "itemCount": 30,
-          "note": "医疗器械与生物医学工程方向，偏工程视角",
-          "lastCheck": "2026-12-13",
-          "lastError": "This operation was aborted"
-        },
-        {
           "name": "STAT News",
           "url": "https://www.statnews.com/feed/",
           "verified": true,
@@ -621,15 +612,6 @@
           "lastError": ""
         },
         {
-          "name": "IEEE Spectrum AI",
-          "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
-          "verified": true,
-          "itemCount": 30,
-          "note": "AI 工程与产业动态",
-          "lastCheck": "2026-12-13",
-          "lastError": "This operation was aborted"
-        },
-        {
           "name": "MIT 科技评论",
           "url": "https://www.technologyreview.com/feed/",
           "verified": true,
@@ -888,15 +870,6 @@
           "verified": true,
           "itemCount": 10,
           "note": "云原生基金会官方博客，含项目与生态动态",
-          "lastCheck": "2026-12-14",
-          "lastError": ""
-        },
-        {
-          "name": "Grafana Blog",
-          "url": "https://grafana.com/blog/index.xml",
-          "verified": true,
-          "itemCount": 10,
-          "note": "可观测性与云原生运维实践",
           "lastCheck": "2026-12-14",
           "lastError": ""
         },
@@ -1293,15 +1266,6 @@
           "note": "可观测性平台官方博客，更新频繁",
           "lastCheck": "2026-12-14",
           "lastError": ""
-        },
-        {
-          "name": "Grafana Blog",
-          "url": "https://grafana.com/blog/index.xml",
-          "verified": true,
-          "itemCount": 10,
-          "note": "可视化监控与可观测性实践",
-          "lastCheck": "2026-12-14",
-          "lastError": ""
         }
       ]
     },
@@ -1649,15 +1613,6 @@
           "note": "机器人技术与产业动态",
           "lastCheck": "2026-12-13",
           "lastError": "This operation was aborted"
-        },
-        {
-          "name": "IEEE Spectrum AI",
-          "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
-          "verified": true,
-          "itemCount": 30,
-          "note": "机器人常与 AI 方向交叉，作为补充",
-          "lastCheck": "2026-12-13",
-          "lastError": "This operation was aborted"
         }
       ]
     },
@@ -1749,15 +1704,6 @@
       ],
       "feeds": [
         {
-          "name": "GIS Lounge",
-          "url": "https://www.gislounge.com/feed/",
-          "verified": true,
-          "itemCount": 10,
-          "note": "GIS 行业资讯与工具介绍",
-          "lastCheck": "2026-12-13",
-          "lastError": "This operation was aborted"
-        },
-        {
           "name": "ScienceDaily 地球科学",
           "url": "https://www.sciencedaily.com/rss/earth_climate.xml",
           "verified": true,
@@ -1774,6 +1720,14 @@
           "note": "地球科学方向研究进展",
           "lastCheck": "2026-12-13",
           "lastError": ""
+        },
+        {
+          "name": "GIS Geography",
+          "url": "https://gisgeography.com/feed/",
+          "itemCount": 10,
+          "note": "GIS 与地理信息",
+          "verified": true,
+          "lastCheck": "2026-12-14"
         }
       ]
     },
