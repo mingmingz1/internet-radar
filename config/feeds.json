@@ -6,6 +6,9 @@
       "name": "InfoQ 中文",
       "url": "https://www.infoq.cn/feed",
       "domain": "tech",
+      "domains": [
+        "tech"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -15,6 +18,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -24,17 +28,21 @@
       "name": "少数派",
       "url": "https://sspai.com/feed",
       "domain": "office",
+      "domains": [
+        "office"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.603Z",
       "health": {
-        "lastFetchAt": "",
-        "lastStatus": "unknown",
+        "lastFetchAt": "2026-12-14T10:52:26.818Z",
+        "lastStatus": "ok",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
-        "itemCount": 0
+        "itemCount": 10
       }
     },
     {
@@ -42,6 +50,9 @@
       "name": "量子位",
       "url": "https://www.qbitai.com/feed",
       "domain": "ai",
+      "domains": [
+        "ai"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -51,6 +62,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -60,6 +72,9 @@
       "name": "IT之家",
       "url": "https://www.ithome.com/rss/",
       "domain": "hot",
+      "domains": [
+        "hot"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -69,6 +84,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -78,6 +94,9 @@
       "name": "OSCHINA",
       "url": "https://www.oschina.net/news/rss",
       "domain": "tech",
+      "domains": [
+        "tech"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -87,6 +106,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -96,6 +116,9 @@
       "name": "掘金",
       "url": "https://juejin.cn/rss",
       "domain": "tech",
+      "domains": [
+        "tech"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -105,6 +128,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -114,6 +138,9 @@
       "name": "阮一峰的网络日志",
       "url": "https://www.ruanyifeng.com/blog/atom.xml",
       "domain": "devtools",
+      "domains": [
+        "devtools"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -123,6 +150,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -132,6 +160,9 @@
       "name": "GitHub Blog",
       "url": "https://github.blog/feed/",
       "domain": "devtools",
+      "domains": [
+        "devtools"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -141,6 +172,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -150,6 +182,9 @@
       "name": "TechCrunch",
       "url": "https://techcrunch.com/feed/",
       "domain": "hot",
+      "domains": [
+        "hot"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -159,6 +194,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -168,6 +204,9 @@
       "name": "Product Hunt",
       "url": "https://www.producthunt.com/feed",
       "domain": "office",
+      "domains": [
+        "office"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -177,6 +216,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -186,6 +226,9 @@
       "name": "Google AI Blog",
       "url": "https://blog.google/technology/ai/rss/",
       "domain": "ai",
+      "domains": [
+        "ai"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -195,6 +238,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -204,6 +248,9 @@
       "name": "DeepMind",
       "url": "https://deepmind.google/blog/rss.xml",
       "domain": "ai",
+      "domains": [
+        "ai"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -213,6 +260,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -222,6 +270,9 @@
       "name": "Simon Willison",
       "url": "https://simonwillison.net/atom/everything/",
       "domain": "ai",
+      "domains": [
+        "ai"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 25,
@@ -231,6 +282,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }
@@ -240,6 +292,9 @@
       "name": "OpenAI",
       "url": "https://openai.com/blog/rss.xml",
       "domain": "ai",
+      "domains": [
+        "ai"
+      ],
       "enabled": true,
       "builtin": true,
       "limit": 15,
@@ -249,6 +304,7 @@
         "lastFetchAt": "",
         "lastStatus": "unknown",
         "lastError": "",
+        "lastErrorKind": "",
         "consecutiveFailures": 0,
         "itemCount": 0
       }

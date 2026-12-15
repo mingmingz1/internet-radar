@@ -309,6 +309,45 @@ const server = http.createServer(async function (req, res) {
       if (method === 'GET' && p === '/api/config') {
         return sendJSON(res, 200, loadConfig());
       }
+      // ---------- 目录浏览（Round 7：设置页的目录选择器） ----------
+      //
+      // 用户不该手打 D:\Programs\RadarApps 这种路径。这里提供一个只读的目录列表接口，
+      // 前端做成「点进去选」的选择器。
+      //
+      // 安全边界（重要）：
+      //   · 只列**目录**，不返回文件内容，也不返回文件列表（避免变成任意文件读取）
+      //   · 路径必须存在且是目录，否则 400
+      //   · 不做路径白名单——这是本机单用户工具，用户本来就能访问自己的盘。
+      //     但绝不拼接进任何 shell 命令，也不读文件内容。
+      if (method === 'GET' && p === '/api/fs/list-dir') {
+        const target = url.searchParams.get('path') || '';
+        try {
+          // 空路径 → 返回「常用位置」（各盘符根 + 用户主目录），作为选择器的起点
+          if (!target.trim()) {
+            const places = [];
+            const home = process.env.USERPROFILE || process.env.HOME || '';
+            if (home) places.push({ name: '用户主目录', path: home });
+            for (const ch of 'CDEFGH') {
+              const drive = ch + ':\\';
+              try { if (fs.existsSync(drive) && fs.statSync(drive).isDirectory()) places.push({ name: ch + ' 盘', path: drive }); }
+              catch { /* 该盘不可访问就跳过 */ }
+            }
+            return sendJSON(res, 200, { path: '', parent: null, dirs: places, places: true });
+          }
+          const abs = path.resolve(target);
+          const st = fs.statSync(abs);
+          if (!st.isDirectory()) return sendErr(res, 400, '这个路径不是文件夹', 'NOT_A_DIR');
+          const entries = fs.readdirSync(abs, { withFileTypes: true })
+            .filter(function (e) { return e.isDirectory() && !e.name.startsWith('.'); })
+            .map(function (e) { return { name: e.name, path: path.join(abs, e.name) }; })
+            .sort(function (a, b) { return a.name.localeCompare(b.name, 'zh'); });
+          // 到盘符根时 parent 为 null，前端据此禁用「上一级」
+          const parent = path.dirname(abs) === abs ? null : path.dirname(abs);
+          return sendJSON(res, 200, { path: abs, parent: parent, dirs: entries.slice(0, 500) });
+        } catch (e) {
+          return sendErr(res, 400, '打不开这个文件夹：' + (e.code === 'ENOENT' ? '路径不存在' : e.message), 'LIST_FAILED');
+        }
+      }
       if (method === 'POST' && p === '/api/config') {
         const body = await readBody(req);
         try { return sendJSON(res, 200, saveConfig(body)); }

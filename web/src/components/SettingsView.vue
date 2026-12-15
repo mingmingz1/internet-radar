@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import DomainManager from './DomainManager.vue';
 import KeywordManager from './KeywordManager.vue';
 import FeedManager from './FeedManager.vue';
+import DirPicker from './DirPicker.vue';
 
 const toast = inject('toast');
 const form = ref({
@@ -55,14 +56,32 @@ const aiKeywords = ref([]);
 const aiSuggesting = ref(false);
 
 const PROVIDERS = [
-  { id: 'deepseek', name: 'DeepSeek', model: 'deepseek-chat' },
-  { id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini' },
-  { id: 'moonshot', name: 'Moonshot', model: 'moonshot-v1-8k' },
-  { id: 'dashscope', name: '通义千问', model: 'qwen-plus' },
-  { id: 'zhipu', name: '智谱 GLM', model: 'glm-4-flash' },
-  { id: 'ollama', name: '本地 Ollama', model: 'qwen2.5:7b' },
-  { id: 'anthropic', name: 'Anthropic', model: 'claude-3-5-haiku-20241022' }
+  { id: 'deepseek', name: 'DeepSeek', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1',
+    models: ['deepseek-chat', 'deepseek-reasoner'], note: '便宜、中文好，推荐' },
+  { id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', baseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'], note: '需要能访问 api.openai.com' },
+  { id: 'moonshot', name: 'Moonshot（Kimi）', model: 'moonshot-v1-8k', baseUrl: 'https://api.moonshot.cn/v1',
+    models: ['moonshot-v1-8k', 'moonshot-v1-32k'], note: '国内可直连' },
+  { id: 'dashscope', name: '通义千问', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    models: ['qwen-plus', 'qwen-turbo', 'qwen-max'], note: '阿里云，国内可直连' },
+  { id: 'zhipu', name: '智谱 GLM', model: 'glm-4-flash', baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    models: ['glm-4-flash', 'glm-4-air'], note: 'glm-4-flash 有免费额度' },
+  { id: 'ollama', name: '本地 Ollama', model: 'qwen2.5:7b', baseUrl: 'http://127.0.0.1:11434/v1',
+    models: ['qwen2.5:7b', 'llama3.1:8b', 'qwen2.5:14b'], note: '不需要 Key，只要 ollama 在跑' },
+  { id: 'anthropic', name: 'Anthropic', model: 'claude-3-5-haiku-20241022',
+    baseUrl: 'https://api.anthropic.com/v1',
+    models: ['claude-3-5-haiku-20241022', 'claude-3-5-sonnet-20241022'], note: '需要能访问 api.anthropic.com' },
 ];
+
+/** 当前服务商的配置（用于下拉选项和自动填默认值） */
+function providerOf(id) {
+  return PROVIDERS.find(function (p) { return p.id === id; }) || PROVIDERS[0];
+}
+/** 当前服务商的推荐模型列表 */
+const providerModels = ref([]);
+/** 是否展开「自定义」输入（用户手动改过就固定展开，避免选择被覆盖） */
+const modelCustom = ref(false);
+const baseUrlCustom = ref(false);
 
 async function loadAi() {
   try {
@@ -71,6 +90,17 @@ async function loadAi() {
       features: Object.assign({ keywords: true, summarize: true }, r.features || {}),
       apiKey: ''
     });
+    // 初始化下拉选项：优先用当前服务商的推荐列表；
+    // 若已保存的模型不在列表里（用户以前手填的），把它补进去并标为自定义，
+    // 否则下拉框会显示成空白，看起来像配置丢了。
+    const p = providerOf(ai.value.provider);
+    const list = p.models.slice();
+    if (ai.value.model && list.indexOf(ai.value.model) === -1) {
+      list.push(ai.value.model);
+      modelCustom.value = true;
+    }
+    providerModels.value = list;
+    if (!ai.value.baseUrl) ai.value.baseUrl = p.baseUrl;
   } catch (e) { /* 忽略 */ }
 }
 
@@ -116,9 +146,30 @@ async function previewKeywords() {
   finally { aiSuggesting.value = false; }
 }
 
+/**
+ * 切换服务商：把模型和地址都换成该服务商的默认值。
+ *
+ * Round 7 改动：原来是 `ai.value.baseUrl = ''`（清空，靠后端默认），
+ * 界面显示成空输入框，用户以为自己必须手填地址。现在直接填入推荐值，
+ * 用户什么都不用做就能用；想改再点「自定义」。
+ */
 function onProviderChange() {
-  const p = PROVIDERS.find(function (x) { return x.id === ai.value.provider; });
-  if (p) { ai.value.model = p.model; ai.value.baseUrl = ''; }
+  const p = providerOf(ai.value.provider);
+  providerModels.value = p.models.slice();
+  ai.value.model = p.model;
+  ai.value.baseUrl = p.baseUrl;
+  modelCustom.value = false;
+  baseUrlCustom.value = false;
+}
+
+/** 用户在下拉里选了「自定义…」 */
+function pickModel(v) {
+  if (v === '__custom__') { modelCustom.value = true; return; }
+  ai.value.model = v;
+}
+function pickBaseUrl(v) {
+  if (v === '__custom__') { baseUrlCustom.value = true; return; }
+  ai.value.baseUrl = v;
 }
 
 const info = ref(null);
@@ -171,13 +222,13 @@ onMounted(function () { load(); loadAi(); });
 
       <div class="field">
         <label>安装根目录</label>
-        <input v-model="form.installRoot" aria-label="安装根目录" placeholder="D:\Programs\RadarApps" />
+        <DirPicker v-model="form.installRoot" aria-label="安装根目录" placeholder="点「浏览」选择，或直接粘贴路径" />
         <div class="hint">每个工具会安装到这个目录下以仓库名命名的子目录里。</div>
       </div>
 
       <div class="field">
         <label>媒体库目录</label>
-        <input v-model="form.mediaRoot" aria-label="媒体库目录" placeholder="D:\Media" />
+        <DirPicker v-model="form.mediaRoot" aria-label="媒体库目录" placeholder="留空则用 ~/RadarMedia" />
         <div class="hint">「媒体资源」页下载的影视/音乐存到这里。留空则用 ~/RadarMedia。</div>
       </div>
 
@@ -261,10 +312,10 @@ onMounted(function () { load(); loadAi(); });
 
       <div class="field">
         <label>服务商</label>
-        <select v-model="ai.provider" @change="onProviderChange">
+        <select v-model="ai.provider" aria-label="AI 服务商" @change="onProviderChange">
           <option v-for="p in PROVIDERS" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
-        <div class="hint">选本地 Ollama 时不需要 Key，只要 ollama 服务在跑。</div>
+        <div class="hint">{{ providerOf(ai.provider).note }}</div>
       </div>
 
       <div class="field">
@@ -275,15 +326,38 @@ onMounted(function () { load(); loadAi(); });
         <div class="hint" v-else>只存在本机 config/ai.json，不会上传到任何地方。</div>
       </div>
 
+      <!-- 模型：下拉选推荐值，最后一项「自定义」才展开手输 -->
       <div class="field">
         <label>模型</label>
-        <input v-model="ai.model" aria-label="AI 模型名" placeholder="deepseek-chat" />
+        <select v-if="!modelCustom" :value="ai.model" aria-label="AI 模型"
+          @change="pickModel($event.target.value)">
+          <option v-for="m in providerModels" :key="m" :value="m">{{ m }}</option>
+          <option value="__custom__">自定义…</option>
+        </select>
+        <div v-else class="row" style="gap:8px">
+          <input v-model="ai.model" aria-label="自定义 AI 模型名" placeholder="填模型 id" />
+          <button class="sm" @click="modelCustom = false; onProviderChange()">用回推荐值</button>
+        </div>
+        <div class="hint">下拉里是该服务商的常用模型，选一个就行，不用记名字。</div>
       </div>
 
+      <!-- 接入地址：同样下拉优先 -->
       <div class="field">
-        <label>接入地址（留空用默认）</label>
-        <input v-model="ai.baseUrl" aria-label="AI 接入地址" placeholder="https://api.deepseek.com/v1" />
-        <div class="hint">填到 /v1 这一层即可，程序自己拼 /chat/completions。</div>
+        <label>接入地址</label>
+        <select v-if="!baseUrlCustom" :value="ai.baseUrl" aria-label="AI 接入地址"
+          @change="pickBaseUrl($event.target.value)">
+          <option :value="providerOf(ai.provider).baseUrl">
+            {{ providerOf(ai.provider).baseUrl }}（推荐）
+          </option>
+          <option value="__custom__">自定义…</option>
+        </select>
+        <div v-else class="row" style="gap:8px">
+          <input v-model="ai.baseUrl" aria-label="自定义 AI 接入地址" placeholder="https://.../v1" />
+          <button class="sm" @click="baseUrlCustom = false; ai.baseUrl = providerOf(ai.provider).baseUrl">
+            用回推荐值
+          </button>
+        </div>
+        <div class="hint">填到 /v1 这一层即可，程序自己拼 /chat/completions。自建代理才需要改。</div>
       </div>
 
       <div class="field">

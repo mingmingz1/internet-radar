@@ -23,6 +23,8 @@ export const api = {
   health: function () { return req('/health'); },
   getConfig: function () { return req('/config'); },
   saveConfig: function (body) { return req('/config', { method: 'POST', body: body }); },
+  // 目录浏览（设置页的目录选择器）：不传 path 返回「常用位置」
+  listDir: function (p) { return req('/fs/list-dir' + (p ? '?path=' + encodeURIComponent(p) : '')); },
   editions: function () { return req('/editions'); },
   edition: function (date) { return req('/edition' + (date ? '?date=' + encodeURIComponent(date) : '')); },
   installed: function () { return req('/installed'); },

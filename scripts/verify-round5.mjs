@@ -177,10 +177,15 @@ async function probeWithRetry(x, tries) {
 const liveResults = await mapLimit(round5Urls, 3, function (x) { return probeWithRetry(x, 4); });
 
 /**
- * 把失败分成两类，这是本脚本最关键的一处判断。
+ * 把失败分成三类，这是本脚本最关键的一处判断。
  *
- *   dead        —— 对方**明确**说这个地址不行：404 / 403 / 5xx / 域名不存在 /
+ *   dead        —— 对方**明确**说这个地址不行：404 / 5xx / 域名不存在 /
  *                  拉回来的是网页而不是 feed。这类是配置的错，必须为 0。
+ *   blocked     —— 403 / 401 / 429：**反爬或限流**。这个源本身是好的，
+ *                  只是这次没被放行。实测 pcgamer.com/rss 同一 URL
+ *                  有时 200（50 条）、有时 403——把它算死链会让脚本
+ *                  变成「看今天反爬心情」的随机测试。
+ *                  单独计数并给出提示，不判失败。
  *   unreachable —— 传输出错：超时 / ECONNRESET / 连接超时 / 证书握手失败。
  *                  这类**分不清**是站点挂了还是本机网络到不了，
  *                  归咎于配置是不诚实的（实测 github.com 同一 URL 三次里
@@ -189,13 +194,28 @@ const liveResults = await mapLimit(round5Urls, 3, function (x) { return probeWit
  * 如果把它们混成一个「失败」，脚本就会变成「看今天网络脸色」的随机测试，
  * 而随机红的测试等于没有测试。
  */
-const DEFINITIVE_KINDS = ['dns', 'notfound', 'blocked', 'ratelimit', 'server', 'nofeed', 'invalid'];
-const dead = liveResults.filter(function (x) { return !x.ok && DEFINITIVE_KINDS.indexOf(x.kind) !== -1; });
-const unreachable = liveResults.filter(function (x) { return !x.ok && DEFINITIVE_KINDS.indexOf(x.kind) === -1; });
+const DEAD_KINDS = ['dns', 'notfound', 'server', 'nofeed', 'invalid'];
+const BLOCKED_KINDS = ['blocked', 'ratelimit'];
+const dead = liveResults.filter(function (x) { return !x.ok && DEAD_KINDS.indexOf(x.kind) !== -1; });
+const blockedNow = liveResults.filter(function (x) { return !x.ok && BLOCKED_KINDS.indexOf(x.kind) !== -1; });
+const unreachable = liveResults.filter(function (x) {
+  return !x.ok && DEAD_KINDS.indexOf(x.kind) === -1 && BLOCKED_KINDS.indexOf(x.kind) === -1;
+});
 
-ok('★ 没有任何新增源是「明确死链」（404 / 403 / 5xx / 域名不存在 / 不是 feed）',
+ok('★ 没有任何新增源是「明确死链」（404 / 5xx / 域名不存在 / 不是 feed）',
   dead.length === 0,
   JSON.stringify(dead.map(function (x) { return { url: x.url, kind: x.kind, reason: x.reason }; })));
+
+// 反爬/限流单独报，不算失败：这些源是好的，只是这次没被放行。
+// 但如果**超过 1/3 的源都被拦**，说明是环境级问题（比如整机 IP 被限），
+// 那时候就不该假装没事——这条断言兜住那种情况。
+if (blockedNow.length) {
+  const pct = Math.round(blockedNow.length / Math.max(1, liveResults.length) * 100);
+  console.log('  提示：' + blockedNow.length + ' 个源这次被反爬/限流拦截（' + pct + '%），不算死链：'
+    + blockedNow.map(function (x) { return x.url.replace(/^https?:\/\/(www\.)?/, ''); }).slice(0, 5).join('、'));
+  ok('被拦截的源不超过总数的 1/3（否则是环境级问题，不是个别反爬）',
+    pct < 34, pct + '%');
+}
 
 // 对照组：如果本机网络整体不可用，这条会先红——那说明是环境问题，
 // 而不是配置问题。没有对照组的话，「44 个源全超时」会被误读成「配置全烂了」。

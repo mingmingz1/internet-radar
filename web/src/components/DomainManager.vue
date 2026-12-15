@@ -12,6 +12,7 @@ import {
   ICON_PRESETS, COLOR_PRESETS, statusOf, verdictOf, guessExcludeWords
 } from '../domain-ui.js';
 import FeedSelfRescue from './FeedSelfRescue.vue';
+import TagInput from './TagInput.vue';
 
 const toast = inject('toast');
 const bump = inject('bump');
@@ -482,8 +483,38 @@ async function confirmCreate() {
 const editing = ref(null);
 const editForm = ref({});
 
+/* ---------- Round 7：数值配置改下拉档位 ---------- */
+// 用户不知道该填 120 还是 50，也不该记「90 天」。给出带说明的档位，
+// 只有确实需要精确值时才展开手输（自定义）。
+const minStarsCustom = ref(false);
+const windowDaysCustom = ref(false);
+const minScoreCustom = ref(false);
+const priorityCustom = ref(false);
+
+function pickMinStars(v) {
+  if (v === '__custom__') { minStarsCustom.value = true; return; }
+  editForm.value.minStars = v === '' ? '' : Number(v);
+}
+function pickWindowDays(v) {
+  if (v === '__custom__') { windowDaysCustom.value = true; return; }
+  editForm.value.windowDays = v === '' ? '' : Number(v);
+}
+function pickMinScore(v) {
+  if (v === '__custom__') { minScoreCustom.value = true; return; }
+  editForm.value.minScore = Number(v);
+}
+function pickPriority(v) {
+  if (v === '__custom__') { priorityCustom.value = true; return; }
+  editForm.value.priority = Number(v);
+}
+
 function openEdit(d) {
   editing.value = d;
+  // 已存的值不在档位表里时，直接展开自定义，否则下拉会显示空白
+  minStarsCustom.value = d.minStars != null && [30, 50, 120, 500].indexOf(Number(d.minStars)) === -1;
+  windowDaysCustom.value = d.windowDays != null && [30, 90, 180, 730].indexOf(Number(d.windowDays)) === -1;
+  minScoreCustom.value = d.minScore != null && [0, 1.5, 3, 6].indexOf(Number(d.minScore)) === -1;
+  priorityCustom.value = d.priority != null && [10, 100, 500].indexOf(Number(d.priority)) === -1;
   editForm.value = {
     name: d.name,
     desc: d.desc || '',
@@ -951,23 +982,23 @@ defineExpose({ loadDomains });
 
             <div class="field">
               <label>分类词（命中即归入本领域）</label>
-              <textarea
+              <TagInput
                 v-model="wizard.classifyStrong"
-                rows="2"
-                aria-label="分类强词，逗号分隔"
-                placeholder="岩土, 边坡, 基坑, geotech"
-              ></textarea>
-              <div class="hint">逗号或换行分隔。留空会自动用词根表生成。</div>
+                aria-label="分类强词"
+                placeholder="岩土、边坡、基坑…输入后按回车"
+                :max="20"
+              />
+              <div class="hint">留空会自动用词根表生成，一般不用填。</div>
             </div>
 
             <div class="field">
               <label>排除词（命中即丢弃）</label>
-              <textarea
+              <TagInput
                 v-model="wizard.excludeText"
-                rows="2"
-                aria-label="排除词，逗号分隔"
-                placeholder="评测, 广告"
-              ></textarea>
+                aria-label="排除词"
+                placeholder="评测、广告、招聘…输入后按回车"
+                :max="30"
+              />
               <div class="hint">试采时勾掉的内容，点上面的按钮会自动填到这里。</div>
             </div>
 
@@ -1059,27 +1090,90 @@ defineExpose({ loadDomains });
       <div class="wiz-grid2">
         <div class="field">
           <label>最低星数</label>
-          <input v-model="editForm.minStars" type="number" min="0" max="100000" aria-label="本领域最低星数" placeholder="留空跟随全局" />
+          <!-- Round 7：原来要用户手填 120 / 50 这种数字，不知道该填多少。
+               改成档位下拉，每个档位都写明适用场景；需要精确值才选「自定义」。 -->
+          <select v-if="!minStarsCustom" :value="String(editForm.minStars ?? '')"
+            aria-label="本领域最低星数" @change="pickMinStars($event.target.value)">
+            <option value="">跟随全局（★≥120）</option>
+            <option value="30">★≥30　只看有人用过的</option>
+            <option value="50">★≥50　垂直领域推荐</option>
+            <option value="120">★≥120　和全局一致</option>
+            <option value="500">★≥500　只要成熟项目</option>
+            <option value="__custom__">自定义…</option>
+          </select>
+          <div v-else class="row" style="gap:8px">
+            <input v-model.number="editForm.minStars" type="number" min="0" max="100000"
+              aria-label="自定义最低星数" placeholder="填数字" />
+            <button class="sm" @click="minStarsCustom = false; editForm.minStars = ''">用回档位</button>
+          </div>
         </div>
         <div class="field">
-          <label>时间窗（天）</label>
-          <input v-model="editForm.windowDays" type="number" min="1" max="3650" aria-label="本领域时间窗天数" placeholder="留空跟随全局" />
+          <label>时间窗</label>
+          <select v-if="!windowDaysCustom" :value="String(editForm.windowDays ?? '')"
+            aria-label="本领域时间窗天数" @change="pickWindowDays($event.target.value)">
+            <option value="">跟随全局（90 天）</option>
+            <option value="30">最近 30 天　追新</option>
+            <option value="90">最近 90 天　和全局一致</option>
+            <option value="180">最近半年　垂直领域推荐</option>
+            <option value="730">最近两年　冷门领域</option>
+            <option value="__custom__">自定义…</option>
+          </select>
+          <div v-else class="row" style="gap:8px">
+            <input v-model.number="editForm.windowDays" type="number" min="1" max="3650"
+              aria-label="自定义时间窗天数" placeholder="填天数" />
+            <button class="sm" @click="windowDaysCustom = false; editForm.windowDays = ''">用回档位</button>
+          </div>
         </div>
       </div>
-      <div class="hint" style="margin-top:-4px">留空就用全局门槛（★≥120、最近 90 天）。垂直领域建议调低星数、放宽时间窗。</div>
+      <div class="hint" style="margin-top:-4px">
+        留空就用全局门槛（★≥120、最近 90 天）。垂直领域一般选「★≥50 + 最近半年」。
+      </div>
       <div class="field">
         <label>排除词</label>
-        <textarea v-model="editForm.excludeText" rows="2" aria-label="排除词，逗号分隔" placeholder="评测, 广告"></textarea>
+        <TagInput
+          v-model="editForm.excludeText"
+          aria-label="排除词"
+          placeholder="评测、广告…输入后按回车"
+          :max="30"
+        />
+        <div class="hint">命中这些词的内容会被直接丢弃，不进入本领域。</div>
       </div>
       <div class="wiz-grid2">
         <div class="field">
           <label>分类阈值</label>
-          <input v-model.number="editForm.minScore" type="number" min="0" max="20" step="0.5" aria-label="分类阈值" />
+          <!-- 命中一个分类词得 3 分，所以阈值其实就是「要命中几个词」 -->
+          <select v-if="!minScoreCustom" :value="String(editForm.minScore)"
+            aria-label="分类阈值" @change="pickMinScore($event.target.value)">
+            <option value="0">0 分　命中任一分类词就算</option>
+            <option value="1.5">1.5 分　宽松（推荐）</option>
+            <option value="3">3 分　要命中 1 个词</option>
+            <option value="6">6 分　要命中 2 个词</option>
+            <option value="__custom__">自定义…</option>
+          </select>
+          <div v-else class="row" style="gap:8px">
+            <input v-model.number="editForm.minScore" type="number" min="0" max="20" step="0.5"
+              aria-label="自定义分类阈值" />
+            <button class="sm" @click="minScoreCustom = false; editForm.minScore = 1.5">用回档位</button>
+          </div>
         </div>
         <div class="field">
           <label>优先级</label>
-          <input v-model.number="editForm.priority" type="number" min="0" max="999" aria-label="分类优先级" />
+          <select v-if="!priorityCustom" :value="String(editForm.priority)"
+            aria-label="分类优先级" @change="pickPriority($event.target.value)">
+            <option value="10">最高　比所有内置领域优先</option>
+            <option value="100">较高　默认（推荐）</option>
+            <option value="500">较低　内置领域先匹配</option>
+            <option value="__custom__">自定义…</option>
+          </select>
+          <div v-else class="row" style="gap:8px">
+            <input v-model.number="editForm.priority" type="number" min="0" max="999"
+              aria-label="自定义分类优先级" />
+            <button class="sm" @click="priorityCustom = false; editForm.priority = 100">用回档位</button>
+          </div>
         </div>
+      </div>
+      <div class="hint" style="margin-top:-4px">
+        数值越小越优先。内置领域是 200+，所以默认 100 会让你的领域先匹配到内容。
       </div>
 
       <div class="actions">

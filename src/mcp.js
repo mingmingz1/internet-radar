@@ -2,6 +2,7 @@
 // Radar MCP：把「互联网雷达」暴露给 Harness / Agent / 任意 MCP 客户端
 // 本服务只做检索与安装，不做 AI 推理——推理交给客户端自己的模型。
 import path from 'node:path';
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import {
   listEditions, listModules, searchItems, searchAll,
@@ -19,6 +20,9 @@ import {
   listSearches, clearSearches, topSearches,
   listWatches, addWatch, removeWatch, matchWatches
 } from './lib/user.js';
+import { loadDomains, addDomain, getDomain, addKeyword } from './lib/domains.js';
+import { suggestFeedsForDomain, relatedDomains, applySuggestedFeeds } from './lib/domain-feeds.js';
+import { loadDigest, generateDigestForDate, listDigestDates, digestStatus } from './lib/digest.js';
 
 const VERSION = '2.2.0';
 
@@ -376,6 +380,99 @@ const TOOLS = [
         id: { type: 'string', description: 'play / remove 时的媒体 id' }
       }
     }
+  },
+
+  /* ================= 领域管理（Round 7 新增） =================
+   *
+   * 为什么补这组：雷达 Round 1-6 做的核心能力是「用户自己建领域」——
+   * 建一个「岩土工程」，雷达就会按这个词根去 GitHub 和资讯源里找内容。
+   * 但这些能力之前**只有网页界面能用**，AI 通过 MCP 完全碰不到，
+   * 于是最需要 AI 的地方（"帮我把我的研究方向建成一个领域"）反而做不了。
+   */
+  {
+    name: 'radar_domains',
+    description:
+      '**查看用户建了哪些领域**。用户问"我关注什么领域"、"有哪些领域"、"岩土工程这个领域建了吗"时用。' +
+      '返回每个领域的 id、中文名、关键词、配额、是否启用、以及有没有配资讯源。' +
+      '**这是理解用户兴趣边界的第一步**——不要凭空假设用户关心什么，先看这个。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeBuiltin: { type: 'boolean', description: '是否包含 8 个内置领域（hot/ai/dsh/devtools/ppt/office/javaweb/tech）。默认 true' }
+      }
+    }
+  },
+  {
+    name: 'radar_domain_suggest',
+    description:
+      '**给一个领域名，推荐该领域的订阅源和关键词**（不写配置，只返回建议）。' +
+      '用户说"我想关注 XXX 方向"、"帮我把 XXX 加进来"时，先用这个看看雷达能不能覆盖。' +
+      '返回三部分：① 匹配到的同类领域（可借它们的源）② 推荐资讯源（带近 14 天条数）③ 建议的搜索关键词。' +
+      '**借源标注「不对口，仅供参考」的，要如实告诉用户这是兜底、不保证对口。**',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '领域中文名，如"岩土工程"、"跨境电商"' },
+        desc: { type: 'string', description: '可选，一句话说明这个领域关注什么，能提高匹配准确度' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'radar_domain_create',
+    description:
+      '**新建一个领域**（会真的写进配置）。用户明确说"帮我建一个 XXX 领域"、"把 XXX 加进来"时才用。' +
+      '**建之前建议先调 radar_domain_suggest**，把推荐源和关键词给用户看过再建。' +
+      '建完之后可以用 radar_collect 触发一次采集，让新领域立刻有内容。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '领域中文名（必填），如"岩土工程"' },
+        desc: { type: 'string', description: '一句话说明这个领域关注什么，给分类用' },
+        keywords: {
+          type: 'array', items: { type: 'string' },
+          description: '搜索关键词（英文名词短语效果最好）。不传就由雷达按词根表自动生成'
+        },
+        exclude: {
+          type: 'array', items: { type: 'string' },
+          description: '排除词，命中即丢弃。比如做"岩土工程"时可以排掉"评测"'
+        },
+        addFeeds: {
+          type: 'boolean',
+          description: '是否同时把 radar_domain_suggest 推荐的资讯源加进去。默认 false（先让用户看过再决定）'
+        }
+      },
+      required: ['name']
+    }
+  },
+
+  /* ================= 日报（Round 7 新增） ================= */
+  {
+    name: 'radar_digest',
+    description:
+      '**读今日日报**（把当期 100+ 条压缩成一页可读的摘要）。' +
+      '用户问"今天有什么值得看的"、"给我一份日报"、"今天重点是什么"时用。' +
+      '每条带一句 why（为什么值得看）。**比 radar_search 更适合"概览"场景**，' +
+      'radar_search 适合"找一个具体工具"。' +
+      '如果返回 no-digest，说明那天的日报还没生成，可以先 radar_collect 再调 radar_digest_generate。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD，省略用最新一期' }
+      }
+    }
+  },
+  {
+    name: 'radar_digest_generate',
+    description:
+      '**为某一天生成日报**（会写文件）。通常不需要手动调——采集完成后会自动生成。' +
+      '只有在 radar_digest 返回 no-digest、但 radar_freshness 显示那天有数据时才需要。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD，省略用今天' }
+      }
+    }
   }
 ];
 
@@ -393,6 +490,265 @@ function text(id, body) {
   ok(id, { content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body, null, 2) }] });
 }
 function err(id, code, message) { write({ jsonrpc: '2.0', id: id, error: { code: code, message: message } }); }
+
+/* ================= 领域管理实现（Round 7） ================= */
+
+/**
+ * 列出用户的领域。
+ *
+ * 只给 AI 看**它需要的字段**：id、名字、关键词、配额、是否启用。
+ * 不把 exclude 全量吐出来（几十个词，对 AI 判断没帮助，反而占 token）。
+ */
+function domainsForAi(args) {
+  const a = args || {};
+  const includeBuiltin = a.includeBuiltin !== false;
+  const cfg = loadDomains();
+  const list = (cfg.domains || []).filter(function (d) {
+    return includeBuiltin || !d.builtin;
+  });
+  return {
+    total: list.length,
+    domains: list.map(function (d) {
+      return {
+        id: d.id,
+        name: d.name,
+        desc: d.desc || '',
+        builtin: !!d.builtin,
+        enabled: d.enabled !== false,
+        keywords: (d.keywords || []).map(function (k) {
+          return typeof k === 'string' ? k : (k.query || '');
+        }).filter(Boolean).slice(0, 8),
+        keywordCount: (d.keywords || []).length,
+        quota: d.quota || null,
+        hasFeeds: !!d.hasFeeds,
+        feedCount: d.feedCount || 0
+      };
+    }),
+    hint: list.length === 0
+      ? '用户还没有建任何领域。可以主动问他想关注什么方向，然后用 radar_domain_create 帮他建。'
+      : '想了解某个领域能收到什么，用 radar_search 配合 modules 参数；想看推荐源用 radar_domain_suggest。'
+  };
+}
+
+/**
+ * 给一个领域名，返回「能不能覆盖 + 推荐源 + 关键词」。
+ *
+ * 复用 Round 4/5 的 relatedDomains / suggestFeedsForDomain，不另写一套匹配逻辑。
+ */
+function domainSuggestForAi(args) {
+  const a = args || {};
+  const name = String(a.name || '').trim();
+  if (!name) return { error: 'name 不能为空' };
+  const desc = String(a.desc || '').trim();
+
+  // ① 同类领域（可借源）
+  const rel = relatedDomains({ id: '', name: name, desc: desc });
+  // ② 直接匹配到的专属源
+  const sug = suggestFeedsForDomain({ name: name, desc: desc });
+
+  const feeds = (sug.feeds || []).map(function (f) {
+    return {
+      name: f.name,
+      url: f.url,
+      recentCount: f.recentCount,
+      recentKnown: f.recentKnown === true,
+      itemCount: f.itemCount,
+      note: f.note || '',
+      // 近 14 天 0 条要如实说，否则用户订了死源
+      stale: f.recentKnown === true && Number(f.recentCount) === 0
+    };
+  });
+
+  return {
+    name: name,
+    // 有没有专属映射（false 说明只能靠借源或 GitHub）
+    hasOwnMapping: feeds.length > 0,
+    matchedDomain: sug.domain || null,
+    viaWeak: sug.viaWeak === true,
+    feeds: feeds,
+    related: (rel.items || []).map(function (x) {
+      return {
+        domain: x.domain,
+        why: x.why,
+        feeds: (x.feeds || []).map(function (f) {
+          return { name: f.name, url: f.url, recentCount: f.recentCount };
+        })
+      };
+    }),
+    advice: feeds.length > 0
+      ? '这个领域雷达有专属源，直接建就行。'
+      : (rel.items && rel.items.length
+        ? '没有专属源，但可以从同类领域借（看 related）。借来的源不一定完全对口，要跟用户说清楚。'
+        : '雷达完全没有覆盖这个方向。建了之后只能靠 GitHub 采集 + 用户自己贴网址。'),
+    // 建领域时建议用的英文关键词（GitHub 搜索用）
+    keywordIdeas: suggestKeywordIdeas(name)
+  };
+}
+
+/**
+ * 从中文领域名推几个英文关键词。
+ *
+ * 用 domain-roots.json 的词根表（44 组中文→英文），不调 AI。
+ * 这是零 Key 兜底：AI 在场时可以自己再优化，但雷达本身要能给出可用值。
+ */
+function suggestKeywordIdeas(name) {
+  try {
+    const rootsFile = path.join(ROOT, 'config', 'domain-roots.json');
+    const roots = JSON.parse(fs.readFileSync(rootsFile, 'utf8')).roots || [];
+    const hits = [];
+    for (const r of roots) {
+      const zh = r.zh || [];
+      if (zh.some(function (z) { return name.indexOf(z) !== -1 || z.indexOf(name) !== -1; })) {
+        for (const en of (r.en || []).slice(0, 3)) hits.push(en);
+      }
+    }
+    return [...new Set(hits)].slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 建领域。**会真的写配置**，所以调用方（AI）必须先跟用户确认。
+ */
+async function domainCreateForAi(args) {
+  const a = args || {};
+  const name = String(a.name || '').trim();
+  if (!name) return { error: 'name 不能为空' };
+
+  // 同名已存在就别重复建
+  const cfg = loadDomains();
+  const dup = (cfg.domains || []).find(function (d) { return d.name === name; });
+  if (dup) {
+    return {
+      created: false,
+      alreadyExists: true,
+      domain: { id: dup.id, name: dup.name },
+      message: '已经有同名领域「' + name + '」了（id=' + dup.id + '），没有重复创建。想看它的情况用 radar_domains。'
+    };
+  }
+
+  const kw = Array.isArray(a.keywords) ? a.keywords.filter(Boolean) : [];
+  const ex = Array.isArray(a.exclude) ? a.exclude.filter(Boolean) : [];
+
+  let created;
+  try {
+    created = addDomain({
+      name: name,
+      desc: String(a.desc || '').trim(),
+      keywords: kw,
+      exclude: ex,
+      // 用户自己建的领域默认宽松：垂直方向本来就没几个高星项目
+      freshness: 'relaxed'
+    });
+  } catch (e) {
+    return { error: '建领域失败：' + e.message };
+  }
+
+  const out = {
+    created: true,
+    domain: {
+      id: created.id,
+      name: created.name,
+      keywordCount: (created.keywords || []).length,
+    },
+    message: '已建好领域「' + name + '」。',
+    next: '可以用 radar_collect 触发一次采集，新领域就会有内容；' +
+      '也可以先调 radar_domain_suggest 看看推荐源。'
+  };
+
+  // 可选：把推荐源一起加进去
+  if (a.addFeeds === true) {
+    try {
+      const sug = suggestFeedsForDomain({ name: name, desc: String(a.desc || '') });
+      const urls = (sug.feeds || []).map(function (f) { return f.url; });
+      if (urls.length) {
+        const r = await applySuggestedFeeds(created.id, urls);
+        out.feedsAdded = r.added || 0;
+        out.feedsShared = r.shared || 0;
+        out.message += '同时加了 ' + ((r.added || 0) + (r.shared || 0)) + ' 个资讯源。';
+      } else {
+        out.feedsAdded = 0;
+        out.message += '这个方向没有专属资讯源，先用 GitHub 采集。';
+      }
+    } catch (e) {
+      out.feedsError = e.message;
+    }
+  }
+
+  return out;
+}
+
+/* ================= 日报实现（Round 7） ================= */
+
+function digestForAi(args) {
+  const a = args || {};
+  let date = String(a.date || '').trim();
+  if (!date) {
+    const dates = listDigestDates();
+    if (!dates.length) {
+      return {
+        found: false,
+        reason: 'no-digest',
+        message: '还没有任何日报。先调 radar_collect 采集，完成后日报会自动生成。'
+      };
+    }
+    date = dates[0];
+  }
+  const d = loadDigest(date);
+  if (!d) {
+    return {
+      found: false,
+      reason: 'no-digest',
+      date: date,
+      message: date + ' 的日报还没生成。如果 radar_freshness 显示那天有数据，' +
+        '可以调 radar_digest_generate 手动生成。'
+    };
+  }
+  // 只给 AI 需要的字段，别把整个 items 吐出去（一期 100+ 条，会撑爆上下文）
+  return {
+    found: true,
+    date: d.date,
+    generatedBy: d.generatedBy,
+    lead: d.lead || '',
+    stats: d.stats || null,
+    sections: (d.sections || []).map(function (s) {
+      return {
+        domain: s.domain,
+        title: s.title,
+        count: s.count,
+        items: (s.items || []).slice(0, 5).map(function (it) {
+          return {
+            title: it.title,
+            url: it.url,
+            why: it.why,
+            kind: it.kind,
+            source: it.source
+          };
+        })
+      };
+    }),
+    hint: '每个领域只给前 5 条。要看某个领域的全部内容，用 radar_search 配合 modules 参数。'
+  };
+}
+
+async function digestGenerateForAi(args) {
+  const a = args || {};
+  const date = String(a.date || '').trim();
+  try {
+    const d = await generateDigestForDate(date || undefined);
+    return {
+      generated: true,
+      date: d.date,
+      generatedBy: d.generatedBy,
+      sections: (d.sections || []).length,
+      total: (d.sections || []).reduce(function (n, s) { return n + (s.items || []).length; }, 0)
+    };
+  } catch (e) {
+    return { generated: false, error: e.message, code: e.code || '' };
+  }
+}
+
 
 async function handle(msg) {
   const id = msg.id;
@@ -451,7 +807,40 @@ async function handle(msg) {
           '',
           '【本地兜底说明】',
           '即使用户什么都不做，雷达每天也会用固定脚本采集 100+ 条入库；你的检索和发现是在这个底座上做增强，',
-          '不是替代它。所以：搜不到就如实告诉用户"本地暂无，但我现场找到了这几个"，不要编造。'
+          '不是替代它。所以：搜不到就如实告诉用户"本地暂无，但我现场找到了这几个"，不要编造。',
+          '',
+          '',
+          '【用户自己的领域——这是雷达最核心的能力，别忽略】',
+          '雷达允许用户建**自己的领域**（"岩土工程"、"跨境电商"、"宠物医疗"），',
+          '每个领域有自己的关键词、配额、时效策略和资讯源。用户建了领域之后，',
+          '采集和日报都会按他的领域来组织内容——这比默认的 8 个内置领域更贴近他。',
+          '',
+          '所以当用户说"我想关注 XXX 方向"、"帮我盯着 XXX"、"XXX 有什么新东西"时，',
+          '**先调 radar_domains 看他有没有建过这个领域**，不要直接 radar_search。',
+          '',
+          '建领域的正确流程（**不要跳步**）：',
+          '  1) radar_domains —— 先看已经有什么，别重复建',
+          '  2) radar_domain_suggest(name) —— 看雷达能不能覆盖这个方向：',
+          '     · hasOwnMapping=true → 有专属资讯源，直接建',
+          '     · 只有 related 有内容 → 只能借同类领域的源，**要告诉用户"这些源不一定完全对口"**',
+          '     · 都没有 → 老实说"雷达没有覆盖这个方向，建了之后主要靠 GitHub 采集"',
+          '  3) 把 suggest 返回的 feeds 和 keywordIdeas **给用户看过**，问他要不要建',
+          '  4) radar_domain_create —— 用户同意了才建。可以传 addFeeds=true 一并加源',
+          '  5) radar_collect —— 建完触发一次采集，新领域立刻有内容',
+          '',
+          '**不要不问就建**。建领域会真的写进用户的配置，属于有副作用的操作。',
+          '',
+          '【日报——适合"概览"，不适合"找具体东西"】',
+          '用户问"今天有什么值得看的"、"给我一份日报"、"今天重点是什么"时，用 radar_digest。',
+          '它把当期 100+ 条压成一页，每个领域给前 5 条，每条带一句 why（为什么值得看）。',
+          '',
+          '区分清楚：',
+          '  · radar_digest → 概览（"今天有什么"）',
+          '  · radar_search → 找一个具体的东西（"有没有 PDF 转 Word 的工具"）',
+          '  · radar_discover → 本地没有，去 GitHub 现场找',
+          '',
+          '如果 radar_digest 返回 no-digest，说明那天的日报还没生成。',
+          '先 radar_freshness 看那天有没有数据：有就 radar_digest_generate，没有就 radar_collect。'
         ].join('\n')
       }
     });
@@ -561,6 +950,13 @@ async function handle(msg) {
           })
         });
       }
+      /* ---------- 领域管理（Round 7） ---------- */
+      if (name === 'radar_domains') return text(id, domainsForAi(args));
+      if (name === 'radar_domain_suggest') return text(id, domainSuggestForAi(args));
+      if (name === 'radar_domain_create') return text(id, await domainCreateForAi(args));
+      /* ---------- 日报（Round 7） ---------- */
+      if (name === 'radar_digest') return text(id, digestForAi(args));
+      if (name === 'radar_digest_generate') return text(id, await digestGenerateForAi(args));
       if (name === 'radar_media_describe') {
         const item = args && args.item;
         if (!item) return err(id, -32602, '缺少 item');
