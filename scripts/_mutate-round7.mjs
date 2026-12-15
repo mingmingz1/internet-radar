@@ -33,10 +33,10 @@ const MUTATIONS = [
     replace: ".split(/[,;\\n]/)",
   },
   {
-    name: 'M4 目录接口不再过滤目录（把文件也列出来）',
+    name: 'M4 原生对话框不做路径转义（PowerShell 注入风险）',
     file: 'src/server.js',
-    find: /\.filter\(function \(e\) \{ return e\.isDirectory\(\) && !e\.name\.startsWith\('\.'\); \}\)/,
-    replace: ".filter(function (e) { return !e.name.startsWith('.'); })",
+    find: /const safeInitial = initial\.replace\(\/'\/g, "''"\);/,
+    replace: 'const safeInitial = initial; // 变异：不转义',
   },
   {
     name: 'M5 radar_domain_create 不检查重名（会建出重复领域）',

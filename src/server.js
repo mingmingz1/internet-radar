@@ -309,10 +309,92 @@ const server = http.createServer(async function (req, res) {
       if (method === 'GET' && p === '/api/config') {
         return sendJSON(res, 200, loadConfig());
       }
-      // ---------- 目录浏览（Round 7：设置页的目录选择器） ----------
+      // ---------- 选文件夹（Round 7 重做：直接弹 Windows 原生对话框） ----------
       //
-      // 用户不该手打 D:\Programs\RadarApps 这种路径。这里提供一个只读的目录列表接口，
-      // 前端做成「点进去选」的选择器。
+      // 第一版我做了个「自己画的目录浏览器」（列子目录、点进去、上一级），
+      // 用户反馈：太笨重，直接用系统原生选择器就行。确实——系统对话框有
+      // 侧边栏、路径面包屑、新建文件夹，我这辈子也画不过它。
+      //
+      // 为什么必须走后端而不是浏览器原生 <input type="file" webkitdirectory>：
+      // 浏览器出于安全限制**只给文件名，不给绝对路径**，而配置里要存绝对路径。
+      // 所以由本机后端起一个 PowerShell 进程弹 Windows 的 FolderBrowserDialog，
+      // 拿到真实路径再回给前端。
+      //
+      // 平台差异：
+      //   · Windows → PowerShell + System.Windows.Forms.FolderBrowserDialog
+      //   · 其它平台 → 返回 available:false，前端退回手输（不假装支持）
+      if (method === 'POST' && p === '/api/fs/pick-dir') {
+        if (process.platform !== 'win32') {
+          return sendJSON(res, 200, {
+            available: false,
+            reason: '当前系统不支持原生文件夹对话框，请手动输入路径',
+          });
+        }
+        const body = await readBody(req).catch(function () { return {}; });
+        // 起始位置：优先用调用方给的当前值，没有就用用户主目录
+        let initial = String((body && body.initial) || '').trim();
+        if (!initial) initial = process.env.USERPROFILE || 'C:\\';
+        // 起始路径必须存在且是目录，否则对话框会弹在奇怪的地方
+        try {
+          if (!fs.existsSync(initial) || !fs.statSync(initial).isDirectory()) {
+            initial = process.env.USERPROFILE || 'C:\\';
+          }
+        } catch { initial = process.env.USERPROFILE || 'C:\\'; }
+
+        // 把路径里的单引号转义掉再拼进 PowerShell 单引号字符串，避免注入。
+        // 路径来自用户配置，必须当不可信输入处理。
+        const safeInitial = initial.replace(/'/g, "''");
+        const script = [
+          'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
+          '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
+          "$d.Description = '选择文件夹'",
+          '$d.ShowNewFolderButton = $true',
+          // UseDescriptionForTitle 让标题显示我们的说明，而不是「浏览文件夹」
+          "$d.UseDescriptionForTitle = $true",
+          "$d.SelectedPath = '" + safeInitial + "'",
+          // 顶层窗口置顶，否则对话框可能被浏览器挡住
+          '$f = New-Object System.Windows.Forms.Form',
+          '$f.TopMost = $true',
+          '$f.WindowState = "Minimized"',
+          '$f.ShowInTaskbar = $false',
+          'if ($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK) {',
+          '  Write-Output ("PICKED=" + $d.SelectedPath)',
+          '} else {',
+          '  Write-Output "CANCELLED"',
+          '}',
+          '$f.Dispose()',
+        ].join('; ');
+
+        const { spawn } = await import('node:child_process');
+        const result = await new Promise(function (resolve) {
+          const ps = spawn('powershell', ['-NoProfile', '-STA', '-Command', script], {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            windowsHide: true,
+          });
+          let out = '';
+          let errOut = '';
+          // 用户在对话框上可能停留很久，给 5 分钟上限，避免进程永远挂着
+          const timer = setTimeout(function () {
+            try { ps.kill(); } catch { /* 已退出 */ }
+            resolve({ ok: false, cancelled: false, reason: '选择超时（5 分钟）' });
+          }, 300000);
+          ps.stdout.on('data', function (c) { out += c.toString(); });
+          ps.stderr.on('data', function (c) { errOut += c.toString(); });
+          ps.on('close', function () {
+            clearTimeout(timer);
+            const picked = out.match(/PICKED=(.+)/);
+            if (picked) return resolve({ ok: true, path: picked[1].trim() });
+            if (/CANCELLED/.test(out)) return resolve({ ok: false, cancelled: true });
+            resolve({ ok: false, reason: (errOut || out || '对话框没有返回结果').slice(0, 300) });
+          });
+          ps.on('error', function (e) {
+            clearTimeout(timer);
+            resolve({ ok: false, reason: '起不了对话框进程：' + e.message });
+          });
+        });
+        return sendJSON(res, 200, result);
+      }
+      // ---------- 目录浏览（保留：非 Windows 平台和手输校验用） ----------
       //
       // 安全边界（重要）：
       //   · 只列**目录**，不返回文件内容，也不返回文件列表（避免变成任意文件读取）

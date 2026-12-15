@@ -23,8 +23,11 @@ export const api = {
   health: function () { return req('/health'); },
   getConfig: function () { return req('/config'); },
   saveConfig: function (body) { return req('/config', { method: 'POST', body: body }); },
-  // 目录浏览（设置页的目录选择器）：不传 path 返回「常用位置」
-  listDir: function (p) { return req('/fs/list-dir' + (p ? '?path=' + encodeURIComponent(p) : '')); },
+  // 选文件夹：后端弹 Windows 原生对话框，返回绝对路径
+  // （浏览器原生 <input webkitdirectory> 只给文件名不给绝对路径，用不了）
+  pickDir: function (initial) {
+    return req('/fs/pick-dir', { method: 'POST', body: { initial: initial || '' } });
+  },
   editions: function () { return req('/editions'); },
   edition: function (date) { return req('/edition' + (date ? '?date=' + encodeURIComponent(date) : '')); },
   installed: function () { return req('/installed'); },

@@ -98,14 +98,38 @@ ok('★ 标签输入对外仍是逗号分隔字符串（后端不用改）', /jo
 ok('★ 安装目录用选择器', /<DirPicker[\s\S]{0,120}aria-label="安装根目录"/.test(settingsSrc));
 ok('★ 媒体目录用选择器', /<DirPicker[\s\S]{0,120}aria-label="媒体库目录"/.test(settingsSrc));
 const dirSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'DirPicker.vue'), 'utf8');
-ok('★ 目录选择器有「上一级」', /上一级/.test(dirSrc));
-ok('★ 目录选择器保留手动输入路径', /手动输入路径/.test(dirSrc));
+// 第二版改成系统原生对话框（用户反馈自己画的目录浏览器太笨重）
+ok('★ 目录选择器调后端原生对话框（不是自己画的浏览器）',
+  /api\.pickDir/.test(dirSrc));
+ok('★ 用户取消时不报错（取消不是失败）', /cancelled/.test(dirSrc));
+ok('★ 非 Windows 时如实说不支持，不假装能用', /available === false/.test(dirSrc));
+// 自己画的目录树应该已经删掉了（列表 / 上一级 / 面包屑）
+ok('★ 不再渲染自绘目录列表', !/dir-item|dir-list/.test(dirSrc));
 
 /* ================================================================== */
 section('2. 后端：目录浏览接口');
 
 const serverSrc = fs.readFileSync(path.join(ROOT, 'src', 'server.js'), 'utf8');
 ok('★ 有 /api/fs/list-dir 路由', /p === '\/api\/fs\/list-dir'/.test(serverSrc));
+ok('★ 有 /api/fs/pick-dir 路由（原生对话框）', /p === '\/api\/fs\/pick-dir'/.test(serverSrc));
+
+// 原生对话框的安全边界：路径要转义后再拼进 PowerShell 脚本，防止注入。
+// 路径来自用户配置，是不可信输入。
+const pickBlock = (function () {
+  const s = serverSrc.indexOf("p === '/api/fs/pick-dir'");
+  if (s === -1) return '';
+  const rest = serverSrc.slice(s);
+  const e = rest.search(/\n {6}if \(method === 'GET' && p === '\/api\//);
+  return e === -1 ? rest.slice(0, 5000) : rest.slice(0, e);
+})();
+ok('前置：能截出 pick-dir 路由体', pickBlock.length > 300, String(pickBlock.length));
+ok('★ 拼进 PowerShell 前转义了单引号（防注入）',
+  /replace\(\/'\/g, "''"\)/.test(pickBlock) || /replace\(\/'\/g, "''"/.test(pickBlock),
+  pickBlock.slice(0, 200));
+ok('★ 非 Windows 平台返回 available:false（不假装支持）',
+  /process\.platform !== 'win32'/.test(pickBlock));
+ok('★ 对话框有超时保护（用户不操作也不会永远挂着）',
+  /300000|setTimeout/.test(pickBlock));
 
 // 安全边界：只列目录，不读文件内容。
 // 注意：不能只断言「文件里有 isDirectory()」——server.js 别处也有（3 处），
