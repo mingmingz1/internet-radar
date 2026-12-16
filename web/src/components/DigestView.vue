@@ -174,21 +174,17 @@ defineExpose({ loadIndex });
       </div>
 
       <template v-else>
-        <!-- 元信息条：生成方式 + 统计 -->
+        <!-- 元信息条：只留统计和模型名。
+             「本日报由规则生成」这句话原来在这里和标题旁的徽章里各出现一次，
+             加上下面的 dg-note 一共三次——同一句话重复三遍，挤占的是内容的空间。
+             现在只保留标题旁那个徽章（最显眼、位置最合理），这里不再重复。 -->
         <div class="dg-meta">
-          <span class="dg-meta-by" :class="isAi ? 'ai' : 'rule'">
-            <span class="dg-dot" aria-hidden="true"></span>
-            {{ byLabel }}
-          </span>
-          <span class="dg-sep">·</span>
           <span>{{ statsLine }}</span>
           <span v-if="digest.meta && digest.meta.model" class="dg-sep">·</span>
           <span v-if="digest.meta && digest.meta.model" class="dg-model">{{ digest.meta.model }}</span>
         </div>
+        <!-- 异常/提示单独一条，只在真的有额外信息时出现（不是每次都来一遍免责声明） -->
         <div v-if="digest.meta && digest.meta.aiError" class="dg-note warn">
-          {{ digest.meta.note }}
-        </div>
-        <div v-else-if="digest.meta && digest.meta.note && !isAi" class="dg-note">
           {{ digest.meta.note }}
         </div>
 

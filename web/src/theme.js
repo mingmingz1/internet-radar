@@ -16,14 +16,14 @@ import { reactive } from 'vue';
  * 导致「接口没回来」和「接口回来了」两种状态视觉跳变。现在两处用同一套色值。
  */
 export const BUILTIN_THEME = {
-  hot:      { color: '#e8590c', grad: '#b3402a' },
-  ai:       { color: '#7048e8', grad: '#6d5aa8' },
-  dsh:      { color: '#0b7285', grad: '#176b75' },
-  devtools: { color: '#1c7ed6', grad: '#3f6f9e' },
-  ppt:      { color: '#e64980', grad: '#a5556f' },
-  office:   { color: '#0ca678', grad: '#2f7d5c' },
-  javaweb:  { color: '#c92a2a', grad: '#a34a4a' },
-  tech:     { color: '#5c7cfa', grad: '#5a678f' }
+  hot:      { color: '#c2410c', grad: '#b3402a' },
+  ai:       { color: '#6d28d9', grad: '#6d5aa8' },
+  dsh:      { color: '#0e7490', grad: '#176b75' },
+  devtools: { color: '#1d4ed8', grad: '#3f6f9e' },
+  ppt:      { color: '#be185d', grad: '#a5556f' },
+  office:   { color: '#15803d', grad: '#2f7d5c' },
+  javaweb:  { color: '#b91c1c', grad: '#a34a4a' },
+  tech:     { color: '#a21caf', grad: '#5a678f' }
 };
 
 const FALLBACK_COLOR = '#8b93a7';

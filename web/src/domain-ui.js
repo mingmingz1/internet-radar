@@ -13,13 +13,13 @@ export const ICON_PRESETS = [
 /** 8 色板：与 style.css 的 CSS 变量同色系，保证与现有界面协调 */
 export const COLOR_PRESETS = [
   { hex: '#176b75', name: '墨青' },
-  { hex: '#1c7ed6', name: '湖蓝' },
-  { hex: '#7048e8', name: '紫罗兰' },
-  { hex: '#e64980', name: '玫红' },
-  { hex: '#c92a2a', name: '砖红' },
-  { hex: '#e8590c', name: '赤橙' },
-  { hex: '#0ca678', name: '松绿' },
-  { hex: '#5c7cfa', name: '雾蓝' }
+  { hex: '#1d4ed8', name: '湖蓝' },
+  { hex: '#6d28d9', name: '紫罗兰' },
+  { hex: '#be185d', name: '玫红' },
+  { hex: '#b91c1c', name: '砖红' },
+  { hex: '#c2410c', name: '赤橙' },
+  { hex: '#15803d', name: '松绿' },
+  { hex: '#a21caf', name: '雾蓝' }
 ];
 
 /** 状态 → 中文标签 + 颜色类。绝不把内部标识符露给用户 */

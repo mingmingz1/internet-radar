@@ -14,56 +14,56 @@
       "name": "互联网热点",
       "en": "Buzz",
       "icon": "🔥",
-      "color": "#e8590c",
+      "color": "#c2410c",
       "desc": "今天全网在讨论什么：科技媒体头条、Hacker News 热榜、行业动态"
     },
     "ai": {
       "name": "AI 前沿",
       "en": "AI Frontier",
       "icon": "✦",
-      "color": "#7048e8",
+      "color": "#6d28d9",
       "desc": "新模型、新产品、新玩法，以及值得动手试的开源 AI 项目"
     },
     "dsh": {
       "name": "DSH · Agent",
       "en": "DSH & Agents",
       "icon": "◈",
-      "color": "#0b7285",
+      "color": "#0e7490",
       "desc": "DeepSeek Harness、MCP、编码 Agent 与自动化工作流生态"
     },
     "devtools": {
       "name": "开发工具",
       "en": "Dev Tools",
       "icon": "⌘",
-      "color": "#1c7ed6",
+      "color": "#1d4ed8",
       "desc": "命令行、编辑器、终端、自托管服务——能立刻提升手速的软件"
     },
     "ppt": {
       "name": "PPT · 演示",
       "en": "Slides",
       "icon": "▤",
-      "color": "#e64980",
+      "color": "#be185d",
       "desc": "把 Markdown / 大纲 / 文档变成好看幻灯片的开源工具"
     },
     "office": {
       "name": "办公提效",
       "en": "Productivity",
       "icon": "◱",
-      "color": "#0ca678",
+      "color": "#15803d",
       "desc": "文档、表格、PDF、截图、剪贴板、自动化——日常工作的效率杠杆"
     },
     "javaweb": {
       "name": "JavaWeb",
       "en": "Java Web",
       "icon": "☕",
-      "color": "#c92a2a",
+      "color": "#b91c1c",
       "desc": "Spring 生态、后端框架、脚手架与 JVM 相关新项目"
     },
     "tech": {
       "name": "互联网新技术",
       "en": "New Tech",
       "icon": "⚙",
-      "color": "#5c7cfa",
+      "color": "#a21caf",
       "desc": "数据库、运行时、协议、云原生与工程实践的新进展"
     }
   }

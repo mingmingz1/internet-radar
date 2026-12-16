@@ -740,6 +740,11 @@ onUnmounted(function () {
             <span v-if="it.fullName" class="repo-name">{{ it.fullName }}</span>
           </template>
           <template v-else>
+            <!-- 热度信号：这是用户判断「值不值得点开」的主要依据。
+                 日报页每条都有分数，主屏却没有——同一个信息在两页不一致，
+                 等于在主界面上把产品的核心能力藏起来了（评审指出）。 -->
+            <span v-if="it.points" class="stat">{{ it.points }} 分</span>
+            <span v-if="it.comments" class="stat stat-quiet">{{ it.comments }} 讨论</span>
             <span v-if="it.source">{{ it.source }}</span>
           </template>
           <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
@@ -758,7 +763,13 @@ onUnmounted(function () {
             :class="isInstalled(it) ? 'sm installed-btn' : 'primary sm'"
             @click="askInstall(it)"
           >{{ isInstalled(it) ? '已安装' : '一键安装' }}</button>
-          <button v-else class="primary sm" @click="openLink(it.url)">阅读原文</button>
+          <!-- 「阅读原文」从 primary 降级为描边按钮。
+               评审指出：一屏 9 个深青实心块是全页对比度最高的元素，
+               动作按钮比它作用的内容（标题）更响，层次是颠倒的。
+               而且点标题本来就能打开原文，这个按钮是**冗余的主操作**。
+               降级后标题成为卡片里最重的元素，符合「先读再点」的扫读顺序。
+               「一键安装」保留 primary —— 那是仓库卡片的真实主操作，没有替代路径。 -->
+          <button v-else class="sm" @click="openLink(it.url)">阅读原文</button>
           <button class="sm ghost" @click="openDetail(it)">详情</button>
           <button class="sm ghost" @click="copy(it.url)">复制</button>
         </div>

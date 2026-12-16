@@ -55,6 +55,39 @@ function restoreAll() {
     try { fs.writeFileSync(file, buf); } catch { /* 忽略 */ }
   }
 }
+
+/**
+ * 信号保护：进程被中断时也要还原配置。
+ *
+ * 为什么需要（这是实测踩到的真问题）：
+ *   脚本末尾虽然有 restoreAll()，但它只在**正常执行到底**时运行。
+ *   实际使用中很常见的一种中断是——用 `node xxx.mjs | Select-Object -Last 5`
+ *   这类管道截断输出，PowerShell 读够行数就关管道，node 收到 SIGINT 被杀，
+ *   finally 和末尾的清理**都不会执行**，于是临时领域 / 临时源留在
+ *   config/domains.json、config/modules.json、config/feeds.json 里。
+ *   下一次跑别的回归时就会莫名其妙红（实测踩过两次）。
+ *
+ * restoreAll() 是幂等的，重复调用无害，所以这里直接复用。
+ */
+let cleaned = false;
+function safeCleanup(why) {
+  if (cleaned) return;
+  cleaned = true;
+  restoreAll();
+  console.error('\n[清理] 收到 ' + why + '，已还原配置');
+}
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(sig, function () {
+    safeCleanup(sig);
+    process.exit(130);
+  });
+}
+process.on('uncaughtException', function (e) {
+  safeCleanup('未捕获异常');
+  console.error(e);
+  process.exit(1);
+});
+
 backup(DOMAIN_FEEDS_FILE);
 backup(FEEDS_FILE);
 backup(DOMAINS_FILE);

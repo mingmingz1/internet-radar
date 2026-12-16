@@ -393,14 +393,27 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   box-shadow: var(--shadow-md);
 }
 
-.card h3 { margin: 0; font-size: 14.5px; line-height: 1.5; font-weight: 620; color: var(--ink); letter-spacing: -.008em; }
+/* 标题是卡片里最该被先读到的元素。
+   原来 14.5px/620，和「阅读原文」实心按钮抢视线；现在提到 15px/650，
+   并把按钮降级成描边（见 RadarView 的 actions 注释），层级就正过来了。 */
+.card h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -.012em;
+}
+/* 摘要是辅助，不能和标题一样重。降到 12.5px，颜色也更浅一档。
+   评审指出卡片 3 行灰色摘要占了 1/3 高度而决策价值低——
+   这里压低它的视觉重量，让标题和热度信号先被看到。 */
 .card p {
   margin: 0;
-  color: var(--ink-3);
-  font-size: 13px;
-  line-height: 1.65;
+  color: var(--ink-4);
+  font-size: 12.5px;
+  line-height: 1.6;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -483,6 +496,12 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   border-radius: 5px;
   background: var(--amber-soft);
   white-space: nowrap;
+}
+/* 讨论数比分数弱一档：分数是主信号，讨论数是佐证 */
+.stat.stat-quiet {
+  color: var(--ink-4);
+  background: var(--bg-sunk);
+  font-weight: 500;
 }
 /* 语言色点：跟着领域色走，有含义（不是装饰） */
 .lang-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
