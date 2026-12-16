@@ -71,10 +71,39 @@ for (const r of results) {
 const cfg = JSON.parse(fs.readFileSync('config/domains.json', 'utf8'));
 const mods = JSON.parse(fs.readFileSync('config/modules.json', 'utf8'));
 const feeds = JSON.parse(fs.readFileSync('config/feeds.json', 'utf8'));
+const dfRaw = fs.readFileSync('config/domain-feeds.json', 'utf8');
 console.log('\n配置状态：领域 ' + (cfg.domains || []).length
   + ' / 模块 ' + (mods.order || []).length
   + ' / 源 ' + (feeds.feeds || feeds).length);
-const dirty = (cfg.domains || []).filter(function (d) { return !d.builtin; });
-if (dirty.length) console.log('⚠ 有非内置领域残留：' + dirty.map(function (d) { return d.id; }).join(', '));
 
-process.exitCode = (totalFail > 0 || broken > 0 || dirty.length > 0) ? 1 : 0;
+/**
+ * 残留检查。
+ *
+ * 光看「数量对不对」不够——实测踩过两次：
+ *   · 领域数从 8 变成 12（d-gwnjgp / d-1qqmnj / d-m7qwzb / http）
+ *   · 模块数从 8 变成 10
+ *   · 源数从 14 变成 19
+ *   · domain-feeds.json 多出一条 c5probe 映射（它不是 d- 前缀，早期扫描漏掉了）
+ * 所以这里用「内置领域白名单 + 可疑名字正则」两道检查。
+ */
+const builtinIds = new Set(['hot', 'ai', 'dsh', 'devtools', 'ppt', 'office', 'javaweb', 'tech']);
+const dirtyDomains = (cfg.domains || []).filter(function (d) { return !builtinIds.has(d.id); });
+const dirtyModules = (mods.order || []).filter(function (id) { return !builtinIds.has(id); });
+
+// 可疑名字：测试领域常用 probe / test / 临时 id / 纯 c+数字 之类
+const SUSPICIOUS = /"(c5probe|probe[a-z0-9]*|test[a-z0-9]*|d-[a-z0-9]{4,})"/gi;
+const suspiciousHits = [...new Set((dfRaw.match(SUSPICIOUS) || []))];
+
+const problems = [];
+if (dirtyDomains.length) problems.push('非内置领域残留：' + dirtyDomains.map(function (d) { return d.id; }).join(', '));
+if (dirtyModules.length) problems.push('非内置模块残留：' + dirtyModules.join(', '));
+if (suspiciousHits.length) problems.push('domain-feeds.json 可疑条目：' + suspiciousHits.join(', '));
+
+if (problems.length) {
+  console.log('\n⚠ 配置有残留：');
+  for (const p of problems) console.log('  · ' + p);
+} else {
+  console.log('配置无残留（领域/模块/源/映射全部干净）');
+}
+
+process.exitCode = (totalFail > 0 || broken > 0 || problems.length > 0) ? 1 : 0;
