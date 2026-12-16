@@ -27,10 +27,20 @@ const spark = computed(function () {
 });
 
 const topSources = computed(function () {
-  return sources.value.slice(0, 4);
+  return sources.value.slice(0, 5);
 });
 
-const palette = ['#4d8dff', '#8b5cf6', '#2ee59d', '#ffb347'];
+/**
+ * 来源色阶：同色系递减，不是彩虹。
+ *
+ * 原来这里是 ['#4d8dff','#8b5cf6','#2ee59d','#ffb347']——蓝紫绿橙四色。
+ * 那正是「一个图表里塞一堆没有含义的颜色」，用户看到会以为颜色本身
+ * 有含义（比如蓝=重要、橙=警告），实际上只是序号。
+ *
+ * 改成主色的四档明度：越靠前越深，天然表达「占比从大到小」，
+ * 不需要图例也读得懂。
+ */
+const palette = ['#176b75', '#3d8892', '#6ba6ad', '#99c4c8', '#c2dbdd'];
 
 async function load() {
   try {
@@ -53,34 +63,31 @@ onMounted(load);
 <template>
   <div class="statsbar">
     <div class="sb-main">
-      <div class="sb-num">
-        <b>{{ stats ? stats.latestTotal : '—' }}</b>
-        <span>今日收录</span>
-      </div>
-      <div class="sb-sep"></div>
-      <div class="sb-num">
-        <b>{{ stats ? stats.editions : '—' }}</b>
-        <span>累计期数</span>
-      </div>
-      <div class="sb-sep"></div>
-      <div class="sb-num">
-        <b>{{ stats ? stats.installedCount : '—' }}</b>
-        <span>已装工具</span>
+      <!-- 三个数字保留但**降级**：用户每天看的是内容，不是统计。
+           原来做成「大号主色数字」是把仪表盘放在了信息工具里。
+           现在用小字一行，够用就行。 -->
+      <div class="sb-nums">
+        <span class="sb-num"><b>{{ stats ? stats.latestTotal : '—' }}</b> 今日收录</span>
+        <span class="sb-dot-sep">·</span>
+        <span class="sb-num"><b>{{ stats ? stats.editions : '—' }}</b> 累计期数</span>
+        <span class="sb-dot-sep">·</span>
+        <span class="sb-num"><b>{{ stats ? stats.installedCount : '—' }}</b> 已装工具</span>
       </div>
 
-      <svg v-if="spark" class="sb-spark" viewBox="0 0 76 22" preserveAspectRatio="none">
-        <path :d="spark" fill="none" stroke="var(--ink-4)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
-      </svg>
-
-      <div class="sb-sources">
+      <!-- 来源分布：这是本产品的「亮处」。
+           用户判断一条内容值不值得点，很大程度看它来自哪、多热。
+           这里给真实占比条，不是装饰。 -->
+      <div v-if="topSources.length" class="sb-sources" aria-label="今日内容来源分布">
         <span v-for="(s, i) in topSources" :key="s.name" class="sb-src">
-          <i :style="{ background: palette[i % palette.length] }"></i>{{ s.name }} {{ s.count }}
+          <i :style="{ background: palette[i % palette.length] }" aria-hidden="true"></i>
+          <span class="sb-src-name">{{ s.name }}</span>
+          <b>{{ s.count }}</b>
         </span>
       </div>
 
       <div class="sb-spacer"></div>
       <button class="sb-toggle" :class="{ on: expanded }" @click="toggle">
-        {{ expanded ? '收起统计' : '展开统计' }}
+        {{ expanded ? '收起' : '趋势与来源' }}
       </button>
     </div>
 

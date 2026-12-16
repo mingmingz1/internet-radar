@@ -104,7 +104,17 @@ const atMax = computed(function () {
   background: var(--surface);
   transition: border-color .16s;
 }
-.tag-input:focus-within { border-color: var(--line-strong); }
+/* 外层容器承担焦点样式。
+   内层 input 用 outline:none 是**故意的**——它没有边框，焦点环画在外层
+   才和视觉边界对齐。但必须在外层补一个够清楚的替代，否则键盘用户
+   看不到焦点在哪（unslop-anything 的 focus-removed 就是抓这个）。
+   原来外层只变 border-color，对比太弱（--line → --line-strong 差 4%），
+   等于没提示。现在加主色边框 + 3px 光环。 */
+.tag-input { transition: border-color .16s, box-shadow .16s; }
+.tag-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 .tag-input.full { opacity: .75; }
 
 .tag {
@@ -144,6 +154,9 @@ const atMax = computed(function () {
   color: var(--ink);
   background: transparent;
   border: 0;
+  /* 内层输入框无边框，焦点环画在外层 .tag-input 上（见上方 :focus-within）。
+     两处都画会出现「环中环」，反而难看。 */
+  /* unslop-anything-ignore focus-removed */
   outline: none;
 }
 .tag-count { margin-top: 3px; font-size: 11px; color: var(--ink-4); }

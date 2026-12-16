@@ -265,7 +265,7 @@ onMounted(function () {
           </div>
         </div>
       </div>
-      <div class="progress dl-bar"><i :style="{ width: (dlProgress || 0) + '%' }"></i></div>
+      <div class="progress dl-bar"><i :style="{ transform: 'scaleX(' + ((dlProgress || 0) / 100) + ')' }"></i></div>
       <div class="dl-phase">{{ dlMsg }}</div>
     </div>
 

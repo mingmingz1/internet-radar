@@ -908,7 +908,7 @@ onUnmounted(function () {
             </div>
           </div>
 
-          <div class="progress dl-bar"><i :style="{ width: progress + '%' }"></i></div>
+          <div class="progress dl-bar"><i :style="{ transform: 'scaleX(' + (progress / 100) + ')' }"></i></div>
 
           <div class="dl-phase">{{ progressMsg }}</div>
 

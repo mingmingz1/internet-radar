@@ -1,0 +1,1886 @@
+{
+  "version": 1,
+  "targets": [
+    "web/src"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "web/src/api.js",
+      "file": "web/src/api.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "web/src/App.vue",
+      "file": "web/src/App.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "aiPrompt",
+      "line": 224,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "online ref",
+      "line": 97,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click tab",
+      "line": 181,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click startCollect",
+      "line": 187,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openAiCollect",
+      "line": 190,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self showAiDialog",
+      "line": 216,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.esc showAiDialog",
+      "line": 216,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showAiDialog",
+      "line": 228,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmAiCollect",
+      "line": 229,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "id",
+      "value": "ai-dialog-title",
+      "line": 218,
+      "file": "web/src/App.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/AiHotTimeline.vue",
+      "file": "web/src/components/AiHotTimeline.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "daily.lead.url",
+      "line": 64,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "link",
+      "value": "daily.lead.url",
+      "line": 69,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "link",
+      "value": "daily.dailyUrl",
+      "line": 70,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "link",
+      "value": "t.url",
+      "line": 78,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "link",
+      "value": "h.url",
+      "line": 101,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "link",
+      "value": "it.url",
+      "line": 111,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click load",
+      "line": 48,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showAll",
+      "line": 93,
+      "file": "web/src/components/AiHotTimeline.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/DigestView.vue",
+      "file": "web/src/components/DigestView.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "it.url",
+      "line": 214,
+      "file": "web/src/components/DigestView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickDate",
+      "line": 137,
+      "file": "web/src/components/DigestView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click regenerate",
+      "line": 141,
+      "file": "web/src/components/DigestView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click regenerate",
+      "line": 164,
+      "file": "web/src/components/DigestView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/DirPicker.vue",
+      "file": "web/src/components/DirPicker.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@input $emit",
+      "line": 57,
+      "file": "web/src/components/DirPicker.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click pick",
+      "line": 59,
+      "file": "web/src/components/DirPicker.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click $emit",
+      "line": 62,
+      "file": "web/src/components/DirPicker.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/DomainManager.vue",
+      "file": "web/src/components/DomainManager.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "T",
+      "line": 639,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.name",
+      "line": 677,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.desc",
+      "line": 686,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wantGithub",
+      "line": 705,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "it.checked",
+      "line": 857,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.quotaArticle",
+      "line": 929,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.quotaRepo",
+      "line": 933,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.freshness",
+      "line": 939,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.minStars",
+      "line": 960,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.windowDays",
+      "line": 968,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.classifyStrong",
+      "line": 986,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.excludeText",
+      "line": 997,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.minScore",
+      "line": 1008,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wizard.priority",
+      "line": 1013,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.name",
+      "line": 1037,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.desc",
+      "line": 1041,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.quotaArticle",
+      "line": 1075,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.quotaRepo",
+      "line": 1079,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.freshness",
+      "line": 1084,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.minStars",
+      "line": 1105,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.windowDays",
+      "line": 1122,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.excludeText",
+      "line": 1134,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.minScore",
+      "line": 1154,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "editForm.priority",
+      "line": 1169,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openWizard",
+      "line": 575,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openFeedPanel",
+      "line": 610,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleDiag",
+      "line": 622,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openEdit",
+      "line": 646,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleEnabled",
+      "line": 647,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click removeDomain",
+      "line": 654,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self closeWizard",
+      "line": 662,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter canGoStep2",
+      "line": 680,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click closeWizard",
+      "line": 690,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click goStep2",
+      "line": 691,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change togglePickAll",
+      "line": 726,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change feedPicked",
+      "line": 769,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@pick pickDraftFeed",
+      "line": 795,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@unpick unpickDraftFeed",
+      "line": 796,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click dropDraftFeed",
+      "line": 809,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click step",
+      "line": 818,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click runTrial",
+      "line": 819,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click applyExcludeGuess",
+      "line": 877,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showAdvanced",
+      "line": 890,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click wizard.icon",
+      "line": 905,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click wizard.color",
+      "line": 921,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click step",
+      "line": 1021,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmCreate",
+      "line": 1022,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self editing",
+      "line": 1031,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click editForm.icon",
+      "line": 1053,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click editForm.color",
+      "line": 1068,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickMinStars",
+      "line": 1096,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click minStarsCustom",
+      "line": 1107,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickWindowDays",
+      "line": 1113,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click windowDaysCustom",
+      "line": 1124,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickMinScore",
+      "line": 1146,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click minScoreCustom",
+      "line": 1156,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickPriority",
+      "line": 1162,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click priorityCustom",
+      "line": 1171,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click editing",
+      "line": 1180,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click saveEdit",
+      "line": 1181,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "id",
+      "value": "wiz-title",
+      "line": 664,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "id",
+      "value": "edit-title",
+      "line": 1033,
+      "file": "web/src/components/DomainManager.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/FeedManager.vue",
+      "file": "web/src/components/FeedManager.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "feed-candidate",
+      "line": 642,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "addUrl",
+      "line": 609,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "addName",
+      "line": 673,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "addDomain",
+      "line": 679,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "manualUrl",
+      "line": 710,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "manualName",
+      "line": 714,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openAdd",
+      "line": 408,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openManual",
+      "line": 409,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click restoreDefaults",
+      "line": 414,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleHealthFilter",
+      "line": 449,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleHealthFilter",
+      "line": 458,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleHealthFilter",
+      "line": 467,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click verifyAll",
+      "line": 474,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click healthFilter",
+      "line": 481,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click verifyReport",
+      "line": 497,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click domainFilter",
+      "line": 503,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@added onRescueAdded",
+      "line": 513,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click domainFilter",
+      "line": 516,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click healthFilter",
+      "line": 525,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click testOne",
+      "line": 583,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleEnabled",
+      "line": 586,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click removeFeed",
+      "line": 593,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self closeAdd",
+      "line": 601,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter runDiscover",
+      "line": 612,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click runDiscover",
+      "line": 614,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickCandidate",
+      "line": 648,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showAllCandidates",
+      "line": 666,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click closeAdd",
+      "line": 693,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmAdd",
+      "line": 694,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self showManual",
+      "line": 702,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showManual",
+      "line": 717,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmManual",
+      "line": 718,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "id",
+      "value": "feed-add-title",
+      "line": 603,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "id",
+      "value": "feed-manual-title",
+      "line": 704,
+      "file": "web/src/components/FeedManager.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/FeedSelfRescue.vue",
+      "file": "web/src/components/FeedSelfRescue.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "url",
+      "line": 272,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter runDiscover",
+      "line": 276,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click runDiscover",
+      "line": 278,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change toggleCand",
+      "line": 297,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showAll",
+      "line": 311,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleRelated",
+      "line": 346,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change toggleRelatedFeed",
+      "line": 360,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmAdd",
+      "line": 406,
+      "file": "web/src/components/FeedSelfRescue.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/InstalledView.vue",
+      "file": "web/src/components/InstalledView.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "keyword",
+      "line": 79,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click load",
+      "line": 80,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click copy",
+      "line": 117,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click runTool",
+      "line": 125,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openDir",
+      "line": 127,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click copy",
+      "line": 128,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click pending",
+      "line": 129,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self pending",
+      "line": 134,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click pending",
+      "line": 143,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click doRemove",
+      "line": 144,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "id",
+      "value": "uninstall-title",
+      "line": 136,
+      "file": "web/src/components/InstalledView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/JobsView.vue",
+      "file": "web/src/components/JobsView.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@click filter",
+      "line": 69,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click filter",
+      "line": 70,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click filter",
+      "line": 71,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click filter",
+      "line": 72,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click filter",
+      "line": 73,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click load",
+      "line": 76,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click open",
+      "line": 88,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self detail",
+      "line": 107,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click detail",
+      "line": 123,
+      "file": "web/src/components/JobsView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/KeywordManager.vue",
+      "file": "web/src/components/KeywordManager.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "editValue",
+      "line": 271,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "newWord[g.domain.id]",
+      "line": 308,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "globalKw.enabled",
+      "line": 353,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "field",
+      "value": "globalText",
+      "line": 362,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter saveEdit",
+      "line": 271,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click saveEdit",
+      "line": 272,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click editingKw",
+      "line": 273,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change toggleWord",
+      "line": 284,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click startEdit",
+      "line": 296,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click removeWord",
+      "line": 297,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter addWord",
+      "line": 311,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click addWord",
+      "line": 313,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click expandWithAi",
+      "line": 314,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click aiResult",
+      "line": 339,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click applyAiSuggestions",
+      "line": 343,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click saveGlobal",
+      "line": 368,
+      "file": "web/src/components/KeywordManager.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/MediaView.vue",
+      "file": "web/src/components/MediaView.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "item.watchUrl",
+      "line": 250,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "kw",
+      "line": 162,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "useAi",
+      "line": 175,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "wants",
+      "line": 180,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click mode",
+      "line": 153,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click mode",
+      "line": 154,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter doSearch",
+      "line": 166,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click doSearch",
+      "line": 168,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter doSearch",
+      "line": 184,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click activeKind",
+      "line": 214,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@error $event.target.style.display",
+      "line": 231,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click startDownload",
+      "line": 247,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click loadLibrary",
+      "line": 277,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click revealRoot",
+      "line": 278,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click play",
+      "line": 299,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click removeItem",
+      "line": 300,
+      "file": "web/src/components/MediaView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/MovieView.vue",
+      "file": "web/src/components/MovieView.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "m.watchUrl",
+      "line": 184,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "kw",
+      "line": 125,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "sortBy",
+      "line": 161,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter doSearch",
+      "line": 129,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click doSearch",
+      "line": 131,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click pickCollection",
+      "line": 142,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change doSearch",
+      "line": 161,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@error $event.target.style.display",
+      "line": 171,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openDetail",
+      "line": 183,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self detail",
+      "line": 205,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click downloadFile",
+      "line": 223,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click detail",
+      "line": 228,
+      "file": "web/src/components/MovieView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/RadarView.vue",
+      "file": "web/src/components/RadarView.vue",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "h.url",
+      "line": 570,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "link",
+      "value": "detail.homepage",
+      "line": 820,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "link",
+      "value": "detail.url",
+      "line": 828,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "link",
+      "value": "#installed",
+      "line": 862,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "date",
+      "line": 587,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "keyword",
+      "line": 602,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "sortMode",
+      "line": 624,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "newWatch",
+      "line": 782,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click viewMode",
+      "line": 555,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click viewMode",
+      "line": 556,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click viewMode",
+      "line": 557,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openWatches",
+      "line": 577,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click cancelCollect",
+      "line": 583,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click kindFilter",
+      "line": 594,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click kindFilter",
+      "line": 595,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click kindFilter",
+      "line": 596,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@focus showHistory",
+      "line": 605,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@blur onSearchBlur",
+      "line": 606,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@mousedown.prevent clearHistory",
+      "line": 611,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@mousedown.prevent pickHistory",
+      "line": 618,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click onlyFav",
+      "line": 631,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openWatches",
+      "line": 635,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click density",
+      "line": 639,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showExport",
+      "line": 649,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@mouseleave showExport",
+      "line": 650,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleModule",
+      "line": 665,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click loadEdition",
+      "line": 690,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click resetFilters",
+      "line": 704,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openDetail",
+      "line": 717,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter.prevent openDetail",
+      "line": 718,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.space.prevent openDetail",
+      "line": 719,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.stop toggleFav",
+      "line": 729,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click askInstall",
+      "line": 759,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openLink",
+      "line": 761,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openDetail",
+      "line": 762,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click copy",
+      "line": 763,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click loadMore",
+      "line": 770,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self showWatchDialog",
+      "line": 777,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter addWatchWord",
+      "line": 782,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click addWatchWord",
+      "line": 783,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click removeWatchWord",
+      "line": 788,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click showWatchDialog",
+      "line": 793,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self detail",
+      "line": 798,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggleFav",
+      "line": 806,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click detail",
+      "line": 807,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click askInstall",
+      "line": 844,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openLink",
+      "line": 845,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click copy",
+      "line": 846,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click openLink",
+      "line": 847,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click.self installing",
+      "line": 854,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click modal",
+      "line": 862,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click cancelInstall",
+      "line": 919,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click modal",
+      "line": 923,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click confirmInstall",
+      "line": 924,
+      "file": "web/src/components/RadarView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/SettingsView.vue",
+      "file": "web/src/components/SettingsView.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "form.installRoot",
+      "line": 225,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "form.mediaRoot",
+      "line": 231,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "lockRoot",
+      "line": 238,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "form.allowedRootsText",
+      "line": 249,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "form.autoInstallDeps",
+      "line": 257,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "form.githubToken",
+      "line": 268,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "form.downloadTimeoutMs",
+      "line": 274,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.enabled",
+      "line": 304,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.provider",
+      "line": 315,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.apiKey",
+      "line": 323,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.model",
+      "line": 338,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.baseUrl",
+      "line": 355,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.features.keywords",
+      "line": 367,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.features.summarize",
+      "line": 374,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "field",
+      "value": "ai.maxKeywordQueries",
+      "line": 383,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click save",
+      "line": 277,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change onProviderChange",
+      "line": 315,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickModel",
+      "line": 333,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click modelCustom",
+      "line": 339,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@change pickBaseUrl",
+      "line": 348,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click baseUrlCustom",
+      "line": 356,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click saveAi",
+      "line": 388,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click testAiConn",
+      "line": 391,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click previewKeywords",
+      "line": 394,
+      "file": "web/src/components/SettingsView.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/SourcesPanel.vue",
+      "file": "web/src/components/SourcesPanel.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@click sortBy",
+      "line": 49,
+      "file": "web/src/components/SourcesPanel.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click sortBy",
+      "line": 50,
+      "file": "web/src/components/SourcesPanel.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/StatsBar.vue",
+      "file": "web/src/components/StatsBar.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@click toggle",
+      "line": 97,
+      "file": "web/src/components/StatsBar.vue"
+    },
+    {
+      "kind": "id",
+      "value": "sbGrad",
+      "line": 78,
+      "file": "web/src/components/StatsBar.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/TagInput.vue",
+      "file": "web/src/components/TagInput.vue",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "draft",
+      "line": 80,
+      "file": "web/src/components/TagInput.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click remove",
+      "line": 77,
+      "file": "web/src/components/TagInput.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.enter.prevent add",
+      "line": 85,
+      "file": "web/src/components/TagInput.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@keydown.backspace onBackspace",
+      "line": 87,
+      "file": "web/src/components/TagInput.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@blur add",
+      "line": 88,
+      "file": "web/src/components/TagInput.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/TrendAnalysis.vue",
+      "file": "web/src/components/TrendAnalysis.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@click load",
+      "line": 40,
+      "file": "web/src/components/TrendAnalysis.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/components/TrendPanel.vue",
+      "file": "web/src/components/TrendPanel.vue",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "@click mode",
+      "line": 95,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click mode",
+      "line": 96,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@click mode",
+      "line": 97,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@mouseleave hover",
+      "line": 110,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "handler",
+      "value": "@mouseenter hover",
+      "line": 143,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "id",
+      "value": "areaGrad",
+      "line": 113,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "id",
+      "value": "lineGrad",
+      "line": 117,
+      "file": "web/src/components/TrendPanel.vue"
+    },
+    {
+      "kind": "file",
+      "value": "web/src/composables/useFavorites.js",
+      "file": "web/src/composables/useFavorites.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "web/src/domain-ui.js",
+      "file": "web/src/domain-ui.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "web/src/main.js",
+      "file": "web/src/main.js",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "web/src/style.css",
+      "file": "web/src/style.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "web/src/theme.js",
+      "file": "web/src/theme.js",
+      "line": 1
+    }
+  ]
+}

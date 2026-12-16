@@ -12,8 +12,13 @@ const maxDelta = computed(function () {
   return Math.max.apply(null, vals.concat([1]));
 });
 
-function barWidth(v) {
-  return Math.min(100, Math.abs(v) / maxDelta.value * 100) + '%';
+/**
+ * 返回 scaleX 变换而不是宽度百分比。
+ * 用 width 的话每帧都要重排，scaleX 只走合成层。
+ * 注意 CSS 里已设 transform-origin: left center，所以从左往右长。
+ */
+function barScale(v) {
+  return 'scaleX(' + Math.min(1, Math.abs(v) / maxDelta.value) + ')';
 }
 
 async function load() {
@@ -64,7 +69,7 @@ onMounted(load);
         <div v-for="m in data.moduleTrend" :key="m.module" class="ta-row">
           <span class="ta-label">{{ m.module }}</span>
           <div class="ta-track">
-            <i :class="{ neg: m.deltaFirst < 0 }" :style="{ width: barWidth(m.deltaFirst) }"></i>
+            <i :class="{ neg: m.deltaFirst < 0 }" :style="{ transform: barScale(m.deltaFirst) }"></i>
           </div>
           <span class="ta-num" :class="{ neg: m.deltaFirst < 0 }">{{ m.deltaFirst > 0 ? '+' : '' }}{{ m.deltaFirst }}</span>
         </div>

@@ -1245,6 +1245,8 @@ defineExpose({ loadDomains });
   margin-left: 4px;
 }
 .link-btn:hover { background: none; color: var(--accent-ink); }
+/* 键盘用户也要看得到（原来只有 :hover，Tab 过去毫无提示） */
+.link-btn:focus-visible { background: none; color: var(--accent-ink); outline-offset: 1px; }
 
 .dm-diag {
   margin-top: 8px;

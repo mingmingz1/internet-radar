@@ -79,7 +79,7 @@ onMounted(load);
           <span class="src-dot" :style="{ background: palette[i % palette.length] }"></span>
           <span class="src-name">{{ s.name }}</span>
           <div class="src-bar">
-            <i :style="{ width: (s.count / maxCount * 100) + '%', background: palette[i % palette.length] }"></i>
+            <i :style="{ transform: 'scaleX(' + (s.count / maxCount) + ')', background: palette[i % palette.length] }"></i>
           </div>
           <span class="src-count">{{ s.count }}</span>
           <span class="src-score" :style="{ color: scoreColor(s) }">{{ s.score }}</span>

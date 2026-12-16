@@ -199,7 +199,7 @@ onMounted(loadCollections);
         <div class="dl-pct">{{ dlPct }}<small>%</small></div>
         <div class="dl-nums"><div class="dl-line">{{ dlMsg }}</div></div>
       </div>
-      <div class="progress dl-bar"><i :style="{ width: (dlPct || 0) + '%' }"></i></div>
+      <div class="progress dl-bar"><i :style="{ transform: 'scaleX(' + ((dlPct || 0) / 100) + ')' }"></i></div>
     </div>
 
     <div v-if="detail" class="modal-mask" role="dialog" aria-modal="true" @click.self="detail = null">

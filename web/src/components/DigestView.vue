@@ -9,6 +9,7 @@
 // 无日报时显示引导（不是空列表），并且引导里要给出「怎么才能有」的具体动作。
 import { ref, computed, onMounted, watch, inject } from 'vue';
 import { api } from '../api.js';
+import { moduleColor } from '../theme.js';
 
 const props = defineProps({ refreshKey: { type: Number, default: 0 } });
 const toast = inject('toast');
@@ -194,10 +195,11 @@ defineExpose({ loadIndex });
         <!-- 导语 -->
         <p v-if="digest.lead" class="dg-lead">{{ digest.lead }}</p>
 
-        <!-- 按领域分节 -->
+        <!-- 按领域分节。标题左侧的色带和雷达页卡片同源（moduleColor），
+             让「这个领域是红的/紫的」在两页之间保持一致，用户扫视时不用重新学。 -->
         <div v-if="(digest.sections || []).length" class="dg-sections">
           <section v-for="sec in digest.sections" :key="sec.domain" class="dg-section">
-            <div class="dg-sec-head">
+            <div class="dg-sec-head" :style="{ borderLeftColor: moduleColor(sec.domain) }">
               <h3>{{ sec.title }}</h3>
               <span class="dg-sec-count">{{ sec.count }} 条</span>
               <span v-if="sec.items.length < sec.count" class="dg-sec-more">
@@ -289,42 +291,100 @@ defineExpose({ loadIndex });
 
 .dg-sections { margin-top: 22px; display: flex; flex-direction: column; gap: 26px; }
 .dg-section { }
-.dg-sec-head { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 10px; }
+.dg-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-left: 9px;
+  border-left: 3px solid var(--line-strong);
+}
 .dg-sec-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 .dg-sec-count { font-size: 11.5px; color: var(--ink-4); font-family: var(--font-mono); }
 .dg-sec-more { font-size: 11px; color: var(--ink-4); }
 
 .dg-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.dg-item { padding-left: 12px; border-left: 2px solid var(--line-soft); }
-.dg-item:hover { border-left-color: var(--accent); }
+.dg-item {
+  padding: 2px 0 2px 13px;
+  border-left: 2px solid var(--line-soft);
+  transition: border-color .2s var(--ease), background-color .2s var(--ease);
+  border-radius: 0 6px 6px 0;
+}
+.dg-item:hover {
+  border-left-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft), transparent 70%);
+}
 .dg-item-head { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
 .dg-item-title {
   font-size: 13.5px;
-  font-weight: 550;
+  font-weight: 570;
   color: var(--ink);
   text-decoration: none;
   line-height: 1.55;
+  letter-spacing: -.005em;
 }
 .dg-item-title:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
-.dg-item-num { font-size: 11px; color: var(--ink-4); font-family: var(--font-mono); }
-.dg-item-why { font-size: 12.5px; color: var(--ink-3); line-height: 1.7; margin-top: 3px; }
+.dg-item-num {
+  font-size: 11px;
+  color: var(--ink-4);
+  font-family: var(--font-mono);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg-sunk);
+}
+.dg-item-why {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.72;
+  margin-top: 4px;
+  /* why 前面加一条极淡的主色竖线，把「为什么值得看」和标题分开 */
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
 .dg-item-meta {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 5px;
+  margin-top: 6px;
   font-size: 10.5px;
   color: var(--ink-4);
+  align-items: center;
 }
 .dg-signal {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 7px;
+  border-radius: 5px;
   background: var(--bg-sunk);
+  border: 1px solid var(--line-soft);
+}
+
+/* 「重点 / 关注」标签：原来是实心方块，太重。
+   改成「小圆点 + 字」的轻标记，靠颜色区分层级，不抢标题的视觉重量。 */
+.dg-item .badge.err,
+.dg-item .badge.warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  letter-spacing: .01em;
+  flex-shrink: 0;
+}
+.dg-item .badge.err::before,
+.dg-item .badge.warn::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .dg-empty { padding: 34px 20px 26px; text-align: center; }
 .dg-empty-icon { font-size: 30px; opacity: .3; margin-bottom: 10px; }
-.dg-empty-title { font-size: 14px; font-weight: 550; color: var(--ink-2); margin-bottom: 8px; }
+.dg-empty-title { font-size: 14px; font-weight: 560; color: var(--ink-2); margin-bottom: 8px; }
 .dg-empty-body { max-width: 460px; margin: 0 auto; font-size: 12.5px; color: var(--ink-3); line-height: 1.8; }
 .dg-empty-body p { margin: 0 0 6px; }
 .dg-empty-actions { margin-top: 14px; }

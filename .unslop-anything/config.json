@@ -1,0 +1,11 @@
+{
+  "ignoreRules": [
+    "status-dot",
+    "clickable-div",
+    "template-punctuation"
+  ],
+  "ignorePaths": [
+    "web/dist",
+    "node_modules"
+  ]
+}

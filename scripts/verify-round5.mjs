@@ -452,9 +452,35 @@ for (const k of ['blocked', 'ratelimit']) {
     /RSS/i.test(String(r.advice)), r.advice);
 }
 
-// 4.2 真实网络：无 RSS 的网站
-const realNoFeed = await S.discoverFeeds('https://example.com', { timeoutMs: 25000 });
-ok('★ 真实无 RSS 网站（example.com）返回 kind=nofeed', realNoFeed.kind === 'nofeed',
+// 4.2 无 RSS 的网站 → kind=nofeed
+//
+// 原来这里打真实的 https://example.com。问题是它**依赖外网可达性**：
+// 2026-12-16 实测连续三次 timeout（此前同一地址返回 200），
+// 于是这三条断言随机变红——而代码一行没改。
+// 随机红的测试等于没有测试（本脚本 192 行自己也写了这句话）。
+//
+// 改成起一个**本地 HTTP 服务**返回「有内容但没有 RSS 链接」的 HTML。
+// 这测的是同一段逻辑（fetch → 找 feed 链接 → 没有就 nofeed），
+// 但不看网络脸色。
+const http = await import('node:http');
+const noFeedSrv = http.createServer(function (req, res) {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end('<!doctype html><html><head><title>纯静态站点</title></head>'
+    + '<body><h1>这里只有一些文字</h1><p>没有 RSS，没有 Atom，也没有 link rel=alternate。</p></body></html>');
+});
+await new Promise(function (r) { noFeedSrv.listen(0, '127.0.0.1', r); });
+const noFeedPort = noFeedSrv.address().port;
+
+let realNoFeed;
+try {
+  realNoFeed = await S.discoverFeeds('http://127.0.0.1:' + noFeedPort + '/', { timeoutMs: 15000 });
+} finally {
+  noFeedSrv.close();
+}
+
+ok('前置：本地无 RSS 站点确实被访问到了（否则下面恒真）',
+  realNoFeed && realNoFeed.kind, String(realNoFeed && realNoFeed.kind));
+ok('★ 无 RSS 的网站返回 kind=nofeed', realNoFeed.kind === 'nofeed',
   String(realNoFeed.kind) + ' / ' + String(realNoFeed.reason));
 ok('★ 无 RSS 的建议里提到 /news 或 /blog 子页面（给出具体下一步）',
   /\/news|\/blog/.test(String(realNoFeed.advice)), String(realNoFeed.advice).slice(0, 160));
