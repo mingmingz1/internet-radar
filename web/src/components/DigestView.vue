@@ -142,7 +142,13 @@ defineExpose({ loadIndex });
       <div class="dg-head">
         <div class="dg-head-main">
           <h2>今日日报</h2>
-          <span v-if="digest" class="badge" :class="isAi ? 'accent' : 'muted'">{{ byLabel }}</span>
+          <!-- 生成方式不再挂成标题旁的徽章。
+               原来这里写「本日报由规则生成（未配置 AI）」，而顶栏右侧
+               正摆着一个实心「AI 智能采集」按钮——同一屏两处自相矛盾，
+               而且把实现细节（有没有配 Key）当状态挂在最显眼处。
+               现在只在真的用了 AI 时标一下；规则生成不标（那是默认状态，
+               不需要解释），AI 失败回退时由下面的 dg-note 说明。 -->
+          <span v-if="isAi" class="badge accent">AI 生成</span>
         </div>
         <div class="dg-head-actions">
           <select
@@ -188,14 +194,13 @@ defineExpose({ loadIndex });
       </div>
 
       <template v-else>
-        <!-- 元信息条：只留统计和模型名。
-             「本日报由规则生成」这句话原来在这里和标题旁的徽章里各出现一次，
-             加上下面的 dg-note 一共三次——同一句话重复三遍，挤占的是内容的空间。
-             现在只保留标题旁那个徽章（最显眼、位置最合理），这里不再重复。 -->
-        <div class="dg-meta">
-          <span>{{ statsLine }}</span>
-          <span v-if="digest.meta && digest.meta.model" class="dg-sep">·</span>
-          <span v-if="digest.meta && digest.meta.model" class="dg-model">{{ digest.meta.model }}</span>
+        <!-- 元信息条：只放「规则生成/AI 生成」不说的那部分信息。
+             原来这里显示「共 103 条 · 开源 39 · 资讯 64」，而下面导语第一句
+             就是「今日收录 103 条（开源 39 条、资讯 64 条）」——
+             同一组三个数字隔 30px 写了两遍。现在统计只在导语里出现一次；
+             这条只留模型名（AI 生成时才有意义）。 -->
+        <div v-if="digest.meta && digest.meta.model" class="dg-meta">
+          <span class="dg-model">{{ digest.meta.model }}</span>
         </div>
         <!-- 异常/提示单独一条，只在真的有额外信息时出现（不是每次都来一遍免责声明） -->
         <div v-if="digest.meta && digest.meta.aiError" class="dg-note warn">

@@ -147,6 +147,34 @@ function hasStats(it) {
 }
 
 /**
+ * 剥掉摘要开头的源站样板前缀。
+ *
+ * 实测问题（评审指出）：连续三张卡的摘要开头都是
+ * 「IT之家 12 月 15 日消息，」——前 12 个字零信息量，
+ * 而摘要只显示 2 行，等于花了大半空间说「这是 IT之家 发的」。
+ *
+ * 处理的模式：
+ *   「IT之家 12 月 15 日消息，」
+ *   「IT之家 12 月 15 日消息:」
+ *   「据 XX 报道，」
+ *   「（原标题：...）」
+ *   「原标题：」
+ */
+function stripBoiler(it) {
+  const raw = String(summaryOf(it) || '').trim();
+  if (!raw) return '';
+  let s = raw;
+  // 源名 + 日期 + 「消息」/「报道」+ 标点
+  s = s.replace(/^[\u4e00-\u9fa5A-Za-z0-9]{1,12}\s*\d{1,2}\s*月\s*\d{1,2}\s*日\s*(消息|报道|电)[，,：:]\s*/, '');
+  // 「据 XX 报道，」
+  s = s.replace(/^据[^，,]{1,12}(报道|消息)[，,]\s*/, '');
+  // 「原标题：」「（原标题：）」
+  s = s.replace(/^[（(]?原标题[：:]\s*/, '');
+  // 剥完如果太短（说明原文本来就这么短），退回原文
+  return s.length >= 12 ? s : raw;
+}
+
+/**
  * 列表右侧显示的标签。
  *
  * 去掉和领域名重复的标签——实测 AI 领域的条目会出现「AI MCP」「AI 开源」，
@@ -908,6 +936,10 @@ onUnmounted(function () {
         <span class="row-side">
           <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
           <span v-for="t in sideTags(it)" :key="t" class="tag">{{ t }}</span>
+          <!-- 宽屏时把摘要铺在右侧，填掉 52% 的空白。
+               这里用剥过样板前缀的摘要——源站开头的「IT之家 12 月 15 日消息，」
+               前 12 个字零信息量，连续三行都一样的开头等于没有摘要。 -->
+          <span v-if="stripBoiler(it)" class="row-side-summary">{{ stripBoiler(it) }}</span>
         </span>
 
         <!-- 摘要预览：普通模式下 hover 以浮层出现（不影响行高）；

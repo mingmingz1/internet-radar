@@ -248,6 +248,80 @@ ok('★ 列表右侧标签去掉和语言重复的',
   /t === lang/.test(radar));
 
 /* ================================================================== */
+section('12. 按独立评审意见修正（第二轮）');
+
+// 评审逐条提的问题，这里锁住「修了没有」。
+// 注意：评审有些判断是错的（说收藏星标对比度 1.67:1，实测 5.03:1），
+// 所以下面每条都自己核实过再写断言，不盲从。
+
+// (1) 日报标题旁的「本日报由规则生成（未配置 AI）」和顶栏「AI 智能采集」正面矛盾
+ok('★ 规则生成时不再挂「未配置 AI」徽章（和 AI 按钮矛盾）',
+  !/本日报由规则生成/.test(digestVue) || !/byLabel }}<\/span>/.test(digestVue));
+ok('★ 只有 AI 生成时才标', /v-if="isAi" class="badge accent">AI 生成/.test(digestVue));
+
+// (2) 同一组三个数字隔 30px 说两遍
+ok('★ 统计数字不再重复（元信息条不显示 statsLine）',
+  !/<span>\{\{ statsLine \}\}<\/span>/.test(digestVue),
+  '元信息条还在显示 statsLine');
+
+// (3) 「重点」太多等于没重点：points>=400 就判 top，导致整节全红
+const curate = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'curate.js'), 'utf8');
+ok('★ 「高热度」阈值不再是 400（那样整节全是重点）',
+  !/points >= 400\) \{ signals\.push\('高热度'\)/.test(curate));
+ok('★ 阈值提到 900 且 400 降为 high', /points >= 900/.test(curate) && /points >= 400\) \{ signals\.push\('热度较高'\)/.test(curate));
+
+// (4) 列表右侧 52% 空白
+ok('★ 宽屏时列表右侧用摘要填充空白', /row-side-summary/.test(radar) && /\.row-side-summary \{/.test(css));
+
+// (5) 摘要开头的源站样板前缀（「IT之家 12 月 15 日消息，」）吃掉唯一一行
+//
+// 断言必须验证**剥离效果**，不能只查函数存在——
+// 变异测试抓到过：把 replace 的第二个参数改成 raw 时，
+// stripBoiler 函数和它的正则都还在，只查存在性的断言照样通过（假绿）。
+// 这里直接把函数抠出来在 Node 里跑真实输入。
+ok('★ 剥掉摘要的源站样板前缀', /function stripBoiler\(it\)/.test(radar));
+ok('★ 样板正则覆盖「源名 + 月日 + 消息，」', /月\\s\*\\d\{1,2\}\\s\*日/.test(radar));
+
+const stripSrc = (function () {
+  const i = radar.indexOf('function stripBoiler(it)');
+  if (i === -1) return '';
+  // 从函数开头截到下一个顶层 function
+  const rest = radar.slice(i);
+  const end = rest.indexOf('\nfunction ', 10);
+  return end === -1 ? rest.slice(0, 2000) : rest.slice(0, end);
+})();
+ok('前置：能截出 stripBoiler 函数体', stripSrc.length > 100, String(stripSrc.length));
+
+// 用真实样板前缀跑一遍：剥离后不能还带着「IT之家 … 日消息，」
+const boilerCases = [
+  ['IT之家 12 月 15 日消息，小米 REDMI Pad 3 平板官宣将于 12 月 18 日 10:00 上市，主打大屏长续航。', '小米'],
+  ['IT之家 12 月 15 日消息:苹果今日宣布 iCloud+ 订阅服务新增功能。', '苹果'],
+  ['据 TechCrunch 报道，这家公司完成了新一轮融资。', '这家公司'],
+];
+if (stripSrc) {
+  // 用 Function 构造一个只依赖 summaryOf 的版本，把函数跑起来
+  const fnBody = stripSrc.replace('function stripBoiler(it)', 'function stripBoiler(it)');
+  const factory = new Function('summaryOf', fnBody + '\nreturn stripBoiler;');
+  const run = factory(function (it) { return it.summaryZh || it.summary || ''; });
+  let allOk = true;
+  const details = [];
+  for (const [input, mustContain] of boilerCases) {
+    const out = run({ summaryZh: input });
+    const stillHasBoiler = /日消息[，,：:]/.test(out) || /^据.*报道[，,]/.test(out);
+    const hasContent = out.indexOf(mustContain) !== -1;
+    if (stillHasBoiler || !hasContent) allOk = false;
+    details.push('「' + out.slice(0, 24) + '…」');
+  }
+  ok('★ stripBoiler 真的剥掉了样板前缀（跑真实输入验证）', allOk, details.join(' | '));
+} else {
+  ok('★ stripBoiler 真的剥掉了样板前缀（跑真实输入验证）', false, '截不出函数体');
+}
+
+// (6) 不能有重复的 row-preview 元素（我加代码时误加过一个）
+const previewCount = (radar.match(/class="row-preview"/g) || []).length;
+ok('★ 列表行只有一个摘要预览元素', previewCount === 1, '找到 ' + previewCount + ' 个');
+
+/* ================================================================== */
 console.log('\n' + '─'.repeat(60));
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 if (fail) {

@@ -25,6 +25,7 @@ const SUITES = [
   { file: 'verify-round6.mjs', label: 'round6' },
   { file: 'verify-round7.mjs', label: 'round7' },
   { file: 'verify-round9.mjs', label: 'round9' },
+  { file: 'verify-apidoc.mjs', label: 'apidoc' },
 ];
 
 const results = [];
@@ -43,6 +44,11 @@ for (const s of SUITES) {
   const m2 = out.match(/场景验收\s*(\d+)\s*步：全部通过/);
   if (m1) { pass = Number(m1[1]); fail = Number(m1[2]); }
   else if (m2) { pass = Number(m2[1]); fail = 0; }
+
+  // 退出码也是信号：脚本 fail=0 但 exitCode=1 说明有别的失败（如残留检查）
+  if (pass >= 0 && fail === 0 && r.status !== 0) {
+    console.log('⚠ ' + s.label + ' 报告 0 失败但退出码是 ' + r.status);
+  }
 
   results.push({ label: s.label, pass, fail, secs, code: r.status, out });
   console.log(pass >= 0 ? pass + ' 项 / 失败 ' + fail + '  (' + secs + 's)' : '解析失败 (exit ' + r.status + ')');

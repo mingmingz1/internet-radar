@@ -110,6 +110,30 @@ const MUTATIONS = [
     find: /<span v-if="it\.source && !whyHasSource\(it\)">/,
     replace: '<span v-if="it.source">',
   },
+  {
+    name: 'M17 「重点」阈值退回 400（整节全是重点）',
+    file: 'src/lib/curate.js',
+    find: /if \(item\.points >= 900\) \{ signals\.push\('高热度'\); level = 'top'; \}[\s\S]{0,120}?level = 'high'; \}/,
+    replace: "if (item.points >= 400) { signals.push('高热度'); level = 'top'; }\n    else if (item.points >= 150 && level === 'normal') level = 'high';",
+  },
+  {
+    name: 'M18 日报元信息条又显示一遍统计数字',
+    file: 'web/src/components/DigestView.vue',
+    find: /<div v-if="digest\.meta && digest\.meta\.model" class="dg-meta">\n          <span class="dg-model">/,
+    replace: '<div class="dg-meta">\n          <span>{{ statsLine }}</span>\n          <span class="dg-model">',
+  },
+  {
+    name: 'M19 规则生成时又挂「未配置 AI」徽章',
+    file: 'web/src/components/DigestView.vue',
+    find: /<span v-if="isAi" class="badge accent">AI 生成<\/span>/,
+    replace: '<span class="badge muted">{{ byLabel }}</span>',
+  },
+  {
+    name: 'M20 不剥摘要样板前缀（「IT之家 X 月 X 日消息」占满一行）',
+    file: 'web/src/components/RadarView.vue',
+    find: /  return s\.length >= 12 \? s : raw;/,
+    replace: '  return raw;',
+  },
 ];
 
 function runTests() {

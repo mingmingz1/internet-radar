@@ -182,7 +182,14 @@ export function importanceOf(item) {
     const topics = item.topicCount || 1;
     if (topics >= 3) { signals.push(`${topics} 家同时报道`); level = 'top'; }
     else if (topics === 2) { signals.push('2 家报道'); level = 'high'; }
-    if (item.points >= 400) { signals.push('高热度'); level = 'top'; }
+    // 「高热度」阈值从 400 提到 900。
+    //
+    // 实测问题：Hacker News 上 400-800 分很常见，用 400 做 top 阈值时
+    // 日报一个章节的 5 条会**全部**被标成「重点」——重点太多等于没有重点，
+    // 用户扫完记不住任何一条（评审指出）。
+    // 900 分在 HN 上大约是当日 top 1-3 的量级，这样「重点」才真的稀缺。
+    if (item.points >= 900) { signals.push('高热度'); level = 'top'; }
+    else if (item.points >= 400) { signals.push('热度较高'); if (level === 'normal') level = 'high'; }
     else if (item.points >= 150 && level === 'normal') level = 'high';
   }
   return { level, signals };

@@ -587,6 +587,8 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   font-size: 10.5px;
   color: var(--ink-4);
   white-space: nowrap;
+  margin-left: auto;
+  padding-left: 12px;
 }
 .row-side .tag {
   font-size: 10px;
@@ -594,6 +596,25 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   background: var(--bg-sunk);
   border-radius: 4px;
   color: var(--ink-4);
+}
+/* 宽屏（≥1280px）时把摘要的第一句铺在右侧。
+   评审指出列表每行右侧 52% 是空白——标题止于 x≈700、容器到 1459。
+   这里用摘要填充，但不是把行撑高：仍是一行，超出用省略号。 */
+@media (min-width: 1280px) {
+  .row-side { max-width: 46%; }
+  .row-side-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-4);
+    font-size: 11px;
+    opacity: .85;
+  }
+}
+@media (max-width: 1279px) {
+  .row-side-summary { display: none; }
 }
 @media (max-width: 1100px) {
   .row-side { display: none; }
