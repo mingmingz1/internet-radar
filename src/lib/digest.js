@@ -388,24 +388,46 @@ function pickByDomain(items, modulesConfig, topN) {
     const sorted = bucket.slice().sort(function (a, b) { return rankOf(b) - rankOf(a); });
     const top = sorted.slice(0, topN);
     const name = (cfg.modules && cfg.modules[domain] && cfg.modules[domain].name) || domain;
+
+    /**
+     * 每节最多 2 条「重点」。
+     *
+     * 为什么还要在渲染层兜一道（importanceOf 的阈值已经提到 900）：
+     * 实测 2026-12-15 的数据里，「互联网热点」这个领域当期全是 HN 高分条目，
+     * 1711 / 798 / 637 / 489 / 443 分——即便阈值 900，5 条里仍会有 1 条 top，
+     * 但某些日期 HN 会同时出现多条 900+ 的帖子，那一节又会全红。
+     *
+     * 「重点」是一个**相对**概念：一节里 5 条全重点 = 没有重点。
+     * 所以这里按排序后的位置再收一次口：只有本节前 2 名才保留 top，
+     * 第 3 名及以后降为 high（仍标注「热度较高」，不丢信息）。
+     */
+    const TOP_PER_SECTION = 2;
+    let topSeen = 0;
+    const items = top.map(function (it) {
+      let level = it.importance || 'normal';
+      if (level === 'top') {
+        topSeen++;
+        if (topSeen > TOP_PER_SECTION) level = 'high';
+      }
+      return {
+        id: it.id,
+        title: it.titleZh || it.title || '',
+        url: it.url || '',
+        why: whyOf(it),
+        kind: it.kind === 'repo' ? 'repo' : 'article',
+        source: it.source || '',
+        stars: Number(it.stars) || 0,
+        points: Number(it.points) || 0,
+        signals: Array.isArray(it.importanceSignals) ? it.importanceSignals : [],
+        level: level,
+      };
+    });
+
     sections.push({
       domain: domain,
       title: name,
       count: bucket.length,
-      items: top.map(function (it) {
-        return {
-          id: it.id,
-          title: it.titleZh || it.title || '',
-          url: it.url || '',
-          why: whyOf(it),
-          kind: it.kind === 'repo' ? 'repo' : 'article',
-          source: it.source || '',
-          stars: Number(it.stars) || 0,
-          points: Number(it.points) || 0,
-          signals: Array.isArray(it.importanceSignals) ? it.importanceSignals : [],
-          level: it.importance || 'normal',
-        };
-      }),
+      items: items,
     });
   }
   return sections;

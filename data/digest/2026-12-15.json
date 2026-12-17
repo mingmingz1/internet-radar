@@ -1,0 +1,587 @@
+{
+  "version": 1,
+  "date": "2026-12-15",
+  "generatedAt": "2026-12-17T03:06:02.664Z",
+  "generatedBy": "template",
+  "lead": "今日收录 103 条（开源 39 条、资讯 64 条），其中 AI 前沿 18 条、互联网热点 16 条、办公提效 16 条，另有 5 个领域也有内容。值得关注：开源侧最亮眼的是「freefall」（★1065，日均 +1065 星）；讨论最多的是「DeepSeek-v4.1-Flash-1214」（2151 分、906 条讨论）。",
+  "sections": [
+    {
+      "domain": "hot",
+      "title": "互联网热点",
+      "count": 16,
+      "items": [
+        {
+          "title": "GitHub Sponsors 仍未向开源开发者支付数千美元",
+          "url": "https://tadhglewis.dev/github-sponsors-not-paid/",
+          "why": "高热度，HN 1711 分、268 条讨论，来自 Hacker News。",
+          "id": "9b0lqm",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 1711,
+          "signals": [
+            "高热度"
+          ],
+          "level": "top"
+        },
+        {
+          "title": "已获得 Arm 的许可，可继续运营本网站",
+          "url": "https://arm.jonpalmisc.com/?date=20261214",
+          "why": "高热度，HN 798 分、92 条讨论，来自 Hacker News。",
+          "id": "15cx1n0",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 798,
+          "signals": [
+            "高热度"
+          ],
+          "level": "top"
+        },
+        {
+          "title": "HashiCorp HCP Terraform在周末过后仍处于宕机状态",
+          "url": "https://status.hashicorp.com",
+          "why": "高热度，HN 637 分、396 条讨论，来自 Hacker News。",
+          "id": "mnrmn4",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 637,
+          "signals": [
+            "高热度"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "向国会发声：开放模型不应进行身份核验",
+          "url": "https://osaidefense.org/campaigns/stop-the-trace-act/",
+          "why": "高热度，讨论模型能力与评测表现。（来自 Hacker News）。",
+          "id": "1t798f9",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 489,
+          "signals": [
+            "高热度"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "没有房源",
+          "url": "https://ethanmarcotte.com/wrote/no-home/",
+          "why": "高热度，HN 443 分、155 条讨论，来自 Hacker News。",
+          "id": "10ca5ea",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 443,
+          "signals": [
+            "高热度"
+          ],
+          "level": "high"
+        }
+      ]
+    },
+    {
+      "domain": "ai",
+      "title": "AI 前沿",
+      "count": 18,
+      "items": [
+        {
+          "title": "freefall",
+          "url": "https://github.com/walidboulanouar/freefall",
+          "why": "星速爆发、极新，★1065，日均 +1065，Python 项目。",
+          "id": "jcw91b",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 1065,
+          "points": 0,
+          "signals": [
+            "星速爆发",
+            "极新"
+          ],
+          "level": "top"
+        },
+        {
+          "title": "OpenAI 推出 Skydive：用语音实时操控电脑、反应速度比之前快 17 倍",
+          "url": "https://www.oschina.net/news/504313/openai-skydive",
+          "why": "OpenAI 宣布推出名为 Skydive 的全新 AI 交互助手，用户只需通过语音发出指令，就能让 ChatGPT 代替自己实时操作电脑。（来自 OSCHINA）。",
+          "id": "1caq2z5",
+          "kind": "article",
+          "source": "OSCHINA",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "OpenAI 宣布不追求完全 RSI，同日 DeepSeek 高调宣布迈向国产 RSI",
+          "url": "https://www.ithome.com/1/042/286.htm",
+          "why": "OpenAI 和 DeepSeek 两大 AI 公司均在 12 月 14 日发文…（来自 IT之家）。",
+          "id": "18qqroc",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "联想旗下 Moto Vision Buds Pro 耳机曝光：自带摄像头，预计 CES 2027 亮相",
+          "url": "https://www.ithome.com/1/042/276.htm",
+          "why": "消息源 Evan Blass 现已曝光了联想旗下摩托罗拉 Vision Buds Pro 耳机更多信息…（来自 IT之家）。",
+          "id": "1thtc0q",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "阿里发布实时视频生成世界模型快乐生蚝 HappyOyster 1.5，从指令输入到画面响应快至 1 秒",
+          "url": "https://www.ithome.com/1/042/270.htm",
+          "why": "阿里巴巴 ATH 今日宣布推出新一代实时视频生成世界模型 HappyOyster 1.5（“快乐生蚝 1.5”）。（来自 IT之家）。",
+          "id": "gj9q92",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        }
+      ]
+    },
+    {
+      "domain": "dsh",
+      "title": "DSH · Agent",
+      "count": 14,
+      "items": [
+        {
+          "title": "DeepSeek-v4.1-Flash-1214",
+          "url": "https://api-docs.deepseek.com/zh-cn/updates/",
+          "why": "高热度，HN 2151 分、906 条讨论，来自 Hacker News。",
+          "id": "1jrdw7h",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 2151,
+          "signals": [
+            "高热度"
+          ],
+          "level": "top"
+        },
+        {
+          "title": "DeepSeek 1214实测：稳稳接住长任务",
+          "url": "https://juejin.cn/post/7719149243932753929",
+          "why": "12月14日，DeepSeek 将 V4.1 Flash 更新到 V4.1-Flash-1214。（来自 掘金）。",
+          "id": "110czcy",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "3 分钟看懂 DeepSeek 1214：昇腾混训、耗时减半，但差距也确实存在",
+          "url": "https://juejin.cn/post/7719089686044246050",
+          "why": "昨天（12 月 14 日），DeepSeek 悄悄放了一个新版本：DeepSeek-V4.1-Flash-1214。（来自 掘金）。",
+          "id": "xic9c9",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "使用一小时后的 DeepSeek v4.1 Flash 1214",
+          "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214",
+          "why": "HN 175 分、68 条讨论，「DeepSeek v4.1 Flash 1214 after an hour…」（Hacker News）。",
+          "id": "pbohbt",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 175,
+          "signals": [],
+          "level": "high"
+        },
+        {
+          "title": "Sakana 代码",
+          "url": "https://www.producthunt.com/products/sakana-fugu",
+          "why": "为Sakana Fugu Max打造的编码Agent（来自 Product Hunt）。",
+          "id": "1nncpnd",
+          "kind": "article",
+          "source": "Product Hunt",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        }
+      ]
+    },
+    {
+      "domain": "devtools",
+      "title": "开发工具",
+      "count": 11,
+      "items": [
+        {
+          "title": "Google Antigravity CLI：对于 25 MB 的后台任务日志，在约 3.5 小时内写入 287 GB",
+          "url": "https://github.com/google-antigravity/antigravity-cli/issues/1641",
+          "why": "高热度，偏工程实现的技术内容。（来自 Hacker News）。",
+          "id": "1wms40l",
+          "kind": "article",
+          "source": "Hacker News",
+          "stars": 0,
+          "points": 530,
+          "signals": [
+            "高热度"
+          ],
+          "level": "top"
+        },
+        {
+          "title": "新一代英伟达 Shield TV 曝光：4GB 内存，支持 4K 界面、杜比视界",
+          "url": "https://www.ithome.com/1/042/213.htm",
+          "why": "Android Authority 今日发现，继此前 YouTube TV 应用代码中出现代号为“darcy_nova / Shield…（来自 IT之家）。",
+          "id": "2jeq3d",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "脚本往编辑器里贴了 11,000 字，点发布却点空了三次",
+          "url": "https://juejin.cn/post/7719149243932196873",
+          "why": "三种编辑器内核、两次回读、六个坑：一份能直接抄的编辑器适配层方案，含坐标漂移、字段误读、图片上传的验证代码和三个判定信号。（来自 掘金）。",
+          "id": "3yak4p",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "cloud-lab",
+          "url": "https://github.com/lovisdotio/cloud-lab",
+          "why": "增长快、极新，★700，日均 +262，JavaScript 项目。",
+          "id": "1e6t24i",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 700,
+          "points": 0,
+          "signals": [
+            "增长快",
+            "极新"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "ProcThreeTree",
+          "url": "https://github.com/SamG-Coder/ProcThreeTree",
+          "why": "增长快、极新，★667，日均 +188，JavaScript 项目。",
+          "id": "77lm0w",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 667,
+          "points": 0,
+          "signals": [
+            "增长快",
+            "极新"
+          ],
+          "level": "high"
+        }
+      ]
+    },
+    {
+      "domain": "ppt",
+      "title": "PPT · 演示",
+      "count": 6,
+      "items": [
+        {
+          "title": "寇可往吾亦可往：国产历史推演 RPG《卫青传》公布，Steam 页面同步上线",
+          "url": "https://www.ithome.com/1/042/199.htm",
+          "why": "国产历史推演 RPG 新作《卫青传》今日公布，Steam 商店页面同步上线。（来自 IT之家）。",
+          "id": "1xmim36",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "2026龙蜥大会亮点速递｜5大分论坛拆解Agent难题，开放麦+冬日限定等你解锁",
+          "url": "https://xie.infoq.cn/article/d69d2f3df2f6f5957d897c4f6?utm_source=rss&utm_medium=article",
+          "why": "有些经验，只有真正做过的人才讲得出来：一套系统迁移时最难啃的是哪一步？（来自 InfoQ 中文）。",
+          "id": "1bs61xa",
+          "kind": "article",
+          "source": "InfoQ 中文",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "agy-powertools",
+          "url": "https://github.com/WhiteBr1ck/agy-powertools",
+          "why": "增长快，★6542，日均 +229，JavaScript 项目。",
+          "id": "w2r69q",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 6542,
+          "points": 0,
+          "signals": [
+            "增长快"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "scroll-remote",
+          "url": "https://github.com/shizaishiwo323/scroll-remote",
+          "why": "★253，日均 +14，JavaScript 项目。",
+          "id": "sm3emk",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 253,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "build-html-ppt-skill",
+          "url": "https://github.com/hassaanua01-cpu/build-html-ppt-skill",
+          "why": "★163，日均 +9，HTML 项目。",
+          "id": "1yrxgy9",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 163,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        }
+      ]
+    },
+    {
+      "domain": "office",
+      "title": "办公提效",
+      "count": 16,
+      "items": [
+        {
+          "title": "这个跨年夜，来贵阳和科技一起过节",
+          "url": "https://sspai.com/post/120730",
+          "why": "今年年末，由贵阳阿云朵仓（AYDC）发起，少数派、节庆系统设计团队nńñ…。",
+          "id": "zjthrj",
+          "kind": "article",
+          "source": "少数派",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "Solidigm 明年 2 月公布其首款 PLC 3D NAND 闪存：240 层堆叠、单颗容量 2.5Tb",
+          "url": "https://www.ithome.com/1/042/263.htm",
+          "why": "Solidigm 昨日向外媒 Tom's Hardware 确认，该公司正在积极研发五级单元（PLC）3D NAND 产品。（来自 IT之家）。",
+          "id": "1jpdhga",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "珂芝推出 GT75HE 单模磁轴全铝键盘：8KHz 回报率、配“车规级霍尔传感器”，649 元",
+          "url": "https://www.ithome.com/1/042/240.htm",
+          "why": "珂芝现已在京东上架 GT75HE 单模磁轴全铝键盘，该产品提供 8KHz 回报率，支持网页驱动， 定价为 649 元 。（来自 IT之家）。",
+          "id": "u2e5mx",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "百度萝卜快跑无人驾驶出行服务在迪拜市场增时扩区，运营范围达 200 平方公里",
+          "url": "https://www.ithome.com/1/042/215.htm",
+          "why": "近日，百度旗下无人驾驶出行服务平台萝卜快跑在迪拜增时扩区，服务版图已从朱美拉、乌姆苏奎姆沿海区域及阿尔库兹等地拓展至朱美拉湖塔（JLT）…（来自 IT之家）。",
+          "id": "161j04r",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "iPhone“地震预警”来了：苹果 iOS 27.3 新增中国公共预警系统的警报推送，含地震、台风等",
+          "url": "https://www.ithome.com/1/042/204.htm",
+          "why": "苹果今日向 iPhone 和 iPad 用户推送了 iOS / iPadOS 27.3 更新（内部版本号：24C69）…（来自 IT之家）。",
+          "id": "1vnhgw",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        }
+      ]
+    },
+    {
+      "domain": "javaweb",
+      "title": "JavaWeb",
+      "count": 6,
+      "items": [
+        {
+          "title": "后端说前端不用重试，我把 6 种重试写法全跑了一遍",
+          "url": "https://juejin.cn/post/7719161776451338240",
+          "why": "接口一抖就失败，前端该不该重试？（来自 掘金）。",
+          "id": "wzv9x6",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "Spring Boot 3 微服务鉴权排障：WebFlux 冲突、/**/pay 被吞成 401、公开支付越权与 Refresh Token 轮换",
+          "url": "https://juejin.cn/post/7719048320682328074",
+          "why": "记录鉴权连踩的 4 个坑：Gateway引common 引发WebFlux/Servlet冲突…（来自 掘金）。",
+          "id": "169gw3q",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "TelemetryCleaner：免 Root 清理国产安卓预装隐私采集",
+          "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+          "why": "增长快，★9459，日均 +277，Kotlin 项目。",
+          "id": "ultgo9",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 9459,
+          "points": 0,
+          "signals": [
+            "增长快"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "horizon",
+          "url": "https://github.com/horizon-rust/horizon",
+          "why": "增长快，★13.4k，日均 +184，Rust 项目。",
+          "id": "1691vqu",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 13373,
+          "points": 0,
+          "signals": [
+            "增长快"
+          ],
+          "level": "high"
+        },
+        {
+          "title": "DroidDeck：把 SteamOS 体验带到 Android",
+          "url": "https://github.com/Droid-Deck/DroidDeck",
+          "why": "增长快，★24.9k，日均 +304，Kotlin 项目。",
+          "id": "dxxm9a",
+          "kind": "repo",
+          "source": "GitHub",
+          "stars": 24867,
+          "points": 0,
+          "signals": [
+            "增长快"
+          ],
+          "level": "high"
+        }
+      ]
+    },
+    {
+      "domain": "tech",
+      "title": "互联网新技术",
+      "count": 16,
+      "items": [
+        {
+          "title": "Ubuntu 文档团队负责人宣布离职，未来投身非洲开源运动",
+          "url": "https://www.oschina.net/news/504312",
+          "why": "Daniele Procida 在 Canonical 的最后一天是 2026 年 12 月 31 日。（来自 OSCHINA）。",
+          "id": "71nvd3",
+          "kind": "article",
+          "source": "OSCHINA",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "Rust 需要“去中心化”治理",
+          "url": "https://www.oschina.net/news/504311/rust-needs-to-decentralize",
+          "why": "上面这张图来自 ‌Jynn Nelson 最新文章《Rust 需要去中心化》的统计，横轴是提案接受的年份…（来自 OSCHINA）。",
+          "id": "1glphbm",
+          "kind": "article",
+          "source": "OSCHINA",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "Thread 联盟推出新一代 Mesh 组网标准 Tweed，工作频段由 2.4GHz 转为 Sub-GHz",
+          "url": "https://www.ithome.com/1/042/295.htm",
+          "why": "Thread 协议背后的组织 Thread Group（Thread 联盟）近日推出 Tweed 标准…（来自 IT之家）。",
+          "id": "1exy246",
+          "kind": "article",
+          "source": "IT之家",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "动态多目标优化：变化环境下的进化搜索与自适应机制",
+          "url": "https://juejin.cn/post/7719107685405622281",
+          "why": "把一个月的请求、故障和切换代价放在一起，应该怎样选？（来自 掘金）。",
+          "id": "749t9l",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        },
+        {
+          "title": "Python logging 够用吗？用 cells-log ，你不需要再关心如何初始化，如何结构化你的日志",
+          "url": "https://juejin.cn/post/7719096262658949160",
+          "why": "logging 能用，但每条日志都在替你做决定：字符串还是结构、控制台还是文件、异步还是可靠。（来自 掘金）。",
+          "id": "14c11u5",
+          "kind": "article",
+          "source": "掘金",
+          "stars": 0,
+          "points": 0,
+          "signals": [],
+          "level": "normal"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "total": 103,
+    "repos": 39,
+    "articles": 64
+  },
+  "meta": {
+    "model": "",
+    "note": "本日报由规则生成 · 未启用（设置里打开「启用 AI」后生效）",
+    "aiError": "",
+    "topN": 5
+  }
+}

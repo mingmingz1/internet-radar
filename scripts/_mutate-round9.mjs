@@ -134,6 +134,12 @@ const MUTATIONS = [
     find: /  return s\.length >= 12 \? s : raw;/,
     replace: '  return raw;',
   },
+  {
+    name: 'M21 日报每节不再限制重点条数（整节又会全红）',
+    file: 'src/lib/digest.js',
+    find: /        topSeen\+\+;\n        if \(topSeen > TOP_PER_SECTION\) level = 'high';/,
+    replace: '        topSeen++;',
+  },
 ];
 
 function runTests() {

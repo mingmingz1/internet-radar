@@ -321,6 +321,38 @@ if (stripSrc) {
 const previewCount = (radar.match(/class="row-preview"/g) || []).length;
 ok('★ 列表行只有一个摘要预览元素', previewCount === 1, '找到 ' + previewCount + ' 个');
 
+// (7) 即便阈值提了，某些日期 HN 会同时冒出多条 900+，
+//     那一节又会全红。所以渲染层还要按排序位置再收一次口。
+const digestLib = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'digest.js'), 'utf8');
+ok('★ 日报每节最多 2 条重点（渲染层兜底）',
+  /TOP_PER_SECTION = 2/.test(digestLib) && /topSeen > TOP_PER_SECTION/.test(digestLib));
+
+// 用真实当期日报验证这条约束真的生效（不是只写了常量）
+const digestDir = path.join(ROOT, 'data', 'digest');
+if (fs.existsSync(digestDir)) {
+  const files = fs.readdirSync(digestDir).filter(function (f) { return f.endsWith('.json'); }).sort();
+  if (files.length) {
+    const raw = JSON.parse(fs.readFileSync(path.join(digestDir, files[files.length - 1]), 'utf8'));
+    const g = raw.digest || raw;
+    const secs = g.sections || [];
+    ok('前置：真实日报有章节', secs.length > 0, String(secs.length));
+    let maxTop = 0;
+    let totalTop = 0;
+    let totalItems = 0;
+    for (const s of secs) {
+      const items = s.items || [];
+      const tops = items.filter(function (x) { return x.level === 'top'; }).length;
+      maxTop = Math.max(maxTop, tops);
+      totalTop += tops;
+      totalItems += items.length;
+    }
+    ok('★ 真实日报里每节重点 ≤ 2 条', maxTop <= 2, '单节最多 ' + maxTop + ' 条');
+    ok('★ 真实日报里重点占比 < 30%（重点太多等于没重点）',
+      totalItems > 0 && totalTop / totalItems < 0.3,
+      totalTop + '/' + totalItems + ' = ' + (totalItems ? Math.round(totalTop / totalItems * 100) : 0) + '%');
+  }
+}
+
 /* ================================================================== */
 console.log('\n' + '─'.repeat(60));
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
