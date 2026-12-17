@@ -153,6 +153,31 @@ ok('★ 抽屉小标题不再用宽字距（那是模板味）',
   !/\.drawer-body h4 \{[\s\S]{0,300}letter-spacing: \.06em/.test(css));
 
 /* ================================================================== */
+section('8. 摘要预览与演示模式');
+
+ok('★ 列表行有摘要预览元素', /class="row-preview"/.test(radar));
+// 普通模式下浮层必须绝对定位，否则会撑开行高，破坏列表的可比较性
+ok('★ 浮层用绝对定位（不参与布局，不撑行高）',
+  /\.row-preview \{[\s\S]{0,300}position: absolute/.test(css));
+ok('★ 浮层不挡点击（pointer-events: none）',
+  /\.row-preview \{[\s\S]{0,600}pointer-events: none/.test(css));
+// 触屏没有 hover，浮层会永远挂着或闪
+ok('★ 无指针设备时不显示浮层',
+  /@media \(hover: none\) \{[\s\S]{0,120}\.row-preview \{ display: none/.test(css));
+
+// 演示模式：?preview=on 时摘要常显
+ok('★ 支持 ?preview=on 演示模式', /preview.*===.*'on'|get\('preview'\)/.test(radar));
+ok('★ 演示模式用容器类控制（不是给每行加类）',
+  /rows-pinned/.test(radar) && /\.rows-pinned \.row-item \{/.test(css));
+// 这条是踩坑后的教训：演示模式第一版用 flex + order 让摘要换行，
+// 结果要么把标题挤到 100px、要么行内留巨大空隙。改成 grid 才稳。
+ok('★ 演示模式用 grid 两行布局（flex 换行会留空隙）',
+  /\.rows-pinned \.row-item \{[\s\S]{0,200}display: grid/.test(css)
+  && /\.rows-pinned \.row-item \{[\s\S]{0,300}grid-template-rows: \d+px auto/.test(css));
+ok('★ 演示模式第一行固定高度（标题行不被摘要拉伸）',
+  /grid-template-rows: \d+px auto/.test(css));
+
+/* ================================================================== */
 console.log('\n' + '─'.repeat(60));
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 if (fail) {

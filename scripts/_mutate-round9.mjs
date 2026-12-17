@@ -56,6 +56,24 @@ const MUTATIONS = [
     find: /            <span v-if="whyOf\(it\)" class="row-why" :title="whyOf\(it\)">ⓘ<\/span>/,
     replace: '            <span></span>',
   },
+  {
+    name: 'M8 浮层改成 static（会撑开行高，破坏列表可比较性）',
+    file: 'web/src/style.css',
+    find: /\.row-preview \{\n  position: absolute;\n  left: 65px;/,
+    replace: '.row-preview {\n  position: static;\n  left: 65px;',
+  },
+  {
+    name: 'M9 浮层不设 pointer-events:none（会挡住点击）',
+    file: 'web/src/style.css',
+    find: /  pointer-events: none;\n  display: -webkit-box;\n  -webkit-line-clamp: 3;/,
+    replace: '  display: -webkit-box;\n  -webkit-line-clamp: 3;',
+  },
+  {
+    name: 'M10 演示模式去掉固定行高（标题行被摘要拉伸）',
+    file: 'web/src/style.css',
+    find: /  grid-template-rows: 34px auto;/,
+    replace: '  grid-template-rows: auto auto;',
+  },
 ];
 
 function runTests() {

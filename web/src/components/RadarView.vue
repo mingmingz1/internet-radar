@@ -128,6 +128,20 @@ function rowHeat(it) {
   return '';
 }
 
+/**
+ * 摘要浮层是否常显（不依赖 hover）。
+ *
+ * 用途有两个：
+ *   · 无指针设备（触屏）本来就没有 hover，浮层永远出不来
+ *   · 演示/录屏时想让摘要直接可见，不用一边讲一边悬停
+ * 由 URL 的 ?preview=on 控制，默认关闭。
+ */
+const previewPinned = ref(false);
+try {
+  const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+  previewPinned.value = q.get('preview') === 'on';
+} catch (e) { /* hash 里没有合法 query */ }
+
 const showExport = ref(false);
 const viewMode = ref('list');
 const collectingNow = ref(false);
@@ -777,7 +791,7 @@ onUnmounted(function () {
 
          为什么热度信号放在标题**左边**：扫读时眼睛沿左侧垂直扫描，
          分数在最左形成一条可比较的数字列，比放在标题后面更容易横向比对。 -->
-    <div v-else-if="layout === 'compact'" class="rows" role="list">
+    <div v-else-if="layout === 'compact'" class="rows" :class="{ 'rows-pinned': previewPinned }" role="list">
       <div
         v-for="(it, idx) in items"
         :key="itemKey(it)"
@@ -816,6 +830,11 @@ onUnmounted(function () {
           <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
           <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
         </span>
+
+        <!-- 摘要预览：普通模式下 hover 以浮层出现（不影响行高）；
+             演示模式（?preview=on）下由 .rows-pinned 容器改成行内第二行。
+             浮层绝对定位是为了保住固定行高——列表的可比较性靠它维持。 -->
+        <span v-if="summaryOf(it)" class="row-preview" aria-hidden="true">{{ summaryOf(it).slice(0, 160) }}</span>
 
         <!-- 动作：hover 才显形，不占常驻视觉 -->
         <span class="row-actions" @click.stop>
