@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+/**
+ * Round 9 回归验证：密集列表视图 + 演示级打磨
+ *
+ * 用法：node scripts/verify-round9.mjs
+ *
+ * 本轮要证明：
+ *   A. 列表视图是真的（不是把卡片改小），一屏能放更多条
+ *   B. 两种布局功能等价——列表不能少功能
+ *   C. 键盘导航在两种布局下都能用
+ *   D. 布局状态能持久化（刷新/分享保持）
+ *
+ * ===== 关于断言有效性（契约 6.1.1）=====
+ *   · 不写恒真断言
+ *   · 「功能等价」要逐项比对，不能只说「都有」
+ *   · 变异测试见 scripts/_mutate-round9.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.chdir(ROOT);
+
+let pass = 0;
+let fail = 0;
+const failures = [];
+function ok(name, cond, extra) {
+  if (cond) { pass++; console.log('  ✓ ' + name); }
+  else {
+    fail++;
+    failures.push(name);
+    console.log('  ✗ ' + name + (extra != null ? '  → ' + String(extra).slice(0, 300) : ''));
+  }
+}
+function section(t) { console.log('\n' + t + '\n' + '─'.repeat(60)); }
+
+const radar = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'RadarView.vue'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'web', 'src', 'style.css'), 'utf8');
+
+/* ================================================================== */
+section('1. 列表视图存在且是独立布局');
+
+ok('★ 有 compact 布局分支', /layout === 'compact'/.test(radar));
+ok('★ 列表用 .row-item 而不是复用 .card', /class="row-item"/.test(radar));
+ok('★ 列表容器 .rows 有独立样式', /^\.rows \{/m.test(css));
+// 行高必须固定且够小，否则「一屏更多条」这个目的就没达到
+const rowHeight = css.match(/\.row-item \{[\s\S]{0,400}?height:\s*(\d+)px/);
+ok('★ 行高固定且 ≤ 44px（一屏才能放 20+ 条）',
+  !!rowHeight && Number(rowHeight[1]) <= 44, rowHeight ? rowHeight[1] + 'px' : '没找到 height');
+
+// 检查 .row-item 块里是否误用了 min-height。
+// 注意：必须先剥掉注释再判断——我在那段 CSS 里写了「用 height 而不是 min-height」
+// 这句说明，直接正则匹配会命中注释里的词，产生假红（实测踩到）。
+const rowBlockRaw = (css.match(/\.row-item \{[\s\S]{0,600}?\n\}/) || [''])[0];
+const rowBlock = rowBlockRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+ok('前置：能截出 .row-item 样式块', rowBlock.length > 100, String(rowBlock.length));
+ok('★ 行高用 height 而不是 min-height（否则会被内容撑开）',
+  /height:\s*\d+px/.test(rowBlock) && !/min-height/.test(rowBlock),
+  rowBlock.slice(0, 150));
+
+/* ================================================================== */
+section('2. 两种布局功能等价');
+
+// 逐个功能点比对：列表视图必须也有
+const FEATURES = [
+  ['点开详情', /@click="openDetail\(it\)"/],
+  ['键盘 Enter 打开', /@keydown\.enter\.prevent="openDetail\(it\)"/],
+  ['键盘 Space 打开', /@keydown\.space\.prevent="openDetail\(it\)"/],
+  ['收藏', /toggleFav\(it\)/],
+  ['安装（仓库）', /askInstall\(it\)/],
+  ['打开原文', /openLink\(it\.url\)/],
+  ['复制链接', /copy\(it\.url\)/],
+  ['为什么在这里', /whyOf\(it\)/],
+  ['已安装标记', /isInstalled\(it\)/],
+  ['新条目标记', /isNewToday/],
+];
+
+const compactBlock = (function () {
+  const s = radar.indexOf('layout === \'compact\'');
+  if (s === -1) return '';
+  const e = radar.indexOf('v-else class="grid"', s);
+  return e === -1 ? radar.slice(s, s + 6000) : radar.slice(s, e);
+})();
+ok('前置：能截出列表视图模板（否则下面恒真）', compactBlock.length > 500, String(compactBlock.length));
+
+for (const [label, re] of FEATURES) {
+  ok('★ 列表视图保留「' + label + '」', re.test(compactBlock));
+}
+
+/* ================================================================== */
+section('3. 键盘导航两种布局都能用');
+
+ok('★ j/k 同时匹配卡片和列表行（原来只查 .card）',
+  /querySelectorAll\('\.card, \.row-item'\)/.test(radar));
+ok('★ Enter/d 也同时匹配两种布局',
+  /closest\('\.card, \.row-item'\)/.test(radar));
+// 反向断言：不能只查 .card 就完事
+ok('★ 没有残留「只查 .card」的键盘逻辑',
+  !/querySelectorAll\('\.card'\)/.test(radar),
+  (radar.match(/querySelectorAll\('\.card'\)/g) || []).length + ' 处');
+
+// 这条是实测抓到的真 bug：Enter 分支里 focusedCard 用了合并选择器，
+// 但算索引时仍只查 '.card'，导致列表视图下 indexOf 返回 -1、
+// 按 Enter 静默无效（界面上 kbd 提示还写着「d 详情」，用户会以为坏了）。
+ok('★ Enter/d 算索引时也用合并选择器（否则列表视图按 Enter 无效）',
+  /const rows = Array\.from\(document\.querySelectorAll\('\.card, \.row-item'\)\);\s*\n\s*const idx = rows\.indexOf\(focusedCard\)/.test(radar),
+  '没找到 Enter 分支的合并选择器');
+
+/* ================================================================== */
+section('4. 布局状态持久化');
+
+ok('★ 布局存 localStorage', /localStorage\.setItem\('radar\.layout'/.test(radar));
+ok('★ 布局支持 URL 参数（刷新/分享保持）',
+  /URLSearchParams/.test(radar) && /layout=compact/.test(radar));
+ok('★ 非法值回落到 cards（不信任外部输入）',
+  /saved === 'compact' \? 'compact' : 'cards'/.test(radar));
+
+/* ================================================================== */
+section('5. 热度列：列表视图的核心价值');
+
+ok('★ 有 rowHeat 函数', /function rowHeat\(it\)/.test(radar));
+ok('★ 仓库用星数', /it\.kind === 'repo' && it\.stars/.test(radar));
+ok('★ 文章用 HN 分数', /it\.points/.test(radar));
+ok('★ 热度列右对齐 + 等宽数字（才能横向比较）',
+  /\.row-heat \{[\s\S]{0,300}text-align: right/.test(css)
+  && /\.row-heat \{[\s\S]{0,300}font-variant-numeric: tabular-nums/.test(css));
+ok('★ 没有热度时显示占位符（保持列对齐）', /rowHeat\(it\) \|\| '—'/.test(radar));
+
+/* ================================================================== */
+section('6. 可访问性：动效和焦点');
+
+ok('★ 行入场动画尊重 reduced-motion',
+  /prefers-reduced-motion: reduce[\s\S]{0,200}\.row-item \{ animation: none/.test(css));
+ok('★ 列表行有可见焦点样式', /\.row-item:focus-visible \{/.test(css));
+// 动作按钮默认隐藏，但键盘聚焦时必须显形，否则键盘用户点不到
+ok('★ 动作按钮 hover 和 focus-within 都显形',
+  /\.row-item:hover \.row-actions,\s*\n?\.row-item:focus-within \.row-actions/.test(css));
+// 用 visibility 而不是 display，Tab 顺序才不变
+ok('★ 用 visibility 隐藏（display 会把元素移出 Tab 顺序）',
+  /\.row-actions \{[\s\S]{0,300}visibility: hidden/.test(css)
+  && !/\.row-actions \{[\s\S]{0,300}display: none/.test(css));
+ok('★ 窄屏时动作按钮常驻（触屏没有 hover）',
+  /max-width: 720px[\s\S]{0,300}\.row-actions \{ visibility: visible/.test(css));
+
+/* ================================================================== */
+section('7. 演示级细节');
+
+ok('★ 详情抽屉遮罩有毛玻璃（层次感）',
+  /\.drawer-mask \{[\s\S]{0,300}backdrop-filter/.test(css));
+ok('★ 抽屉有入场动画', /@keyframes slideLeft/.test(css));
+ok('★ 抽屉小标题不再用宽字距（那是模板味）',
+  !/\.drawer-body h4 \{[\s\S]{0,300}letter-spacing: \.06em/.test(css));
+
+/* ================================================================== */
+console.log('\n' + '─'.repeat(60));
+console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+if (fail) {
+  console.log('\n失败项：');
+  for (const f of failures) console.log('  · ' + f);
+  process.exitCode = 1;
+}

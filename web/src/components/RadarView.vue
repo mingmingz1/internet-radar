@@ -87,6 +87,47 @@ const sortMode = ref('smart');
 const onlyFav = ref(false);
 const density = ref(localStorage.getItem('radar.density') || 'normal');
 
+/**
+ * 布局：cards（卡片网格，默认）/ compact（密集单行列表）。
+ *
+ * compact 是为「3-5 分钟扫读 103 条」做的：卡片一屏 6 张，列表一屏 25-30 条。
+ * 两者功能完全等价（点开、收藏、安装、为什么在这里都在），只是密度不同。
+ *
+ * 优先读 URL 里的 ?layout=，其次 localStorage，最后默认 cards。
+ * 支持 URL 是因为「布局」是一种用户会想分享的状态（"你看这个列表视图"），
+ * 而且刷新后能保持——这比只存 localStorage 更符合 Web 习惯。
+ */
+function initialLayout() {
+  try {
+    const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+    const fromUrl = q.get('layout');
+    if (fromUrl === 'cards' || fromUrl === 'compact') return fromUrl;
+  } catch (e) { /* hash 里没有合法 query */ }
+  const saved = localStorage.getItem('radar.layout');
+  return saved === 'compact' ? 'compact' : 'cards';
+}
+const layout = ref(initialLayout());
+watch(layout, function (v) {
+  try { localStorage.setItem('radar.layout', v); } catch (e) { /* 隐私模式 */ }
+  // 同步进 URL，刷新/分享都能保持
+  try {
+    const base = location.hash.split('?')[0] || '#radar';
+    const next = v === 'compact' ? base + '?layout=compact' : base;
+    if (location.hash !== next) history.replaceState(null, '', next);
+  } catch (e) { /* 不支持 history 就只存 localStorage */ }
+});
+
+/**
+ * 列表视图左侧那一列热度数字。
+ * 仓库用星数，文章用 HN 分数——统一成一个可横向比较的量。
+ * 都没有就返回空字符串，模板显示「—」占位（保持列对齐）。
+ */
+function rowHeat(it) {
+  if (it.kind === 'repo' && it.stars) return fmtStars(it.stars);
+  if (it.points) return String(it.points);
+  return '';
+}
+
 const showExport = ref(false);
 const viewMode = ref('list');
 const collectingNow = ref(false);
@@ -473,25 +514,30 @@ function onKeydown(e) {
   }
   if (typing) return;
 
-  // j / k：在卡片间移动焦点
+  // j / k：在条目间移动焦点。
+  // 注意要同时匹配卡片和列表行——原来只查 '.card'，切到列表视图后
+  // 键盘导航整个失效（但界面上的 kbd 提示还在，用户会以为坏了）。
   if (e.key === 'j' || e.key === 'k') {
     e.preventDefault();
-    const cards = Array.from(document.querySelectorAll('.card'));
-    if (!cards.length) return;
-    const cur = document.activeElement && document.activeElement.closest('.card');
-    let idx = cards.indexOf(cur);
-    if (idx === -1) idx = e.key === 'j' ? -1 : cards.length;
+    const rows = Array.from(document.querySelectorAll('.card, .row-item'));
+    if (!rows.length) return;
+    const cur = document.activeElement && document.activeElement.closest('.card, .row-item');
+    let idx = rows.indexOf(cur);
+    if (idx === -1) idx = e.key === 'j' ? -1 : rows.length;
     idx += (e.key === 'j' ? 1 : -1);
-    idx = Math.max(0, Math.min(cards.length - 1, idx));
-    cards[idx].focus();
-    cards[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    idx = Math.max(0, Math.min(rows.length - 1, idx));
+    rows[idx].focus();
+    rows[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     return;
   }
   // Enter / d：打开当前焦点的详情
-  const focusedCard = document.activeElement && document.activeElement.closest('.card');
+  const focusedCard = document.activeElement && document.activeElement.closest('.card, .row-item');
   if ((e.key === 'Enter' || e.key === 'd') && focusedCard) {
     e.preventDefault();
-    const idx = Array.from(document.querySelectorAll('.card')).indexOf(focusedCard);
+    // 索引必须用和 j/k 相同的选择器，否则列表视图下 focusedCard 找到了、
+    // 但在 .card 列表里 indexOf 返回 -1，按 Enter 静默无效。
+    const rows = Array.from(document.querySelectorAll('.card, .row-item'));
+    const idx = rows.indexOf(focusedCard);
     if (idx !== -1 && items.value[idx]) openDetail(items.value[idx]);
     return;
   }
@@ -636,9 +682,26 @@ onUnmounted(function () {
         关注 {{ watches.length || '' }}
       </button>
 
-      <button class="chip icon-btn" :title="density === 'dense' ? '切换宽松视图' : '切换紧凑视图'" @click="density = density === 'dense' ? 'normal' : 'dense'">
-        {{ density === 'dense' ? '▤' : '▥' }}
-      </button>
+      <!-- 布局切换：卡片 ⇄ 列表。
+           原来的 ▥/▤ 只切换卡片内边距（宽松/紧凑），一屏仍然只有 6 张卡，
+           对「扫读 103 条」帮助很小。现在改成真正的布局切换：
+           列表模式一屏能放 25-30 条，功能完全等价。 -->
+      <div class="layout-switch" role="group" aria-label="切换布局">
+        <button
+          class="layout-btn"
+          :class="{ on: layout === 'cards' }"
+          :aria-pressed="layout === 'cards'"
+          title="卡片视图：看摘要"
+          @click="layout = 'cards'"
+        >▦</button>
+        <button
+          class="layout-btn"
+          :class="{ on: layout === 'compact' }"
+          :aria-pressed="layout === 'compact'"
+          title="列表视图：一屏看更多"
+          @click="layout = 'compact'"
+        >☰</button>
+      </div>
 
       <span class="badge">{{ allItems.length }} / {{ data ? data.items.length : 0 }}</span>
       <span class="kbd-hint" title="键盘快捷键">
@@ -702,6 +765,75 @@ onUnmounted(function () {
       <div class="empty-title">{{ onlyFav ? '还没有收藏任何条目' : '没有匹配的条目' }}</div>
       <div class="empty-sub">
         <button class="sm ghost" @click="resetFilters">清空筛选条件</button>
+      </div>
+    </div>
+
+    <!-- ===== 密集列表视图 =====
+         为「3-5 分钟扫读 103 条」这个真实任务做的。
+         卡片网格一屏只有 6 张，103 条要滚十几屏；单行列表一屏能放 25-30 条。
+
+         每行保留全部功能（点开详情、收藏、安装、为什么在这里、热度信号），
+         只是把它们压进一行。左起：领域色条 → 热度 → 标题 → 元信息 → 动作。
+
+         为什么热度信号放在标题**左边**：扫读时眼睛沿左侧垂直扫描，
+         分数在最左形成一条可比较的数字列，比放在标题后面更容易横向比对。 -->
+    <div v-else-if="layout === 'compact'" class="rows" role="list">
+      <div
+        v-for="(it, idx) in items"
+        :key="itemKey(it)"
+        class="row-item"
+        role="listitem"
+        tabindex="0"
+        :aria-label="titleOf(it)"
+        :style="{ '--mod-color': moduleColor(it.module), '--delay': Math.min(idx, 16) * 14 + 'ms' }"
+        @click="openDetail(it)"
+        @keydown.enter.prevent="openDetail(it)"
+        @keydown.space.prevent="openDetail(it)"
+      >
+        <!-- 热度：等宽数字，右对齐，形成可比较的一列 -->
+        <span class="row-heat" :class="{ empty: !rowHeat(it) }">{{ rowHeat(it) || '—' }}</span>
+
+        <!-- 领域色条：和卡片视图同源，扫视时靠颜色分组 -->
+        <span class="row-stripe" aria-hidden="true"></span>
+
+        <!-- 标题 + 元信息 -->
+        <span class="row-main">
+          <span class="row-title" v-html="highlight(titleOf(it))"></span>
+          <span class="row-sub">
+            <span class="row-mod">{{ moduleName(it.module) }}</span>
+            <span v-if="it.source" class="row-src">{{ it.source }}</span>
+            <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
+            <span v-if="it.isNewToday && !allNewToday" class="row-new">新</span>
+            <span v-if="isInstalled(it)" class="row-installed">已装</span>
+            <span v-if="whyOf(it)" class="row-why" :title="whyOf(it)">ⓘ</span>
+          </span>
+        </span>
+
+        <!-- 右侧次要信息：语言 / 标签 / 仓库名。
+             宽屏时填满右侧空白，避免「一行字贴左、右边全空」的失衡感。
+             窄屏自动隐藏，把宽度让给标题。 -->
+        <span class="row-side">
+          <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
+          <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
+        </span>
+
+        <!-- 动作：hover 才显形，不占常驻视觉 -->
+        <span class="row-actions" @click.stop>
+          <button
+            v-if="it.kind === 'repo'"
+            class="sm"
+            :disabled="isInstalled(it)"
+            @click="askInstall(it)"
+          >{{ isInstalled(it) ? '已装' : '安装' }}</button>
+          <button class="sm ghost" title="打开原文" @click="openLink(it.url)">↗</button>
+          <button class="sm ghost" title="复制链接" @click="copy(it.url)">⧉</button>
+          <button
+            class="fav-btn"
+            :class="{ on: fav.has(itemKey(it)) }"
+            :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'"
+            @click="toggleFav(it)"
+          >★</button>
+        </span>
       </div>
     </div>
 

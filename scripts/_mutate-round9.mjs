@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+/**
+ * Round 9 变异测试（契约 6.2）
+ *
+ * 每组变异都要先断言真的落盘（契约 6.2.1），
+ * 并确认变异点可达（契约 6.2.3）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+process.chdir(ROOT);
+
+const MUTATIONS = [
+  {
+    name: 'M1 列表视图删掉收藏功能（功能不等价）',
+    file: 'web/src/components/RadarView.vue',
+    find: /          <button\n            class="fav-btn"\n            :class="\{ on: fav\.has\(itemKey\(it\)\) \}"\n            :title="fav\.has\(itemKey\(it\)\) \? '取消收藏' : '加入收藏'"\n            @click="toggleFav\(it\)"\n          >★<\/button>/,
+    replace: '          <span></span>',
+  },
+  {
+    name: 'M2 行高改成 min-height（会被内容撑开，一屏放不下几条）',
+    file: 'web/src/style.css',
+    find: /  height: 40px;\n  border-bottom: 1px solid var\(--line-soft\);/,
+    replace: '  min-height: 40px;\n  border-bottom: 1px solid var(--line-soft);',
+  },
+  {
+    name: 'M3 j/k 只查 .card（列表视图键盘导航失效）',
+    file: 'web/src/components/RadarView.vue',
+    find: /    const rows = Array\.from\(document\.querySelectorAll\('\.card, \.row-item'\)\);\n    if \(!rows\.length\) return;/,
+    replace: "    const rows = Array.from(document.querySelectorAll('.card'));\n    if (!rows.length) return;",
+  },
+  {
+    name: 'M4 Enter 算索引只查 .card（列表视图按 Enter 无效）',
+    file: 'web/src/components/RadarView.vue',
+    find: /    const rows = Array\.from\(document\.querySelectorAll\('\.card, \.row-item'\)\);\n    const idx = rows\.indexOf\(focusedCard\);/,
+    replace: "    const rows = Array.from(document.querySelectorAll('.card'));\n    const idx = rows.indexOf(focusedCard);",
+  },
+  {
+    name: 'M5 动作按钮用 display:none 隐藏（移出 Tab 顺序，键盘点不到）',
+    file: 'web/src/style.css',
+    find: /  visibility: hidden;\n  opacity: 0;\n  transition: opacity \.12s var\(--ease\);/,
+    replace: '  display: none;\n  opacity: 0;\n  transition: opacity .12s var(--ease);',
+  },
+  {
+    name: 'M6 热度列不右对齐（失去横向可比性）',
+    file: 'web/src/style.css',
+    find: /\.row-heat \{\n  flex: 0 0 52px;\n  width: 52px;\n  text-align: right;/,
+    replace: '.row-heat {\n  flex: 0 0 52px;\n  width: 52px;\n  text-align: left;',
+  },
+  {
+    name: 'M7 列表视图删掉「为什么在这里」',
+    file: 'web/src/components/RadarView.vue',
+    find: /            <span v-if="whyOf\(it\)" class="row-why" :title="whyOf\(it\)">ⓘ<\/span>/,
+    replace: '            <span></span>',
+  },
+];
+
+function runTests() {
+  const r = spawnSync(process.execPath, ['scripts/verify-round9.mjs'], {
+    encoding: 'utf8', timeout: 120000,
+  });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const m = out.match(/通过 (\d+) 项，失败 (\d+) 项/);
+  return m ? { pass: Number(m[1]), fail: Number(m[2]) } : { pass: -1, fail: -1 };
+}
+
+let caught = 0, survived = 0, skipped = 0;
+
+for (const mut of MUTATIONS) {
+  const abs = path.join(ROOT, mut.file);
+  const original = fs.readFileSync(abs, 'utf8');
+
+  if (!mut.find.test(original)) {
+    console.log('⚠ 锚点没匹配上，跳过：' + mut.name);
+    skipped++;
+    continue;
+  }
+  const mutated = original.replace(mut.find, mut.replace);
+  if (mutated === original) {
+    console.log('⚠ 变异未改变内容，跳过：' + mut.name);
+    skipped++;
+    continue;
+  }
+
+  fs.writeFileSync(abs, mutated, 'utf8');
+  // 契约 6.2.1：落盘二次确认
+  if (fs.readFileSync(abs, 'utf8') === original) {
+    console.log('⚠ 落盘校验失败，跳过：' + mut.name);
+    fs.writeFileSync(abs, original, 'utf8');
+    skipped++;
+    continue;
+  }
+
+  const res = runTests();
+  fs.writeFileSync(abs, original, 'utf8');
+
+  if (fs.readFileSync(abs, 'utf8') !== original) {
+    console.log('✗ 还原失败！请手动检查 ' + mut.file);
+    process.exitCode = 1;
+    break;
+  }
+
+  if (res.fail > 0) {
+    caught++;
+    console.log('✓ 被抓  ' + mut.name + '  → 失败 ' + res.fail + ' 项');
+  } else if (res.pass < 0) {
+    console.log('⚠ 测试没跑出结果，跳过：' + mut.name);
+    skipped++;
+  } else {
+    survived++;
+    console.log('✗ 存活  ' + mut.name + '  → 测试全绿（断言没有判别力）');
+  }
+}
+
+console.log('\n' + '─'.repeat(60));
+console.log('变异测试：被抓 ' + caught + ' 组，存活 ' + survived + ' 组，跳过 ' + skipped + ' 组');
+if (survived > 0) process.exitCode = 1;

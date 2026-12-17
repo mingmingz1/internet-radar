@@ -360,6 +360,212 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
 }
 .chip.on:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
 
+/* ===== 密集列表视图（Round 9）=====
+ *
+ * 为「3-5 分钟扫读 103 条」做的。卡片网格一屏 6 张，103 条要滚十几屏；
+ * 单行列表一屏 25-30 条。
+ *
+ * 设计要点：
+ *   · 热度数字单独一列并右对齐 —— 眼睛沿左侧垂直扫描时，
+ *     分数形成一条可横向比较的数字列，这是列表视图最大的价值。
+ *   · 领域色条 3px 常驻 —— 靠颜色分组比读文字快。
+ *   · 动作按钮默认隐藏，hover / focus-within 才显形 —— 不占常驻视觉，
+ *     但键盘用户 Tab 到这一行时也会出现（不是只给鼠标的交互）。
+ *   · 每行 34px 高，一屏约 25 行。
+ */
+.rows {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 0;
+  /* 固定行高是列表视图的核心：一屏放多少条完全由它决定。
+     用 height 而不是 min-height —— 内容已经用 nowrap + ellipsis 约束住，
+     不需要靠内容撑高，用 min-height 反而会被意外的行高撑开。 */
+  height: 40px;
+  border-bottom: 1px solid var(--line-soft);
+  cursor: pointer;
+  position: relative;
+  transition: background-color .12s var(--ease);
+  animation: row-in .22s var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+  overflow: hidden;
+}
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+.row-item:last-child { border-bottom: none; }
+.row-item:hover { background: var(--panel-2); }
+.row-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+
+/* 热度列：等宽数字右对齐，形成可比较的列 */
+.row-heat {
+  flex: 0 0 52px;
+  width: 52px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 620;
+  color: var(--amber-ink);
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.row-heat.empty { color: var(--line-strong); font-weight: 400; }
+
+/* 领域色条：常驻，扫视时靠颜色分组 */
+.row-stripe {
+  flex: 0 0 3px;
+  width: 3px;
+  align-self: stretch;
+  background: var(--mod-color, var(--line-strong));
+  border-radius: 2px;
+  margin: 9px 0;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px 0;
+  overflow: hidden;
+}
+.row-title {
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--ink);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -.005em;
+}
+.row-item:hover .row-title { color: var(--accent-ink); }
+.row-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--ink-4);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.row-mod { color: var(--ink-3); font-weight: 500; }
+.row-src { color: var(--ink-4); }
+.row-new {
+  color: var(--amber-ink);
+  background: var(--amber-soft);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.row-installed {
+  color: var(--ok);
+  background: var(--ok-soft);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.row-why {
+  color: var(--ink-4);
+  cursor: help;
+  font-size: 11px;
+}
+
+/* 右侧信息区：把宽度用起来，避免「一行字贴左边、右边全空」的失衡感。
+   显示语言 / 标签这类次要元信息，宽屏时才出现（窄屏让位给标题）。 */
+.row-side {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 10.5px;
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+.row-side .tag {
+  font-size: 10px;
+  padding: 0 5px;
+  background: var(--bg-sunk);
+  border-radius: 4px;
+  color: var(--ink-4);
+}
+@media (max-width: 1100px) {
+  .row-side { display: none; }
+}
+
+/* 动作：默认隐藏，hover / 键盘聚焦时显形。
+   用 visibility 而不是 display，保证 Tab 顺序不变、屏幕阅读器仍能读到。 */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .12s var(--ease);
+}
+.row-item:hover .row-actions,
+.row-item:focus-within .row-actions {
+  visibility: visible;
+  opacity: 1;
+}
+.row-actions button { padding: 2px 7px; font-size: 11px; }
+
+/* 布局切换按钮组 */
+.layout-switch {
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  background: var(--bg-sunk);
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+}
+.layout-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--ink-4);
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 5px;
+  transition: background-color .14s var(--ease), color .14s var(--ease);
+}
+.layout-btn:hover:not(:disabled) { color: var(--ink-2); background: rgba(255,255,255,.7); box-shadow: none; }
+.layout-btn.on {
+  color: var(--accent-ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+/* 窄屏时列表退化成两行（标题一行、元信息一行），动作按钮常驻显示 */
+@media (max-width: 720px) {
+  .row-heat { flex-basis: 44px; width: 44px; }
+  .row-actions { visibility: visible; opacity: 1; }
+}
+
+/* 尊重「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .row-item { animation: none; }
+}
+
 /* ===== 卡片网格 ===== */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
 
@@ -568,10 +774,14 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   position: fixed;
   inset: 0;
   background: rgba(32, 42, 48, .28);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 900;
   display: flex;
   justify-content: flex-end;
+  animation: fadeIn .16s var(--ease);
 }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .drawer {
   width: 100%;
   max-width: 580px;
@@ -583,19 +793,36 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: -8px 0 32px rgba(32, 42, 48, .08);
-  animation: slideLeft .22s var(--ease);
+  box-shadow: var(--shadow-xl);
+  animation: slideLeft .24s var(--ease-out);
 }
-@keyframes slideLeft { from { transform: translateX(24px); opacity: .5; } to { transform: translateX(0); opacity: 1; } }
+@keyframes slideLeft {
+  from { transform: translateX(28px); opacity: .6; }
+  to { transform: translateX(0); opacity: 1; }
+}
 .drawer-head { display: flex; align-items: center; gap: 8px; }
-.drawer-title { margin: 4px 0 0; font-size: 19px; line-height: 1.45; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+.drawer-title { margin: 4px 0 0; font-size: 19px; line-height: 1.45; font-weight: 640; color: var(--ink); letter-spacing: -.015em; }
 .drawer-subtitle { margin: 0; color: var(--ink-4); font-size: 13px; font-style: italic; }
+/* 小标题：原来用 letter-spacing .06em 的宽字距小灰字，
+   那是「追踪大写标题」的模板味。改成正常的字号层级 + 主色短线，
+   靠字号和位置分组，不靠字距。 */
 .drawer-body h4 {
-  margin: 0 0 6px;
-  font-size: 11.5px;
-  color: var(--ink-4);
-  font-weight: 550;
-  letter-spacing: .06em;
+  margin: 0 0 7px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-weight: 620;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.drawer-body h4::before {
+  content: '';
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: .5;
+  flex-shrink: 0;
 }
 .drawer-body p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.78; }
 .drawer-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 16px; flex-wrap: wrap; }
