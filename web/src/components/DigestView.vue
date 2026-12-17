@@ -36,6 +36,20 @@ const statsLine = computed(function () {
   return '共 ' + (s.total || 0) + ' 条 · 开源 ' + (s.repos || 0) + ' · 资讯 ' + (s.articles || 0);
 });
 
+/**
+ * why 文案里是否已经提到来源名。
+ *
+ * 后端 whyOf() 经常产出「来自 Hacker News。」这种句子，
+ * 下面元信息行又挂一个「Hacker News」标签，同一条信息说了两遍。
+ * 这里做去重：why 里提到了就不再单独显示来源。
+ */
+function whyHasSource(it) {
+  const why = String((it && it.why) || '');
+  const src = String((it && it.source) || '').trim();
+  if (!why || !src) return false;
+  return why.indexOf(src) !== -1;
+}
+
 function fmtDate(d) {
   if (!d) return '';
   const parts = String(d).split('-');
@@ -198,9 +212,15 @@ defineExpose({ loadIndex });
             <div class="dg-sec-head" :style="{ borderLeftColor: moduleColor(sec.domain) }">
               <h3>{{ sec.title }}</h3>
               <span class="dg-sec-count">{{ sec.count }} 条</span>
-              <span v-if="sec.items.length < sec.count" class="dg-sec-more">
-                展示前 {{ sec.items.length }} 条
-              </span>
+              <!-- 「展示前 N 条」原来是个死胡同：告诉用户还有 11 条没显示，
+                   却不给任何查看入口。现在补一个跳转，带领域筛选去雷达页。
+                   这是评审指出的问题——日报每节只给 5 条，用户想看全就没有路。 -->
+              <a
+                v-if="sec.items.length < sec.count"
+                class="dg-sec-more"
+                :href="'#radar?module=' + encodeURIComponent(sec.domain)"
+                :title="'去雷达页看全部 ' + sec.count + ' 条'"
+              >还有 {{ sec.count - sec.items.length }} 条 →</a>
             </div>
             <ol class="dg-items">
               <li v-for="(it, i) in sec.items" :key="(it.id || it.url || i)" class="dg-item">
@@ -217,8 +237,11 @@ defineExpose({ loadIndex });
                   <span v-else-if="it.kind !== 'repo' && it.points" class="dg-item-num">{{ it.points }} 分</span>
                 </div>
                 <div v-if="it.why" class="dg-item-why">{{ it.why }}</div>
+                <!-- 元信息行：来源名在 why 里已经出现过就不再重复。
+                     实测日报里大量条目 why 是「来自 Hacker News」，
+                     下面又挂一个「Hacker News」标签，同一信息说了两遍。 -->
                 <div class="dg-item-meta">
-                  <span v-if="it.source">{{ it.source }}</span>
+                  <span v-if="it.source && !whyHasSource(it)">{{ it.source }}</span>
                   <span v-for="(s, si) in (it.signals || [])" :key="si" class="dg-signal">{{ s }}</span>
                 </div>
               </li>
@@ -298,7 +321,18 @@ defineExpose({ loadIndex });
 }
 .dg-sec-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 .dg-sec-count { font-size: 11.5px; color: var(--ink-4); font-family: var(--font-mono); }
-.dg-sec-more { font-size: 11px; color: var(--ink-4); }
+.dg-sec-more {
+  font-size: 11px;
+  color: var(--ink-4);
+  text-decoration: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  transition: background-color .14s var(--ease), color .14s var(--ease);
+}
+.dg-sec-more:hover {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
 
 .dg-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .dg-item {

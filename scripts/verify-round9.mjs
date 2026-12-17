@@ -216,6 +216,38 @@ ok('★ autoOpen 的 watch 也要在 detail 之后',
   watchIdx > detailIdx, 'watch 在 ' + watchIdx + '，detail 在 ' + detailIdx);
 
 /* ================================================================== */
+section('11. 日报 → 雷达页 的跳转链路');
+
+const digestVue = fs.readFileSync(path.join(ROOT, 'web', 'src', 'components', 'DigestView.vue'), 'utf8');
+
+// 评审指出的死胡同：日报每节只展示 5 条，告诉用户「还有 11 条」却不给入口。
+ok('★ 「还有 N 条」是可点链接（不是死胡同）',
+  /class="dg-sec-more"[\s\S]{0,300}<a|:href="'#radar\?module='/.test(digestVue)
+  && /:href="'#radar\?module='/.test(digestVue),
+  '没找到跳转链接');
+ok('★ 跳转带上领域参数', /'#radar\?module=' \+ encodeURIComponent\(sec\.domain\)/.test(digestVue));
+
+// 雷达页要能读这个参数，否则跳过去还是全量列表，等于没筛。
+//
+// 断言必须锁住「函数被真正调用」，只检查函数存在是不够的——
+// 变异测试抓到过：把 `ref(initialModules())` 改回 `ref([])` 时，
+// initialModules 函数本身还在，只查存在性的断言照样通过（假绿）。
+ok('★ 雷达页能读 ?module= 预选领域',
+  /function initialModules\(\)/.test(radar) && /q\.get\('module'\)/.test(radar)
+  && /const activeModules = ref\(initialModules\(\)\)/.test(radar),
+  '函数存在但没被 activeModules 调用');
+
+// 元信息重复：why 里写了来源名，下面又挂一个来源标签
+ok('★ why 已含来源名时不再重复显示来源',
+  /function whyHasSource\(it\)/.test(digestVue) && /!whyHasSource\(it\)/.test(digestVue));
+
+// 右侧标签和领域名/语言重复（实测 AI 领域出现「AI MCP」）
+ok('★ 列表右侧标签去掉和领域名重复的',
+  /function sideTags\(it\)/.test(radar) && /t === mod/.test(radar));
+ok('★ 列表右侧标签去掉和语言重复的',
+  /t === lang/.test(radar));
+
+/* ================================================================== */
 console.log('\n' + '─'.repeat(60));
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 if (fail) {

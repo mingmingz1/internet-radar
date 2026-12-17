@@ -92,6 +92,24 @@ const MUTATIONS = [
     find: /<div v-if="hasStats\(detail\)" class="drawer-stats">/,
     replace: '<div class="drawer-stats">',
   },
+  {
+    name: 'M14 日报「还有 N 条」退回死胡同（只显示文字不给入口）',
+    file: 'web/src/components/DigestView.vue',
+    find: /<a\n                v-if="sec\.items\.length < sec\.count"\n                class="dg-sec-more"\n                :href="'#radar\?module=' \+ encodeURIComponent\(sec\.domain\)"[\s\S]{0,200}?<\/a>/,
+    replace: '<span v-if="sec.items.length < sec.count" class="dg-sec-more">还有 {{ sec.count - sec.items.length }} 条</span>',
+  },
+  {
+    name: 'M15 雷达页不读 ?module=（跳转过来不筛选）',
+    file: 'web/src/components/RadarView.vue',
+    find: /const activeModules = ref\(initialModules\(\)\);/,
+    replace: 'const activeModules = ref([]);',
+  },
+  {
+    name: 'M16 why 含来源时仍重复显示（同一信息说两遍）',
+    file: 'web/src/components/DigestView.vue',
+    find: /<span v-if="it\.source && !whyHasSource\(it\)">/,
+    replace: '<span v-if="it.source">',
+  },
 ];
 
 function runTests() {

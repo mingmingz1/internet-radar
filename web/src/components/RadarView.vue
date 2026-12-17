@@ -82,7 +82,19 @@ async function clearHistory() {
   searchHistory.value = [];
 }
 const kindFilter = ref('all');
-const activeModules = ref([]);
+/**
+ * 领域筛选。支持 `#radar?module=ai` 预选——
+ * 日报页每节只展示 5 条，点「还有 N 条 →」跳过来时要直接筛好，
+ * 否则用户还得自己再点一次领域胶囊。
+ */
+function initialModules() {
+  try {
+    const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+    const m = q.get('module');
+    return m ? [m] : [];
+  } catch (e) { return []; }
+}
+const activeModules = ref(initialModules());
 const sortMode = ref('smart');
 const onlyFav = ref(false);
 const density = ref(localStorage.getItem('radar.density') || 'normal');
@@ -132,6 +144,31 @@ function rowHeat(it) {
 function hasStats(it) {
   if (!it) return false;
   return !!(it.stars || it.forks || it.points || it.comments || it.source);
+}
+
+/**
+ * 列表右侧显示的标签。
+ *
+ * 去掉和领域名重复的标签——实测 AI 领域的条目会出现「AI MCP」「AI 开源」，
+ * 左边 row-sub 已经写了「AI 前沿」，右边再挂一个「AI」是同一信息说两遍。
+ * 同时去掉和语言重复的标签（Python 语言 + Python 标签）。
+ */
+function sideTags(it) {
+  const mod = String(it.module || '');
+  const lang = String(it.language || '');
+  const seen = new Set();
+  const out = [];
+  for (const raw of (it.tags || [])) {
+    const t = String(raw || '').trim();
+    if (!t || seen.has(t)) continue;
+    if (t === lang) continue;                 // 和语言列重复
+    if (t === mod) continue;                  // 和领域 id 重复
+    if (mod && t.toLowerCase() === mod.toLowerCase()) continue;
+    seen.add(t);
+    out.push(t);
+    if (out.length >= 2) break;
+  }
+  return out;
 }
 
 /**
@@ -865,12 +902,12 @@ onUnmounted(function () {
           </span>
         </span>
 
-        <!-- 右侧次要信息：语言 / 标签 / 仓库名。
+        <!-- 右侧次要信息：语言 / 标签。
              宽屏时填满右侧空白，避免「一行字贴左、右边全空」的失衡感。
              窄屏自动隐藏，把宽度让给标题。 -->
         <span class="row-side">
           <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
-          <span v-for="t in (it.tags || []).slice(0, 2)" :key="t" class="tag">{{ t }}</span>
+          <span v-for="t in sideTags(it)" :key="t" class="tag">{{ t }}</span>
         </span>
 
         <!-- 摘要预览：普通模式下 hover 以浮层出现（不影响行高）；
