@@ -178,6 +178,44 @@ ok('★ 演示模式第一行固定高度（标题行不被摘要拉伸）',
   /grid-template-rows: \d+px auto/.test(css));
 
 /* ================================================================== */
+section('9. 详情抽屉');
+
+ok('★ 抽屉有领域色带（和卡片/列表同源）',
+  /\.drawer \{[\s\S]{0,300}border-left: 4px solid var\(--mod-color/.test(css));
+ok('★ 标题可点开原文（详情里最常做的动作）',
+  /class="drawer-title"[\s\S]{0,200}<a :href="detail\.url"/.test(radar));
+ok('★ 热度信号提到正文上面', /class="drawer-stats"/.test(radar));
+// 没有热度数据时整条不渲染，否则会留一条空白横线
+ok('★ 没有热度数据时不渲染热度条（避免空白横线）',
+  /v-if="hasStats\(detail\)"/.test(radar));
+ok('★ 时间做了格式化（不显示 ISO 原串）',
+  /function fmtTime\(v\)/.test(radar) && /fmtTime\(detail\.publishedAt\)/.test(radar));
+ok('★ 动作区不再被 margin-top:auto 推到底部（内容少时中间不留空白）',
+  !/\.drawer-actions \{[\s\S]{0,200}margin-top: auto/.test(css));
+
+/* ================================================================== */
+section('10. hash 路由不能被 query 参数打乱');
+
+const app = fs.readFileSync(path.join(ROOT, 'web', 'src', 'App.vue'), 'utf8');
+// 这条是实测踩到的：加了 ?layout=compact 之后 tabFromHash 拿整段 hash 比对
+// VALID_TABS 不匹配，跳回默认页，参数等于白加。
+ok('★ tabFromHash 先切掉 query 再比对',
+  /split\('\?'\)\[0\]/.test(app),
+  'tabFromHash 没处理 query');
+
+// 这条是更严重的：watch(items) 放在 items 定义之前 → TDZ → 整个组件白屏。
+// 白屏不会在控制台显眼处报错，只能靠断言守住声明顺序。
+const watchIdx = radar.indexOf('watch(items,');
+const itemsIdx = radar.indexOf('const items = computed(');
+ok('前置：能找到 watch(items) 和 items 定义', watchIdx > 0 && itemsIdx > 0);
+ok('★ watch(items) 必须在 items 定义之后（否则 TDZ 白屏）',
+  watchIdx > itemsIdx,
+  'watch 在 ' + watchIdx + '，items 在 ' + itemsIdx);
+const detailIdx = radar.indexOf('const detail = ref(null)');
+ok('★ autoOpen 的 watch 也要在 detail 之后',
+  watchIdx > detailIdx, 'watch 在 ' + watchIdx + '，detail 在 ' + detailIdx);
+
+/* ================================================================== */
 console.log('\n' + '─'.repeat(60));
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 if (fail) {

@@ -74,6 +74,24 @@ const MUTATIONS = [
     find: /  grid-template-rows: 34px auto;/,
     replace: '  grid-template-rows: auto auto;',
   },
+  {
+    name: 'M11 tabFromHash 不切 query（带参数进来跳回默认页）',
+    file: 'web/src/App.vue',
+    find: /  const h = \(location\.hash \|\| ''\)\.replace\(\/\^#\\\/\?\/, ''\)\.split\('\?'\)\[0\];/,
+    replace: "  const h = (location.hash || '').replace(/^#\\/?/, '');",
+  },
+  {
+    name: 'M12 时间不格式化（显示 ISO 原串）',
+    file: 'web/src/components/RadarView.vue',
+    find: /\{\{ fmtTime\(detail\.publishedAt\) \}\}/,
+    replace: '{{ detail.publishedAt }}',
+  },
+  {
+    name: 'M13 热度条无条件渲染（没数据时留空白横线）',
+    file: 'web/src/components/RadarView.vue',
+    find: /<div v-if="hasStats\(detail\)" class="drawer-stats">/,
+    replace: '<div class="drawer-stats">',
+  },
 ];
 
 function runTests() {

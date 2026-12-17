@@ -876,7 +876,8 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   max-width: 580px;
   height: 100%;
   background: var(--surface);
-  border-left: 1px solid var(--line);
+  /* 左侧领域色带：和卡片、列表行同源，打开详情就知道属于哪个领域 */
+  border-left: 4px solid var(--mod-color, var(--line));
   padding: 22px 28px 26px;
   overflow-y: auto;
   display: flex;
@@ -889,9 +890,42 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   from { transform: translateX(28px); opacity: .6; }
   to { transform: translateX(0); opacity: 1; }
 }
-.drawer-head { display: flex; align-items: center; gap: 8px; }
+.drawer-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 标题可点：详情里最常做的动作是「去看原文」，不该让用户滚到底部找按钮 */
 .drawer-title { margin: 4px 0 0; font-size: 19px; line-height: 1.45; font-weight: 640; color: var(--ink); letter-spacing: -.015em; }
+.drawer-title a { color: inherit; text-decoration: none; }
+.drawer-title a:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
 .drawer-subtitle { margin: 0; color: var(--ink-4); font-size: 13px; font-style: italic; }
+
+/* 热度条：详情页的第一眼信息。
+   用户打开详情是为了决定「读不读」，星数/分数/讨论数就是依据，
+   所以放在标题下面、正文上面，而不是埋在 kv 列表里。 */
+.drawer-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.dstat { display: inline-flex; align-items: baseline; gap: 4px; }
+.dstat b {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+.dstat i { font-style: normal; font-size: 11px; color: var(--ink-4); }
+.dsrc {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink-4);
+  padding: 2px 8px;
+  background: var(--bg-sunk);
+  border-radius: 5px;
+}
 /* 小标题：原来用 letter-spacing .06em 的宽字距小灰字，
    那是「追踪大写标题」的模板味。改成正常的字号层级 + 主色短线，
    靠字号和位置分组，不靠字距。 */
@@ -914,8 +948,18 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   flex-shrink: 0;
 }
 .drawer-body p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.78; }
-.drawer-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 16px; flex-wrap: wrap; }
-.drawer-hint { font-size: 11.5px; color: #a4aeb2; text-align: center; padding-top: 4px; }
+/* 动作区：不再用 margin-top:auto 把它推到视口底部。
+   原来内容少的条目（摘要只有一句话）会在中间留一大片空白，
+   像加载失败的页面。现在动作区紧跟内容，底部留白由抽屉自身承担。 */
+.drawer-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 18px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+.drawer-hint { font-size: 11.5px; color: #a4aeb2; text-align: center; padding-top: 8px; margin-bottom: auto; }
 .drawer a { color: var(--accent); text-decoration: none; word-break: break-all; }
 .drawer a:hover { text-decoration: underline; }
 

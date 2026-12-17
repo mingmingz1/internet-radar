@@ -128,6 +128,24 @@ function rowHeat(it) {
   return '';
 }
 
+/** 详情页有没有任何热度信号可显示（没有就整条不渲染，避免留白横线） */
+function hasStats(it) {
+  if (!it) return false;
+  return !!(it.stars || it.forks || it.points || it.comments || it.source);
+}
+
+/**
+ * 时间格式化：ISO 原串（2026-12-15T07:37:45.000Z）直接显示给用户没有意义。
+ * 转成本地时间「12-15 15:37」。解析失败就原样返回，不吞掉数据。
+ */
+function fmtTime(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  const p = function (n) { return String(n).padStart(2, '0'); };
+  return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
 /**
  * 摘要浮层是否常显（不依赖 hover）。
  *
@@ -141,6 +159,24 @@ try {
   const q = new URLSearchParams((location.hash.split('?')[1]) || '');
   previewPinned.value = q.get('preview') === 'on';
 } catch (e) { /* hash 里没有合法 query */ }
+
+/**
+ * ?open=1 时自动打开第一条的详情。
+ *
+ * 用途是演示和截图验证——详情抽屉只有点开才看得到，
+ * 无头浏览器没法点，加个开关就能直接截到抽屉的样子。
+ * 对真实用户无害：不带这个参数就完全没影响。
+ *
+ * 注意：watch 必须放在 items 定义**之后**。第一版放在前面，
+ * 触发 TDZ（Cannot access 'items' before initialization），
+ * 整个组件挂掉、页面全白——这种错误不会报在控制台显眼处，只会白屏。
+ */
+const autoOpen = (function () {
+  try {
+    const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+    return q.get('open') === '1';
+  } catch (e) { return false; }
+})();
 
 const showExport = ref(false);
 const viewMode = ref('list');
@@ -270,6 +306,12 @@ const allItems = computed(function () {
 const items = computed(function () {
   return allItems.value.slice(0, renderLimit.value);
 });
+
+// ?open=1 时自动打开第一条详情（演示/截图用）。
+// 必须放在 items 定义之后——放前面会触发 TDZ，整个组件白屏。
+watch(items, function (v) {
+  if (autoOpen && !detail.value && v && v.length) detail.value = v[0];
+}, { once: true });
 
 // 整期几乎全是新条目时，「新」标签就没有信息量了，隐藏掉
 const allNewToday = computed(function () {
@@ -958,33 +1000,56 @@ onUnmounted(function () {
     </div>
 
     <div v-if="detail" class="drawer-mask" @click.self="detail = null">
-      <aside class="drawer">
+      <!-- 抽屉左侧加领域色带：和卡片、列表行同源。
+           打开详情时能立刻知道「这条属于哪个领域」，不用回看上面的徽章。 -->
+      <aside class="drawer" :style="{ '--mod-color': moduleColor(detail.module) }">
         <header class="drawer-head">
-          <span class="mod-badge" :style="{ borderLeftColor: moduleColor(detail.module) }">
+          <span class="mod-badge">
             {{ moduleIcon(detail.module) }} {{ moduleName(detail.module) }}
           </span>
           <span class="badge" :class="detail.kind === 'repo' ? 'ok' : ''">{{ detail.kind === 'repo' ? '开源项目' : '文章' }}</span>
+          <span v-if="detail.isNewToday" class="badge warn">今日新增</span>
           <span class="spacer-sm"></span>
           <button class="fav-btn" :class="{ on: fav.has(itemKey(detail)) }" @click="toggleFav(detail)">★</button>
           <button class="sm ghost" @click="detail = null">✕</button>
         </header>
 
-        <h2 class="drawer-title" v-html="highlight(titleOf(detail))"></h2>
+        <!-- 标题可直接点击打开原文：详情里最常做的动作就是「去看原文」，
+             不该要求用户先滚到底部找按钮。 -->
+        <h2 class="drawer-title">
+          <a :href="detail.url" target="_blank" rel="noopener noreferrer" v-html="highlight(titleOf(detail))"></a>
+        </h2>
         <p v-if="detail.titleZh && detail.title !== detail.titleZh" class="drawer-subtitle">{{ detail.title }}</p>
+
+        <!-- 热度条：只在有数据时渲染。这条内容若没有星数/分数/讨论数，
+             整条不出现——否则会留一条空白横线，比没有还难看。 -->
+        <div v-if="hasStats(detail)" class="drawer-stats">
+          <span v-if="detail.kind === 'repo' && detail.stars" class="dstat">
+            <b>{{ fmtStars(detail.stars) }}</b><i>星</i>
+          </span>
+          <span v-if="detail.kind === 'repo' && detail.forks" class="dstat">
+            <b>{{ fmtStars(detail.forks) }}</b><i>fork</i>
+          </span>
+          <span v-if="detail.points" class="dstat">
+            <b>{{ detail.points }}</b><i>分</i>
+          </span>
+          <span v-if="detail.comments" class="dstat">
+            <b>{{ detail.comments }}</b><i>讨论</i>
+          </span>
+          <span v-if="detail.source" class="dsrc">{{ detail.source }}</span>
+        </div>
 
         <dl class="kv">
           <template v-if="detail.kind === 'repo'">
             <dt>仓库</dt><dd>{{ detail.fullName }}</dd>
-            <dt>星数</dt><dd>{{ detail.stars }} ★ · {{ detail.forks || 0 }} fork</dd>
             <dt>语言</dt><dd>{{ detail.language || '—' }}</dd>
             <dt v-if="detail.license">许可</dt><dd v-if="detail.license">{{ detail.license }}</dd>
             <dt v-if="detail.homepage">主页</dt>
             <dd v-if="detail.homepage"><a :href="detail.homepage" target="_blank" rel="noopener">{{ detail.homepage }}</a></dd>
           </template>
           <template v-else>
-            <dt>来源</dt><dd>{{ detail.source || '—' }}</dd>
-            <dt v-if="detail.publishedAt">时间</dt><dd v-if="detail.publishedAt">{{ detail.publishedAt }}</dd>
-            <dt v-if="detail.points">热度</dt><dd v-if="detail.points">{{ detail.points }} 分</dd>
+            <dt v-if="detail.publishedAt">时间</dt>
+            <dd v-if="detail.publishedAt">{{ fmtTime(detail.publishedAt) }}</dd>
           </template>
           <dt>链接</dt>
           <dd><a :href="detail.url" target="_blank" rel="noopener">{{ detail.url }}</a></dd>

@@ -10,8 +10,15 @@ import SettingsView from './components/SettingsView.vue';
 import MediaView from './components/MediaView.vue';
 
 const VALID_TABS = ['radar', 'digest', 'media', 'installed', 'jobs', 'settings'];
+/**
+ * 从 hash 里取页签名。
+ *
+ * 必须先把 query 部分切掉：雷达页支持 `#radar?layout=compact&preview=on`
+ * 这类参数，直接拿整段 hash 去比对 VALID_TABS 会不匹配，
+ * 导致「带参数进来就跳回默认页」——参数白加了。
+ */
 function tabFromHash() {
-  const h = (location.hash || '').replace(/^#\/?/, '');
+  const h = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
   return VALID_TABS.indexOf(h) !== -1 ? h : 'radar';
 }
 const tab = ref(tabFromHash());
