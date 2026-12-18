@@ -22,7 +22,8 @@ import {
   listFavorites, addFavorite, removeFavorite,
   listSearches, recordSearch, clearSearches, topSearches,
   listWatches, addWatch, removeWatch, matchWatches,
-  listWishes, addWish, removeWish
+  listWishes, addWish, removeWish,
+  listReads, markRead, unmarkRead, clearReads, readStatsOf
 } from './lib/user.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import {
@@ -1756,6 +1757,31 @@ const server = http.createServer(async function (req, res) {
         if (method === 'DELETE') {
           const kind = url.searchParams.get('kind') || '';
           return sendJSON(res, 200, removeWish(kind));
+        }
+      }
+      /* ---------- 已读记录 ---------- */
+      // GET    /api/reads            → { reads: {key: 时间戳}, total }
+      // POST   /api/reads            → { items:[{url|fullName|title}] } 标记已读
+      // DELETE /api/reads            → ?key=x 取消单条；不带 key 则清空全部
+      //
+      // 为什么存在：这是每天早晚各开一次的工具，用户最想知道的是
+      // 「上次之后来了什么新的」。没有已读态时，103 条每次都从头看一遍。
+      if (p === '/api/reads') {
+        if (method === 'GET') {
+          const reads = listReads();
+          return sendJSON(res, 200, { reads: reads, total: Object.keys(reads).length });
+        }
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          // 支持 {items:[...]} 批量，也支持单条对象直接传
+          const items = Array.isArray(body.items) ? body.items : [body];
+          try { return sendJSON(res, 200, markRead(items)); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_ARGUMENT'); }
+        }
+        if (method === 'DELETE') {
+          const key = url.searchParams.get('key') || '';
+          if (!key) return sendJSON(res, 200, clearReads());
+          return sendJSON(res, 200, unmarkRead([{ url: key }]));
         }
       }
       if (p === '/api/searches') {        if (method === 'GET') {

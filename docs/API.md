@@ -117,6 +117,24 @@
 - GET /api/searches → 搜索历史 `{searches:[]}`
 - DELETE /api/searches → 清空
 
+## 已读记录（Round 11）
+这是「上次之后来了什么新的」的实现基础。每天早晚各开一次的工具，
+没有已读态时 103 条每次都要从头看一遍。
+
+- GET /api/reads → `{reads:{[key]:时间戳}, total}`
+- POST /api/reads `{items:[{url|fullName|title}]}` → `{added,total,reads}`
+  · 也接受单条对象直接传（不带 items 数组）
+  · `added` 只算**新增**的，重复标记返回 0
+  · 上限 800 条，超出按时间淘汰最旧的
+- DELETE /api/reads?key=x → 取消单条 `{removed,total,reads}`
+- DELETE /api/reads → 不带 key 时清空全部 `{total:0,reads:{}}`
+
+**key 规则**（前后端必须一致，否则会出现「收藏了但点开不算已读」）：
+`url` > `fullName` > `title`，取第一个非空值。
+
+**前端约定**：打开详情即标记已读（不是另加按钮）；
+前端做乐观更新（点开立刻变灰，不等网络），请求失败回滚。
+
 ## 采集任务
 - POST /api/collect {queries?:[{q,module}],keywords?:[],prompt?} → `{jobId,extraQueries}`
   · `queries`/`keywords` 只对本次生效，**不写盘**

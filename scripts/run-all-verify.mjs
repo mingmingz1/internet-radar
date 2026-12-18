@@ -25,6 +25,7 @@ const SUITES = [
   { file: 'verify-round6.mjs', label: 'round6' },
   { file: 'verify-round7.mjs', label: 'round7' },
   { file: 'verify-round9.mjs', label: 'round9' },
+  { file: 'verify-round11.mjs', label: 'round11' },
   { file: 'verify-apidoc.mjs', label: 'apidoc' },
 ];
 

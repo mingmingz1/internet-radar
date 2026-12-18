@@ -76,6 +76,11 @@ export const api = {
   getFavorites: function () { return req('/favorites'); },
   addFavorite: function (item) { return req('/favorites', { method: 'POST', body: item }); },
   removeFavorite: function (key) { return req('/favorites?key=' + encodeURIComponent(key), { method: 'DELETE' }); },
+  // 已读记录：本地存 data/user.json，用于「上次之后来了什么新的」
+  getReads: function () { return req('/reads'); },
+  markRead: function (items) { return req('/reads', { method: 'POST', body: { items: items } }); },
+  unmarkRead: function (key) { return req('/reads?key=' + encodeURIComponent(key), { method: 'DELETE' }); },
+  clearReads: function () { return req('/reads', { method: 'DELETE' }); },
   // 「我想要 RSS / 论文源」：纯本地记录，不做埋点服务
   wishes: function () { return req('/wishes'); },
   addWish: function (kind, note) { return req('/wishes', { method: 'POST', body: { kind: kind, note: note || '' } }); },

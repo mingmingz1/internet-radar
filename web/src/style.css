@@ -676,6 +676,48 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   .row-item { animation: none; }
 }
 
+/* ===== 已读状态（Round 11）=====
+ *
+ * 这是每天早晚各开一次的工具，用户真正想知道的是「上次之后来了什么新的」。
+ *
+ * 视觉策略：**已读不是隐藏，是降权**。
+ *   · 标题颜色降一档 + 字重降一档（不是变浅到看不见）
+ *   · 领域色条变灰（颜色是「值得看」的信号，读过就不该再抢眼）
+ *   · 不删、不折叠、不改行高 —— 保证布局稳定，扫读时不会跳行
+ *
+ * 第一版降权太轻（只改 ink-3 / 460 字重），截图上几乎看不出差别——
+ * 已读和未读在扫读时必须有**一眼可辨**的区别，否则这个功能等于没做。
+ * 现在加到：标题 ink-4 + 400 字重 + 整行背景压一档。
+ *
+ * 刻意没做的事：给未读加红点/加粗边框。103 条里 90 条未读，
+ * 给 90 个元素加红点等于没有标记。用「已读降权」反过来表达更省视觉。
+ */
+.row-item.is-read { background: var(--bg-sunk); }
+.row-item.is-read .row-title { color: var(--ink-4); font-weight: 400; }
+.row-item.is-read .row-stripe { background: var(--line-strong); opacity: .45; }
+.row-item.is-read .row-heat { color: var(--ink-4); opacity: .45; }
+.row-item.is-read .row-sub { opacity: .55; }
+.row-item.is-read .row-side-summary { opacity: .4; }
+.row-item.is-read:hover { background: var(--panel-2); }
+.row-item.is-read:hover .row-title { color: var(--ink-2); }
+
+.card.is-read { border-left-color: var(--line-strong); background: var(--bg-sunk); }
+.card.is-read h3 { color: var(--ink-4); font-weight: 500; }
+.card.is-read p { color: var(--ink-4); opacity: .65; }
+.card.is-read .meta { opacity: .55; }
+.card.is-read .mod-badge { opacity: .55; }
+.card.is-read:hover h3 { color: var(--ink-2); }
+
+/* 未读数字：用琥珀强调，和「新」标记同一套语言 */
+.unread-chip b {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--amber-ink);
+}
+.unread-chip.on b { color: inherit; }
+.ghost-chip { color: var(--ink-4); }
+
 /* ===== 卡片网格 ===== */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
 

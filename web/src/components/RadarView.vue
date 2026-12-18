@@ -100,6 +100,82 @@ const onlyFav = ref(false);
 const density = ref(localStorage.getItem('radar.density') || 'normal');
 
 /**
+ * 已读记录 + 仅未读筛选。
+ *
+ * 为什么加这个（评审指出的最要命一条）：这是每天早晚各开一次的工具，
+ * 用户真正想知道的是「上次之后来了什么新的」。原来 103 条每次都从头看，
+ * 唯一记住位置的办法是收藏——但收藏是「值得回看」，不是「看过了」。
+ *
+ * 数据存后端 data/user.json（跨浏览器、跨设备一致），
+ * 不用 localStorage：换台机器打开就丢失已读状态，那这个功能等于没有。
+ */
+const reads = ref({});
+const onlyUnread = ref(false);
+
+async function loadReads() {
+  try {
+    const r = await api.getReads();
+    reads.value = r.reads || {};
+  } catch (e) { reads.value = {}; }
+}
+
+/** 某条是否已读。key 规则和后端 readKeyOf 保持一致（url > fullName > title）。 */
+function isRead(it) {
+  const key = String((it && (it.url || it.fullName || it.title)) || '').trim();
+  return !!(key && reads.value[key]);
+}
+
+/** 未读条数（当前期全量，不受筛选影响） */
+const unreadCount = computed(function () {
+  const list = (data.value && data.value.items) || [];
+  let n = 0;
+  for (const it of list) if (!isRead(it)) n++;
+  return n;
+});
+
+/**
+ * 标记已读。前端先乐观更新（点开详情立刻变灰，不等网络），
+ * 失败再回滚——这种高频小写入卡在等接口上体验很差。
+ */
+async function markItemsRead(items) {
+  const list = Array.isArray(items) ? items : [items];
+  const now = Date.now();
+  const changed = [];
+  for (const it of list) {
+    const key = String((it && (it.url || it.fullName || it.title)) || '').trim();
+    if (!key || reads.value[key]) continue;
+    reads.value[key] = now;
+    changed.push(it);
+  }
+  if (!changed.length) return;
+  try { await api.markRead(changed); }
+  catch (e) {
+    // 回滚：写失败就不该让用户以为已读了
+    for (const it of changed) {
+      const key = String((it && (it.url || it.fullName || it.title)) || '').trim();
+      delete reads.value[key];
+    }
+  }
+}
+
+/** 把当前期全部未读标为已读 */
+async function markAllRead() {
+  const list = ((data.value && data.value.items) || []).filter(function (it) { return !isRead(it); });
+  if (!list.length) { toast('这一期已经全部读过了'); return; }
+  await markItemsRead(list);
+  toast('已把 ' + list.length + ' 条标为已读');
+}
+
+/** 清空已读记录（误操作或想重新过一遍时用） */
+async function resetReads() {
+  try {
+    await api.clearReads();
+    reads.value = {};
+    toast('已清空已读记录');
+  } catch (e) { toast('清空失败：' + e.message, 'err'); }
+}
+
+/**
  * 布局：cards（卡片网格，默认）/ compact（密集单行列表）。
  *
  * compact 是为「3-5 分钟扫读 103 条」做的：卡片一屏 6 张，列表一屏 25-30 条。
@@ -347,6 +423,8 @@ const allItems = computed(function () {
   const kw = keyword.value.trim().toLowerCase();
   let rows = (data.value.items || []).filter(function (it) {
     if (onlyFav.value && !fav.has(itemKey(it))) return false;
+    // 仅未读：这一条是「上次之后来了什么新的」的直接答案
+    if (onlyUnread.value && isRead(it)) return false;
     if (kindFilter.value !== 'all' && it.kind !== kindFilter.value) return false;
     if (activeModules.value.length && activeModules.value.indexOf(it.module) === -1) return false;
     if (!kw) return true;
@@ -541,7 +619,16 @@ function toggleFav(it) {
   toast(on ? '已加入收藏' : '已取消收藏', on ? 'ok' : 'info');
 }
 
-function openDetail(it) { detail.value = it; }
+/**
+ * 打开详情。
+ *
+ * 顺手标记已读——「点开详情就算读过」是用户确认过的定义（不是另外加按钮）。
+ * 不 await：标记失败不该挡住详情打开，前端已做乐观更新。
+ */
+function openDetail(it) {
+  detail.value = it;
+  markItemsRead(it);
+}
 
 async function askInstall(it) {
   const fullName = it.fullName || it.repo;
@@ -702,7 +789,9 @@ onMounted(async function () {
     }, { rootMargin: '300px' });
     if (sentinel.value) io.observe(sentinel.value);
   }
-  await Promise.all([loadEditions(), loadInstalled(), loadDomainNames()]);
+  // 已读记录要和期数并行加载：它决定「哪些变灰、未读几条」，
+  // 放在 loadEdition 之后串行会有一段「全是未读」的闪烁。
+  await Promise.all([loadEditions(), loadInstalled(), loadDomainNames(), loadReads()]);
   await loadEdition();
 });
 onUnmounted(function () {
@@ -798,6 +887,24 @@ onUnmounted(function () {
       <button class="chip" :class="{ on: onlyFav }" @click="onlyFav = !onlyFav">
         ★ 收藏 {{ fav.count() }}
       </button>
+
+      <!-- 仅未读：这个工具每天开两次，核心问题就是「上次之后来了什么新的」。
+           按钮上直接显示未读条数，不用点开才知道有几条。 -->
+      <button
+        class="chip unread-chip"
+        :class="{ on: onlyUnread }"
+        :title="unreadCount ? '只看还没读过的 ' + unreadCount + ' 条' : '这一期都读过了'"
+        @click="onlyUnread = !onlyUnread"
+      >
+        未读 <b>{{ unreadCount }}</b>
+      </button>
+
+      <button
+        v-if="unreadCount"
+        class="chip ghost-chip"
+        title="把这一期全部标为已读"
+        @click="markAllRead"
+      >全部已读</button>
 
       <button class="chip" :class="{ on: watches.length }" @click="openWatches" :title="watches.length ? '关注词：' + watches.join('、') : '设置关注词'">
         关注 {{ watches.length || '' }}
@@ -903,6 +1010,7 @@ onUnmounted(function () {
         v-for="(it, idx) in items"
         :key="itemKey(it)"
         class="row-item"
+        :class="{ 'is-read': isRead(it) }"
         role="listitem"
         tabindex="0"
         :aria-label="titleOf(it)"
@@ -972,6 +1080,7 @@ onUnmounted(function () {
         v-for="(it, idx) in items"
         :key="itemKey(it)"
         class="card"
+        :class="{ 'is-read': isRead(it) }"
         tabindex="0"
         role="button"
         :aria-label="titleOf(it)"
