@@ -190,7 +190,15 @@ window.addEventListener('hashchange', function () {
       </nav>
       <div class="spacer"></div>
       <span class="clock">{{ clock }}</span>
-      <span class="status-dot" :class="online ? 'on' : 'off'" :title="online ? '服务在线' : '服务离线，正在重试…'"></span>
+      <!-- 在线状态：色点 + 文字。
+           原来只有色点（绿/灰），靠颜色单独表意——色弱用户分不出，
+           而且这违反 chart.md 里自己定的「所有色点都配文字」。
+           文字用 sr-only 视觉隐藏但读屏可读，视觉上只留一个不占位的点，
+           保持顶栏紧凑。 -->
+      <span class="status-wrap" :class="online ? 'on' : 'off'" :title="online ? '服务在线' : '服务离线，正在重试…'">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="sr-only">{{ online ? '服务在线' : '服务离线' }}</span>
+      </span>
       <button :disabled="collecting" @click="startCollect('local')" title="只用内置查询 + 机翻，零 AI 成本">
         {{ collecting ? '采集中…' : '本地化采集' }}
       </button>

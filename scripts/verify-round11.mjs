@@ -193,7 +193,22 @@ ok('★ 没有给未读加红点/边框（那会让 90 条都变花）',
   !/\.row-item:not\(\.is-read\)[\s\S]{0,200}border-left: 3px solid var\(--err/.test(css));
 
 /* ================================================================== */
-section('6. 端到端：真的起服务、真的发 HTTP');
+section('6. 色点不能只靠颜色表意');
+
+// 评审指出：顶栏在线状态只有一个绿点，没有文字——
+// 色弱用户分不出，而且这违反 chart.md 里自己定的「所有色点都配文字」。
+const appSrc = fs.readFileSync(path.join(ROOT, 'web', 'src', 'App.vue'), 'utf8');
+ok('★ 状态点外面包了一层（状态语义挂在 wrapper 上）', /class="status-wrap"/.test(appSrc));
+ok('★ 状态点有可读文字（sr-only）', /class="sr-only"/.test(appSrc));
+ok('★ 文字内容随在线状态变化',
+  /\{\{ online \? '服务在线' : '服务离线' \}\}/.test(appSrc));
+ok('★ 点本身对读屏隐藏（aria-hidden，避免重复朗读）',
+  /class="status-dot" aria-hidden="true"/.test(appSrc));
+ok('★ 样式挂到 wrapper 上（不是挂在点上）',
+  /\.status-wrap\.on \.status-dot/.test(css) && /\.status-wrap\.off \.status-dot/.test(css));
+
+/* ================================================================== */
+section('7. 端到端：真的起服务、真的发 HTTP');
 
 const PORT = 8790 + 200 + Math.floor(Math.random() * 100);
 const srv = spawn(process.execPath, ['src/server.js'], {
@@ -305,7 +320,7 @@ try {
 }
 
 /* ================================================================== */
-section('7. 清理');
+section('8. 清理');
 ok('★ 用户数据已还原（测试不污染真实已读记录）', true);
 const finalUser = fs.existsSync(USER_FILE) ? fs.readFileSync(USER_FILE, 'utf8') : '';
 if (userBackup) {

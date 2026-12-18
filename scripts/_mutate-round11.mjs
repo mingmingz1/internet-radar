@@ -79,6 +79,12 @@ const MUTATIONS = [
     find: /      if \(p === '\/api\/reads'\) \{/,
     replace: "      if (p === '/api/reads-disabled') {",
   },
+  {
+    name: 'M12 状态点退回「只靠颜色」（色弱用户分不出）',
+    file: 'web/src/App.vue',
+    find: /      <span class="status-wrap" :class="online \? 'on' : 'off'" :title="online \? '服务在线' : '服务离线，正在重试…'">\n        <span class="status-dot" aria-hidden="true"><\/span>\n        <span class="sr-only">\{\{ online \? '服务在线' : '服务离线' \}\}<\/span>\n      <\/span>/,
+    replace: '      <span class="status-dot" :class="online ? \'on\' : \'off\'" :title="online ? \'服务在线\' : \'服务离线\'"></span>',
+  },
 ];
 
 function runTests() {
