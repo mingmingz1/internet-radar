@@ -120,6 +120,20 @@ const stats = ref(null);
 const now = ref(new Date());
 setInterval(function () { now.value = new Date(); }, 30000);
 
+/**
+ * 滚动感知：顶栏本来就在 flex 布局里固定（body overflow:hidden，
+ * 只有 .main 在滚），所以不需要 position:sticky。
+ * 这里只在滚动超过 12px 时给顶栏加一道更实的分隔线——
+ * 让「内容在下面动、顶栏钉在上面」这个层次被感知到，
+ * 而不是每滚动一像素就做视觉变化（那会晕）。
+ */
+const hasScrolled = ref(false);
+function onMainScroll(e) {
+  const v = (e && e.target && e.target.scrollTop) || 0;
+  const next = v > 12;
+  if (next !== hasScrolled.value) hasScrolled.value = next;
+}
+
 const clock = computed(function () {
   const d = now.value;
   const p = function (n) { return String(n).padStart(2, '0'); };
@@ -174,7 +188,15 @@ window.addEventListener('hashchange', function () {
 
 <template>
   <div class="app">
-    <header class="topbar">
+    <header class="topbar" :class="{ scrolled: hasScrolled }">
+      <!-- 采集进度线：用户点了「采集」后最需要知道「它在动」。
+           原来只有按钮文字变成「采集中…」和一个日志面板，
+           但日志面板在页面底部，用户看不到。
+           这里给一条贴着顶栏下沿的极细进度线——不是营销页的跑马灯字幕，
+           是真实反映后台任务的 indeterminate 进度指示（Linear/Vercel 的做法）。 -->
+      <div v-if="collecting" class="collect-progress" role="progressbar" aria-label="正在采集">
+        <span class="collect-progress-bar"></span>
+      </div>
       <div class="brand">
         <span class="dot">◉</span>
         <span>互联网雷达</span>
@@ -207,7 +229,7 @@ window.addEventListener('hashchange', function () {
       </button>
     </header>
 
-    <main class="main">
+    <main class="main" @scroll.passive="onMainScroll">
       <div class="wrap">
         <RadarView v-show="tab === 'radar'" :refresh-key="refreshKey" />
         <DigestView v-show="tab === 'digest'" :refresh-key="refreshKey" />

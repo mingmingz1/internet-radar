@@ -228,6 +228,44 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   box-shadow: 0 1px 0 rgba(255, 255, 255, .7), 0 4px 16px -8px rgba(24, 44, 52, .08);
   position: relative;
   z-index: 50;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+/* 滚动感知：只在真的滚下去之后才加深分隔线。
+   这是「顶栏钉住」的反馈，不是装饰——用户滚动 100 条时
+   需要知道顶栏还在、自己已经离开顶部。 */
+.topbar.scrolled {
+  border-bottom-color: var(--line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7), 0 6px 20px -10px rgba(24, 44, 52, .18);
+}
+
+/* 采集进度线：贴着顶栏下沿的一条 2px 滑动线。
+   indeterminate 动画表达「任务在跑但不知道还要多久」，
+   是真实状态反馈，不是营销页的滚动跑马灯。
+   用 transform 平移而不是改 width——合成层动画，不触发重排。 */
+.collect-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--accent-soft);
+}
+.collect-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 2px 2px 0;
+  animation: collect-slide 1.4s var(--ease) infinite;
+}
+@keyframes collect-slide {
+  0%   { transform: translateX(-100%) scaleX(.4); }
+  50%  { transform: translateX(180%) scaleX(1); }
+  100% { transform: translateX(420%) scaleX(.4); }
 }
 
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; font-size: 14.5px; }

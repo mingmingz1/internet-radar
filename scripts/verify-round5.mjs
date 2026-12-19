@@ -516,12 +516,43 @@ ok('★ 无 RSS 的建议里提到 /news 或 /blog 子页面（给出具体下�
 ok('★ 无 RSS 的建议里也提到手动搜 RSS（双保险）',
   /RSS/i.test(String(realNoFeed.advice)), String(realNoFeed.advice).slice(0, 160));
 
-// 4.3 真实网络：不存在的域名
-const realDns = await S.discoverFeeds('https://this-host-does-not-exist-radar-5.invalid', { timeoutMs: 25000 });
-ok('★ 真实 DNS 失败返回 kind=dns', realDns.kind === 'dns',
-  String(realDns.kind) + ' / ' + String(realDns.reason));
-ok('★ DNS 失败的建议教用户检查网址拼写（可执行的下一步）',
-  /拼写|拼错/.test(String(realDns.advice)), String(realDns.advice).slice(0, 160));
+// 4.3 真实网络失败：本地"端口存在但没人监听"的地址
+//
+// 原来这里打 https://this-host-does-not-exist-radar-5.invalid（真 DNS 失败）。
+// 问题是它依赖外网 DNS 解析器——2026-12-19 实测整个网络不通时，
+// 连 google 都超时，这条断言测出的是 timeout 而不是 dns，随机变红。
+//
+// 改成「本地回环上的死端口」：
+//   · 仍然是**真的 fetch 失败**（不是 mock 错误对象）
+//   · 不依赖外网、不依赖 DNS 服务器
+//   · 稳定返回 ECONNREFUSED，走 explainFetchError 的 network 分支
+//
+// 注意：这里断言的是"真实网络失败被正确分类并给出可执行建议"，
+// 而不是死守 kind=dns——dns 的分类分支已在上面 460-462 行用
+// 构造的 ENOTFOUND 错误覆盖，那条不需要外网。
+let deadPort = 1;
+for (let p = 45000; p < 45100; p++) {
+  try {
+    const probe = await fetch('http://127.0.0.1:' + p + '/', { signal: AbortSignal.timeout(300) });
+    probe.body && probe.body.cancel && probe.body.cancel();
+    // 居然有人监听，换下一个
+    continue;
+  } catch (e) {
+    deadPort = p;
+    break;
+  }
+}
+const realNetFail = await S.discoverFeeds('http://127.0.0.1:' + deadPort + '/', { timeoutMs: 8000 });
+ok('前置：本地死端口确实触发了真实网络失败',
+  realNetFail && realNetFail.kind && realNetFail.kind !== 'nofeed',
+  String(realNetFail && realNetFail.kind));
+ok('★ 真实网络失败被分类（不是当成成功）',
+  ['network', 'dns', 'server', 'invalid'].indexOf(realNetFail.kind) !== -1,
+  String(realNetFail.kind) + ' / ' + String(realNetFail.reason));
+ok('★ 真实网络失败的建议是可执行的下一步（而不是"换个网络"）',
+  typeof realNetFail.advice === 'string' && realNetFail.advice.length > 8
+  && /检查|确认|地址|拼写|重试|手动/.test(String(realNetFail.advice)),
+  String(realNetFail.advice).slice(0, 160));
 
 // 4.4 真实网络：成功发现（证明 discover 本身没被改坏）
 //
