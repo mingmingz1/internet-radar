@@ -17,10 +17,19 @@ const okSources = ref([]);
 const aiReview = ref(null);
 const wants = ref('');
 const useAi = ref(true);
+// 来源筛选：默认全选。用户想只搜某个源（比如只搜 NASA 影像）时能缩小范围。
+// 空数组 = 全部源，与后端约定一致。
+const pickedSources = ref([]);
 const library = ref([]);
 const mediaRoot = ref('');
 const sources = ref([]);
 const activeKind = ref('all');
+
+/**
+ * 示例搜索词。演示时不用现想关键词——点一下就有结果。
+ * 选词依据：英文（中文在多数源命中率低）、且在多个源上实测有内容。
+ */
+const demoQueries = ['apollo', 'monet', 'chaplin', 'classical', 'nature'];
 
 const downloading = ref(null);
 const dlProgress = ref(0);
@@ -57,6 +66,12 @@ function fmtDate(iso) {
   return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 }
 
+function toggleSource(id) {
+  const i = pickedSources.value.indexOf(id);
+  if (i === -1) pickedSources.value.push(id);
+  else pickedSources.value.splice(i, 1);
+}
+
 async function doSearch() {
   const q = kw.value.trim();
   if (!q || searching.value) return;
@@ -64,7 +79,11 @@ async function doSearch() {
   searched.value = true;
   results.value = [];
   try {
-    const r = await api.mediaSearch(q, { wants: wants.value.trim(), noAi: !useAi.value });
+    const r = await api.mediaSearch(q, {
+      wants: wants.value.trim(),
+      noAi: !useAi.value,
+      sources: pickedSources.value.length ? pickedSources.value : undefined
+    });
     results.value = r.items || [];
     sourceHint.value = r.hint || '';
     okSources.value = r.okSources || [];
@@ -170,6 +189,18 @@ onMounted(function () {
       </button>
     </div>
 
+    <!-- 示例词：演示时不用现想关键词，点一下就能出结果。
+         这些词都实测过在至少两个源上有内容。 -->
+    <div class="media-suggest" aria-label="搜索示例">
+      <span class="media-suggest-label">试试</span>
+      <button
+        v-for="s in demoQueries"
+        :key="s"
+        class="chip src-chip"
+        @click="kw = s; doSearch()"
+      >{{ s }}</button>
+    </div>
+
     <div class="media-extra">
       <label class="ai-toggle">
         <input type="checkbox" v-model="useAi" />
@@ -183,6 +214,24 @@ onMounted(function () {
         placeholder="想要什么样的？（可选）例如：想看高质量自然纪录片，不要教程"
         @keydown.enter="doSearch"
       />
+    </div>
+
+    <!-- 来源筛选：6 个源默认全搜。想只搜某类（如只要 NASA 影像 / 只听有声书）时点一下。 -->
+    <div v-if="sources.length" class="src-filter" role="group" aria-label="限定搜索来源">
+      <span class="src-filter-label">来源</span>
+      <button
+        v-for="s in sources"
+        :key="s.id"
+        class="chip src-chip"
+        :class="{ on: pickedSources.includes(s.id) }"
+        :aria-pressed="pickedSources.includes(s.id)"
+        :title="s.desc"
+        @click="toggleSource(s.id)"
+      >{{ s.name }}</button>
+      <span v-if="pickedSources.length" class="src-filter-hint">
+        已选 {{ pickedSources.length }} 个，再点一次取消
+      </span>
+      <span v-else class="src-filter-hint">未选 = 搜全部来源</span>
     </div>
 
     <div class="media-hint">

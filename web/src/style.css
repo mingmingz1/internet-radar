@@ -352,6 +352,18 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
 .main { flex: 1; overflow-y: auto; padding: 24px 26px 40px; }
 .wrap { max-width: 1320px; margin: 0 auto; }
 
+/* 页签切换淡入：6 个视图是 v-show 硬切，切过去是「啪」的一下换屏。
+   加一层 180ms 的淡入 + 4px 上浮，切换有「进来」的感觉。
+   不加位移太多——扫读工具里大位移会让人以为页面跳了。
+   display:none → block 会重新触发动画，所以 v-show 天然配合。 */
+.wrap > section {
+  animation: view-in .18s var(--ease-out);
+}
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ===== 概览数字 ===== */
 .overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .ov-item {
@@ -453,6 +465,15 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
 .row-item:first-child { border-radius: var(--radius) var(--radius) 0 0; }
 .row-item:only-child { border-radius: var(--radius); }
 .row-item:hover { background: var(--panel-2); }
+/* hover 时领域色条从 3px「长」到 4px 并加深——
+   这是「这行被点亮」的信号，扫读时手指/眼睛所在位置立刻可见。
+   用 box-shadow 而不是改 width：不触发重排，行内元素不跳动。 */
+.row-item:hover .row-stripe {
+  box-shadow: 1px 0 0 var(--mod-color, var(--line-strong));
+}
+.row-item.is-read:hover .row-stripe {
+  box-shadow: 1px 0 0 var(--line-strong);
+}
 .row-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -472,6 +493,10 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
   font-variant-numeric: tabular-nums;
 }
 .row-heat.empty { color: var(--line-strong); font-weight: 400; }
+/* 整期都没有热度（纯 RSS 源，没有 HN/GitHub 条目）时收起整列。
+   否则一列空白占 52px，还没信息——把空间还给标题。
+   只影响普通 flex 列表；pinned 演示模式有自己的 grid 布局，见下。 */
+.rows.no-heat .row-heat { display: none; }
 
 /* 领域色条：常驻，扫视时靠颜色分组 */
 .row-stripe {
@@ -884,6 +909,15 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 13px; }
 }
 .fav-btn:hover:not(:disabled) { color: var(--amber); background: transparent; }
 .fav-btn.on { color: var(--amber); }
+/* 收藏是一次「有情绪」的动作，值得一个 200ms 的回弹。
+   只给 on 状态加动画：取消收藏是低频操作，不需要庆祝。
+   用 transform scale 而不是字号变化——合成层动画，不影响布局。 */
+.fav-btn.on { animation: fav-pop .22s var(--ease-out); }
+@keyframes fav-pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
 
 /* 热度信号：★星数 / HN分数。
    这是用户判断「值不值得点开」的**主要依据**，属于本产品的亮处，
@@ -1733,6 +1767,22 @@ mark.hl {
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+/* 来源筛选行：把「只搜某个源」变成可点的一排 chip。
+   原来只能在提示里看到来源名，没法筛选——搜 "apollo" 会混进 PeerTube 的无关视频。 */
+.src-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.src-filter-label { font-size: 12px; color: var(--ink-4); }
+.src-filter-hint { font-size: 11px; color: var(--ink-4); margin-left: 2px; }
+.src-chip { font-size: 12px; padding: 4px 10px; }
+
+/* 示例搜索词：演示时点一下就有结果，不用现想关键词 */
+.media-suggest { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: -6px 0 12px; }
+.media-suggest-label { font-size: 12px; color: var(--ink-4); }
 .ai-toggle {
   display: inline-flex;
   align-items: center;

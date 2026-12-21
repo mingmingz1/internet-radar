@@ -45,6 +45,22 @@ export const SOURCES = [
     name: 'Internet Archive',
     kind: 'mixed',
     desc: '互联网档案馆，海量公共领域影视与音频'
+  },
+  {
+    id: 'nasa',
+    name: 'NASA 影像库',
+    kind: 'mixed',
+    desc: 'NASA 官方图片与视频，全部公有领域（Public Domain）',
+    // 新增：NASA 的 images-api 稳定、无需 Key。
+    // 实测在部分网络下比 Wikimedia / Archive 更容易直连。
+  },
+  {
+    id: 'europeana',
+    name: 'Europeana',
+    kind: 'mixed',
+    desc: '欧洲数字文化遗产，艺术品 / 历史影像，CC 授权',
+    // 新增：用官方公开的 demo key（api2demo）。
+    // 该 key 有速率限制，但用于课程演示完全够。若后续拿到正式 key 可替换。
   }
 ];
 
@@ -189,6 +205,89 @@ async function searchArchive(q, limit) {
   } catch (e) { return []; }
 }
 
+/** NASA 影像库：官方图片/视频，全部公有领域，无需 API Key。 */
+async function searchNasa(q, limit) {
+  try {
+    const url = 'https://images-api.nasa.gov/search?q=' + encodeURIComponent(q) +
+      '&media_type=image,video&page_size=' + Math.min(limit, 10);
+    const j = await getJSON(url, 12000);
+    const items = (j.collection && j.collection.items) || [];
+    return items.map(function (it) {
+      const d = (it.data && it.data[0]) || {};
+      const links = it.links || [];
+      const img = links.find(function (l) { return l.render === 'image'; }) || links[0] || {};
+      const isVideo = String(d.media_type || '').toLowerCase() === 'video';
+      return {
+        source: 'nasa',
+        sourceName: 'NASA 影像库',
+        id: 'nasa|' + (d.nasa_id || d.title || ''),
+        externalId: d.nasa_id || d.title || '',
+        title: d.title || '',
+        description: String(d.description || '').replace(/<[^>]+>/g, '').slice(0, 300),
+        thumbnail: img.href || '',
+        duration: 0,
+        publishedAt: d.date_created || '',
+        author: d.center || 'NASA',
+        licence: 'Public Domain',
+        kind: isVideo ? 'video' : 'image',
+        watchUrl: 'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id || ''),
+        downloadUrl: img.href || ''
+      };
+    });
+  } catch (e) { return []; }
+}
+
+/** 把 Europeana 的 rights URL 转成人类可读的授权标签 */
+function formatEuropeanaRights(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return 'See page';
+  // 常见 CC 授权 URL 形式：
+  //   http://creativecommons.org/licenses/by-nc-sa/4.0/
+  //   http://creativecommons.org/publicdomain/mark/1.0/
+  const cc = s.match(/creativecommons\.org\/(?:licenses\/([a-z-]+)|publicdomain\/([a-z]+))/i);
+  if (cc) {
+    if (cc[1]) {
+      return 'CC ' + cc[1].toUpperCase().replace(/-/g, '-');
+    }
+    if (cc[2]) return 'Public Domain';
+  }
+  if (/rightsstatements\.org/i.test(s)) return '查看版权说明';
+  return s.length > 40 ? s.slice(0, 40) + '…' : s;
+}
+
+/** Europeana：欧洲数字文化遗产，用官方公开 demo key。 */
+async function searchEuropeana(q, limit) {
+  try {
+    const url = 'https://api.europeana.eu/record/v2/search.json?wskey=api2demo&media=true' +
+      '&query=' + encodeURIComponent(q) + '&rows=' + Math.min(limit, 10);
+    const j = await getJSON(url, 14000);
+    return (j.items || []).map(function (it) {
+      const shown = (it.edmIsShownBy && it.edmIsShownBy[0]) || '';
+      const preview = (it.edmPreview && it.edmPreview[0]) || '';
+      const typeMap = { IMAGE: 'image', SOUND: 'audio', VIDEO: 'video', TEXT: 'image' };
+      const type = typeMap[String(it.type || '').toUpperCase()] || 'image';
+      return {
+        source: 'europeana',
+        sourceName: 'Europeana',
+        id: 'europeana|' + it.id,
+        externalId: it.id,
+        title: Array.isArray(it.title) ? it.title[0] : (it.title || ''),
+        description: String((it.dcDescription && it.dcDescription[0]) || '').replace(/<[^>]+>/g, '').slice(0, 300),
+        thumbnail: preview || shown,
+        duration: 0,
+        publishedAt: it.year ? String(it.year) : '',
+        author: (it.dataProvider && it.dataProvider[0]) || '',
+        // Europeana 的 rights 常是完整 URL，直接显示给用户很难读。
+        // 转成人类可读的短标签：CC BY-NC-SA → 保留署名-非商业性使用-相同方式共享
+        licence: formatEuropeanaRights(it.rights && it.rights[0]),
+        kind: type,
+        watchUrl: it.guid || ('https://www.europeana.eu/item' + (it.id || '')),
+        downloadUrl: shown
+      };
+    });
+  } catch (e) { return []; }
+}
+
 /** 汇总搜索 */
 export async function searchMedia(query, opts) {
   const o = opts || {};
@@ -197,7 +296,7 @@ export async function searchMedia(query, opts) {
   // 中文查询在 PeerTube / Archive 上命中率低，提示用户换英文
   const hasCJK = /[\u4e00-\u9fa5]/.test(q);
   const limit = Math.min(Number(o.limit || 6), 10);
-  const want = Array.isArray(o.sources) && o.sources.length ? o.sources : ['peertube', 'wikimedia', 'librivox', 'archive'];
+  const want = Array.isArray(o.sources) && o.sources.length ? o.sources : ['peertube', 'wikimedia', 'librivox', 'archive', 'nasa', 'europeana'];
 
   // 每个源独立超时 + 独立失败，任何一个源挂掉都不能拖累整体
   // 略大于单源内部超时（PeerTube 12s），保证内部超时先触发、能拿到部分结果
@@ -219,6 +318,8 @@ export async function searchMedia(query, opts) {
   if (want.indexOf('wikimedia') !== -1) { tasks.push(withTimeout(searchWikimedia(q, limit), 'Wikimedia')); names.push('Wikimedia'); }
   if (want.indexOf('librivox') !== -1) { tasks.push(withTimeout(searchLibriVox(q, limit), 'LibriVox')); names.push('LibriVox'); }
   if (want.indexOf('archive') !== -1) { tasks.push(withTimeout(searchArchive(q, limit), 'Internet Archive')); names.push('Internet Archive'); }
+  if (want.indexOf('nasa') !== -1) { tasks.push(withTimeout(searchNasa(q, limit), 'NASA')); names.push('NASA'); }
+  if (want.indexOf('europeana') !== -1) { tasks.push(withTimeout(searchEuropeana(q, limit), 'Europeana')); names.push('Europeana'); }
 
   const results = await Promise.all(tasks);
   let items = [];
@@ -282,6 +383,21 @@ export async function resolveDownload(item) {
 
   if (src === 'wikimedia' && it.downloadUrl) {
     return { url: it.downloadUrl, filename: safeFilename(it.title) + guessExt(it.mime || it.downloadUrl) };
+  }
+
+  // NASA：搜索时已经拿到 assets 链接（thumbnail 用的那张），直接下它。
+  // NASA 的图片都是公有领域，不需要再查详情接口。
+  if (src === 'nasa') {
+    if (!it.downloadUrl) throw new Error('这条 NASA 影像没有可直接下载的图片地址');
+    const ext = guessExt(it.downloadUrl) || '.jpg';
+    return { url: it.downloadUrl, filename: safeFilename(it.title) + ext };
+  }
+
+  // Europeana：edmIsShownBy 是原始文件的直链（已在搜索时存进 downloadUrl）
+  if (src === 'europeana') {
+    if (!it.downloadUrl) throw new Error('这条 Europeana 条目没有可直接下载的文件（可能只提供页面链接）');
+    const ext = guessExt(it.downloadUrl) || '.jpg';
+    return { url: it.downloadUrl, filename: safeFilename(it.title) + ext };
   }
 
   if (src === 'peertube') {

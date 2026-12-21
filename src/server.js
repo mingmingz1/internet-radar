@@ -1620,9 +1620,14 @@ const server = http.createServer(async function (req, res) {
         const q = url.searchParams.get('q') || '';
         if (!q.trim()) return sendErr(res, 400, '缺少 q 参数', 'INVALID_ARGUMENT');
         try {
+          // sources 可选：?sources=nasa,europeana 只查指定源（否则全查）。
+          // 不传时 undefined → searchMedia 用默认的全部源。
+          const srcParam = url.searchParams.get('sources');
+          const srcList = srcParam ? srcParam.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : undefined;
           const r = await searchMedia(q, {
             limit: Number(url.searchParams.get('limit') || 6),
-            max: Number(url.searchParams.get('max') || 40)
+            max: Number(url.searchParams.get('max') || 40),
+            sources: srcList
           });
           // 可选：让云端模型审一遍，标出真正值得看的（AI 不可用时安静跳过）
           const wantAI = url.searchParams.get('ai') !== '0';

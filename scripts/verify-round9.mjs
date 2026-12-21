@@ -125,7 +125,13 @@ ok('★ 文章用 HN 分数', /it\.points/.test(radar));
 ok('★ 热度列右对齐 + 等宽数字（才能横向比较）',
   /\.row-heat \{[\s\S]{0,300}text-align: right/.test(css)
   && /\.row-heat \{[\s\S]{0,300}font-variant-numeric: tabular-nums/.test(css));
-ok('★ 没有热度时显示占位符（保持列对齐）', /rowHeat\(it\) \|\| '—'/.test(radar));
+// Round 14 改了这里：原来无热度时显示「—」占位，评审指出那一列
+// 破折号在演示时读作「数据加载失败」（103 条里 54 条没热度 = 一半是破折号）。
+// 现在改成留空 + 整期都没热度时收起整列。断言跟着新设计走。
+ok('★ 没有热度时留空，不再显示「—」破折号',
+  !/rowHeat\(it\) \|\| '—'/.test(radar) && /class="row-heat"[^>]*>\{\{ rowHeat\(it\) \}\}<\/span>/.test(radar));
+ok('★ 整期无热度时收起整列（no-heat class）',
+  /'no-heat': !hasAnyHeat/.test(radar) && /\.rows\.no-heat \.row-heat \{ display: none; \}/.test(css));
 
 /* ================================================================== */
 section('6. 可访问性：动效和焦点');

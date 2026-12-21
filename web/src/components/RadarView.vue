@@ -208,7 +208,11 @@ watch(layout, function (v) {
 /**
  * 列表视图左侧那一列热度数字。
  * 仓库用星数，文章用 HN 分数——统一成一个可横向比较的量。
- * 都没有就返回空字符串，模板显示「—」占位（保持列对齐）。
+ * 没有热度就返回空字符串（不显示「—」）。
+ *
+ * 为什么去掉「—」：评审指出那一列破折号在演示时读作「数据加载失败」。
+ * 实测 103 条里 54 条（52%）没有热度——一半的行挂着破折号，
+ * 视觉上像半张表没加载出来。留空更干净，有值的行自然形成数字列。
  */
 function rowHeat(it) {
   if (it.kind === 'repo' && it.stars) return fmtStars(it.stars);
@@ -450,6 +454,16 @@ const items = computed(function () {
   return allItems.value.slice(0, renderLimit.value);
 });
 
+/**
+ * 当前展示的条目里有没有任何热度数据。
+ * 一期全是「无热度」内容时（比如纯 RSS、没有 HN/GitHub），
+ * 整列都没有意义——连占位都不留，把空间还给标题。
+ * 放在 items 之后（虽然 computed 惰性求值不会 TDZ，但顺序明确更安全）。
+ */
+const hasAnyHeat = computed(function () {
+  return items.value.some(function (it) { return !!rowHeat(it); });
+});
+
 // ?open=1 时自动打开第一条详情（演示/截图用）。
 // 必须放在 items 定义之后——放前面会触发 TDZ，整个组件白屏。
 watch(items, function (v) {
@@ -512,6 +526,25 @@ function highlight(text) {
     return raw.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), '<mark class="hl">$1</mark>');
   } catch (e) { return raw; }
 }
+/**
+ * 判断摘要是不是「假摘要」——只有模板话术，没有真实信息。
+ *
+ * 实测 103 条里有 6 条是「Hacker News 高热帖（1711 分），268 条讨论，原文未提供摘要。」
+ * 这种句子被当成正文排在卡片里，评审说这是「系统日志被当成正文排版」——
+ * 花 2 行空间说「没有摘要」，不如什么都不显示（热度信号已在 meta 行）。
+ */
+function cleanSummary(it) {
+  const s = stripBoiler(it);
+  if (!s) return '';
+  // 纯模板句：剥掉「XX 分/讨论/未提供摘要」这些话术后就没内容了
+  const stripped = s.replace(/[（(]?[^，,。]*分[^，,。]*[)）]?/g, '')
+    .replace(/[（(]?\d+\s*条讨论[)）]?/g, '')
+    .replace(/原文未提供摘要|未提供摘要/g, '')
+    .replace(/Hacker News 高热帖|高热帖/g, '')
+    .replace(/[，,。\s]/g, '');
+  return stripped.length < 4 ? '' : s;
+}
+
 function summaryOf(it) { return it.summaryZh || it.summary || it.description || ''; }
 
 /** 领域名的查表缓存：module id → 展示名（用于解释「为什么在这个领域」） */
@@ -1005,7 +1038,7 @@ onUnmounted(function () {
 
          为什么热度信号放在标题**左边**：扫读时眼睛沿左侧垂直扫描，
          分数在最左形成一条可比较的数字列，比放在标题后面更容易横向比对。 -->
-    <div v-else-if="layout === 'compact'" class="rows" :class="{ 'rows-pinned': previewPinned }" role="list">
+    <div v-else-if="layout === 'compact'" class="rows" :class="{ 'rows-pinned': previewPinned, 'no-heat': !hasAnyHeat }" role="list">
       <div
         v-for="(it, idx) in items"
         :key="itemKey(it)"
@@ -1019,8 +1052,10 @@ onUnmounted(function () {
         @keydown.enter.prevent="openDetail(it)"
         @keydown.space.prevent="openDetail(it)"
       >
-        <!-- 热度：等宽数字，右对齐，形成可比较的一列 -->
-        <span class="row-heat" :class="{ empty: !rowHeat(it) }">{{ rowHeat(it) || '—' }}</span>
+        <!-- 热度：等宽数字，右对齐，形成可比较的一列。
+             无热度的单条留空，不显示「—」破折号（演示时那会被读作「加载失败」）。
+             整期都没有热度时，给容器加 no-heat class 收起整列（见 .rows）。 -->
+        <span class="row-heat" :class="{ empty: !rowHeat(it) }">{{ rowHeat(it) }}</span>
 
         <!-- 领域色条：和卡片视图同源，扫视时靠颜色分组 -->
         <span class="row-stripe" aria-hidden="true"></span>
@@ -1053,7 +1088,7 @@ onUnmounted(function () {
         <!-- 摘要预览：普通模式下 hover 以浮层出现（不影响行高）；
              演示模式（?preview=on）下由 .rows-pinned 容器改成行内第二行。
              浮层绝对定位是为了保住固定行高——列表的可比较性靠它维持。 -->
-        <span v-if="summaryOf(it)" class="row-preview" aria-hidden="true">{{ summaryOf(it).slice(0, 160) }}</span>
+        <span v-if="cleanSummary(it)" class="row-preview" aria-hidden="true">{{ cleanSummary(it).slice(0, 160) }}</span>
 
         <!-- 动作：hover 才显形，不占常驻视觉 -->
         <span class="row-actions" @click.stop>
@@ -1101,7 +1136,7 @@ onUnmounted(function () {
         </div>
 
         <h3 v-html="highlight(titleOf(it))"></h3>
-        <p v-if="summaryOf(it)" v-html="highlight(summaryOf(it))"></p>
+        <p v-if="cleanSummary(it)" v-html="highlight(cleanSummary(it))"></p>
 
         <div class="meta">
           <template v-if="it.kind === 'repo'">
@@ -1233,9 +1268,9 @@ onUnmounted(function () {
           <dd><a :href="detail.url" target="_blank" rel="noopener">{{ detail.url }}</a></dd>
         </dl>
 
-        <div v-if="summaryOf(detail)" class="drawer-body">
+        <div v-if="cleanSummary(detail)" class="drawer-body">
           <h4>摘要</h4>
-          <p>{{ summaryOf(detail) }}</p>
+          <p>{{ cleanSummary(detail) }}</p>
         </div>
 
         <div v-if="(detail.tags || []).length" class="drawer-body">

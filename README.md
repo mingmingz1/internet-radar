@@ -155,8 +155,17 @@ radar_installed
 | **LibriVox** | 有声书 | 公共领域，志愿者朗读 |
 | **Wikimedia Commons** | 图片 / 音频 / 视频 | CC 或公共领域 |
 | **Internet Archive** | 影视 / 音频 | 公共领域为主 |
+| **NASA 影像库** | 官方图片 / 视频 | 公共领域（Public Domain） |
+| **Europeana** | 欧洲艺术品 / 历史影像 | CC 授权，标注 rights |
 
 **不含任何盗版影视站。** 每条结果都带 `licence` 字段，下载前可以看清楚授权。
+
+**来源筛选**：搜索框下面有一排来源 chip，默认全选（搜全部来源）。
+想只搜某类内容时点一下——比如只勾「NASA 影像库」再搜 `apollo`，
+就不会混进 PeerTube 的无关视频。不选 = 搜全部。
+
+**示例词**：`apollo` / `monet` / `chaplin` / `classical` / `nature`，
+点一下直接出结果，演示时不用现想关键词。
 
 ### 全流程
 

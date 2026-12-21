@@ -175,8 +175,14 @@ section('5. 前端：视觉降权必须可辨');
 
 // 这条是踩过的坑：第一版只把标题从 ink 改到 ink-3、字重 620→460，
 // 截图上几乎看不出差别，等于功能没做。这里锁住「足够强的降权」。
+//
+// 注意取块的锚点：Round 14 在更靠前的位置加了一条
+// `.row-item.is-read:hover .row-stripe { ... }`（hover 色条加深），
+// 用 `indexOf('.row-item.is-read')` 会先命中它，800 字窗口根本到不了
+// 真正的已读样式块 → 三条断言假红。
+// 改成精确锚定 `.row-item.is-read {` 这一行（带左花括号）。
 const readBlock = (function () {
-  const i = css.indexOf('.row-item.is-read');
+  const i = css.indexOf('.row-item.is-read {');
   return i === -1 ? '' : css.slice(i, i + 800);
 })();
 ok('前置：能找到已读样式块', readBlock.length > 100, String(readBlock.length));

@@ -48,6 +48,7 @@ export const api = {
     if (o.limit) u += '&limit=' + o.limit;
     if (o.wants) u += '&wants=' + encodeURIComponent(o.wants);
     if (o.noAi) u += '&ai=0';
+    if (o.sources && o.sources.length) u += '&sources=' + encodeURIComponent(o.sources.join(','));
     return req(u);
   },
   mediaDescribe: function (item) { return req('/media/describe', { method: 'POST', body: { item: item } }); },
