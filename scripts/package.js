@@ -31,11 +31,19 @@ async function copyDir(src, dest) {
     const s = path.join(src, e.name);
     const d = path.join(dest, e.name);
     if (e.isDirectory()) {
-      // data/ 只带历史数据，不带缓存和安装记录
+      // data/ 只带历史数据 + 已生成的日报，不带缓存和安装记录
+      //
+      // 为什么 digest 也要带：日报只从 history 里生成，但「今日日报」页
+      // 在首次采集之前是空的——收包人双击启动后第一眼看到的是一页
+      // 「还没有生成过日报」，以为坏了。带上 digest 后打开就有内容。
+      // digest 的内容和 history 同源（都是采集结果），不含任何本机路径
+      // 或密钥（已实测：meta 里只有 model/note/aiError/topN 四个字段）。
       if (e.name === 'data') {
         await fs.promises.mkdir(d, { recursive: true });
-        const hist = path.join(s, 'history');
-        if (fs.existsSync(hist)) await copyDir(hist, path.join(d, 'history'));
+        for (const sub of ['history', 'digest']) {
+          const dir = path.join(s, sub);
+          if (fs.existsSync(dir)) await copyDir(dir, path.join(d, sub));
+        }
         continue;
       }
       await copyDir(s, d);

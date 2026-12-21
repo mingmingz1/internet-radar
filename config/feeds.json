@@ -15,7 +15,7 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.597Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -37,7 +37,7 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.603Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -59,7 +59,7 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.603Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -81,7 +81,7 @@
       "weight": 0.8,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -103,7 +103,7 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -125,7 +125,7 @@
       "weight": 0.7,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -147,12 +147,12 @@
       "weight": 1.1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
-        "lastStatus": "error",
-        "lastError": "This operation was aborted",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
+        "lastStatus": "ok",
+        "lastError": "",
         "lastErrorKind": "",
-        "consecutiveFailures": 1,
-        "itemCount": 0
+        "consecutiveFailures": 0,
+        "itemCount": 2
       }
     },
     {
@@ -169,12 +169,12 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
-        "lastStatus": "error",
-        "lastError": "This operation was aborted",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
+        "lastStatus": "ok",
+        "lastError": "",
         "lastErrorKind": "",
-        "consecutiveFailures": 1,
-        "itemCount": 0
+        "consecutiveFailures": 0,
+        "itemCount": 10
       }
     },
     {
@@ -191,7 +191,7 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -213,7 +213,7 @@
       "weight": 0.9,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -235,12 +235,12 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
         "consecutiveFailures": 0,
-        "itemCount": 12
+        "itemCount": 18
       }
     },
     {
@@ -257,11 +257,11 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
-        "lastStatus": "ok",
-        "lastError": "",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
+        "lastStatus": "error",
+        "lastError": "fetch failed",
         "lastErrorKind": "",
-        "consecutiveFailures": 0,
+        "consecutiveFailures": 1,
         "itemCount": 6
       }
     },
@@ -279,7 +279,7 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
@@ -301,7 +301,7 @@
       "weight": 1,
       "addedAt": "2026-12-13T03:25:43.604Z",
       "health": {
-        "lastFetchAt": "2026-12-15T09:50:54.070Z",
+        "lastFetchAt": "2026-12-21T08:52:03.623Z",
         "lastStatus": "ok",
         "lastError": "",
         "lastErrorKind": "",
