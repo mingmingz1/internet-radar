@@ -150,7 +150,13 @@
 
 ## 媒体库
 - GET /api/media/sources → 可用媒体源（只含公共领域 / CC 授权）
-- GET /api/media/search?query=x&limit=5 → 搜索 `{items:[{id,title,url,licence,...}]}`
+  6 个源：`peertube` `librivox` `wikimedia` `archive` `nasa` `europeana`
+- GET /api/media/search?q=x&limit=5 → 搜索
+  → `{query,items:[{id,title,url,licence,...}],errors,okSources,hint}`
+  · **参数名是 `q` 不是 `query`**（文档曾写错）
+  · `sources=nasa,europeana` 可选：只查指定源；不传 = 全部源
+  · `ai=0` 跳过 AI 审核；`wants=` 给 AI 的方向提示
+  · `okSources` 是这次真正返回结果的源；`errors` 是没连上的源（不拖累整体）
 - GET /api/media/movies / /api/media/movie-files / /api/media/collections → 影视索引
 - GET /api/media/library → 本地已下载 `{items:[]}`
 - POST /api/media/describe {item} → 生成中文简介（消耗 AI Key）
