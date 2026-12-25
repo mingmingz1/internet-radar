@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { ROOT, CONFIG_DIR, DATA_DIR, ensureDir, readJSON, today, writeJSON } from './lib/util.js';
 import {
   loadConfig, saveConfig, planInstall, install, listInstalled, removeInstall, validateConfig,
@@ -23,7 +23,8 @@ import {
   listSearches, recordSearch, clearSearches, topSearches,
   listWatches, addWatch, removeWatch, matchWatches,
   listWishes, addWish, removeWish,
-  listReads, markRead, unmarkRead, clearReads, readStatsOf
+  listReads, markRead, unmarkRead, clearReads, readStatsOf,
+  listBriefs, addBriefs, updateBrief, removeBrief
 } from './lib/user.js';
 import { collectingNow, tryAcquirePending, finishPending } from './lib/lock.js';
 import {
@@ -50,15 +51,48 @@ import {
 } from './lib/domain-feeds.js';
 import {
   generateDigestForDate, loadDigest, digestStatus,
+  buildDigestMaterial, saveAiDraft,
 } from './lib/digest.js';
+import { buildSummaryMaterial, saveAiSummaries } from './lib/summaries.js';
 import { deriveHNQueries, resolveHNQueryCount } from './lib/feeds.js';
+import {
+  readWorkbench, saveWorkbench, touchWorkbench, resetWorkbench,
+  exportBackup, importBackup, BUILTIN_QUOTES
+} from './lib/workbench.js';
+import { filesRoot, listFiles, readTextFile, fileAction, openWithSystem, fileForDownload } from './lib/workfiles.js';
+import { NODE as MCP_NODE, MCP as MCP_SCRIPT, inspectClients, probeMcp, setupReport } from './lib/mcp-setup.js';
+import { mcpCatalog } from './lib/mcp-catalog.js';
+import { getPrompts, DUAL_TRACK } from './lib/prompts.js';
 
 const PORT = Number(process.env.RADAR_PORT || 8790);
 const HOST = '127.0.0.1';
 const START = Date.now();
 const WEB_DIR = path.join(ROOT, 'web', 'dist');
 const HISTORY_DIR = path.join(DATA_DIR, 'history');
-const VERSION = '2.0.0';
+const VERSION = '2.4.0';
+let mcpProbeCache = { at: 0, data: null };
+async function cachedMcpProbe() {
+  if (mcpProbeCache.data && Date.now() - mcpProbeCache.at < 30000) return mcpProbeCache.data;
+  const d = await probeMcp();
+  mcpProbeCache = { at: Date.now(), data: d };
+  return d;
+}
+function readRoutineStatus() {
+  return readJSON(path.join(DATA_DIR, 'routine.json'), null);
+}
+function startRoutine(force) {
+  const script = path.join(ROOT, 'scripts', 'daily-routine.mjs');
+  const args = [script];
+  if (force) args.push('--force');
+  try {
+    const child = spawn(process.execPath, args, {
+      cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true,
+      env: Object.assign({}, process.env, { RADAR_CHANNEL: 'mcp' })
+    });
+    child.unref();
+    return true;
+  } catch (e) { return false; }
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -304,6 +338,9 @@ const server = http.createServer(async function (req, res) {
 
   try {
     if (p.startsWith('/api/')) {
+      if (method === 'GET' && p === '/api/mcp/catalog') {
+        return sendJSON(res, 200, mcpCatalog());
+      }
       if (method === 'GET' && p === '/api/health') {
         return sendJSON(res, 200, { ok: true, version: VERSION, node: process.version, uptime: Math.round((Date.now() - START) / 1000) });
       }
@@ -334,6 +371,7 @@ const server = http.createServer(async function (req, res) {
         const body = await readBody(req).catch(function () { return {}; });
         // 起始位置：优先用调用方给的当前值，没有就用用户主目录
         let initial = String((body && body.initial) || '').trim();
+        if (initial === 'desktop' && process.env.USERPROFILE) initial = process.env.USERPROFILE + '\\Desktop';
         if (!initial) initial = process.env.USERPROFILE || 'C:\\';
         // 起始路径必须存在且是目录，否则对话框会弹在奇怪的地方
         try {
@@ -384,7 +422,10 @@ const server = http.createServer(async function (req, res) {
           ps.on('close', function () {
             clearTimeout(timer);
             const picked = out.match(/PICKED=(.+)/);
-            if (picked) return resolve({ ok: true, path: picked[1].trim() });
+          if (picked) {
+            const p = picked[1].trim();
+            return resolve({ ok: true, path: p, dir: p });
+          }
             if (/CANCELLED/.test(out)) return resolve({ ok: false, cancelled: true });
             resolve({ ok: false, reason: (errOut || out || '对话框没有返回结果').slice(0, 300) });
           });
@@ -585,9 +626,51 @@ const server = http.createServer(async function (req, res) {
         const cfg = loadConfig();
         if (!isInside(dir, cfg.allowedRoots)) return sendErr(res, 403, '目录越界，拒绝打开', 'FORBIDDEN');
         if (!fs.existsSync(dir)) return sendErr(res, 404, '目录不存在：' + dir, 'NOT_FOUND');
-        const { spawn } = await import('node:child_process');
         spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
         return sendJSON(res, 200, { opened: dir });
+      }
+      // 给已安装工具创建 Windows .lnk 快捷方式（目标目录可选，通过原生文件夹对话框选择）
+      if (method === 'POST' && p === '/api/shortcut') {
+        if (process.platform !== 'win32') return sendErr(res, 400, '仅支持 Windows 创建 .lnk 快捷方式', 'UNSUPPORTED');
+        const body = await readBody(req);
+        const fullName = String((body && body.fullName) || '').trim();
+        const targetDir = String((body && body.targetDir) || '').trim();
+        if (!fullName) return sendErr(res, 400, '缺少 fullName', 'INVALID_ARGUMENT');
+        if (!targetDir) return sendErr(res, 400, '请选择快捷方式的保存目录', 'INVALID_ARGUMENT');
+        // 快捷方式目录由用户通过 Windows 原生文件夹对话框亲自指定，不套用安装目录的 allowedRoots 限制
+        const install = listInstalled().find(function (x) { return x.fullName === fullName; });
+        if (!install) return sendErr(res, 404, '未找到已安装记录：' + fullName, 'NOT_FOUND');
+        if (!fs.existsSync(install.dir)) return sendErr(res, 404, '安装目录不存在：' + install.dir, 'NOT_FOUND');
+        const exe = findExecutable(install.dir, install.name);
+        if (!exe || exe.kind !== 'exe') return sendErr(res, 400, '没有找到可直接启动的 .exe，无法创建快捷方式', 'NO_EXECUTABLE');
+        if (!fs.existsSync(exe.file)) return sendErr(res, 404, '程序文件不存在：' + exe.file, 'NOT_FOUND');
+        try {
+          if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
+            return sendErr(res, 404, '目标目录不存在：' + targetDir, 'NOT_FOUND');
+          }
+        } catch (e) { return sendErr(res, 404, '目标目录不可读：' + targetDir, 'NOT_FOUND'); }
+        const lnkPath = path.join(targetDir, install.name + '.lnk');
+        const psEscape = function (s) { return String(s).replace(/'/g, "''"); };
+        const script = [
+          '$ws = New-Object -ComObject WScript.Shell',
+          '$sc = $ws.CreateShortcut(' + "'" + psEscape(lnkPath) + "'" + ')',
+          '$sc.TargetPath = ' + "'" + psEscape(exe.file) + "'",
+          '$sc.WorkingDirectory = ' + "'" + psEscape(path.dirname(exe.file)) + "'",
+          '$sc.Description = ' + "'" + psEscape(install.fullName) + "'",
+          '$sc.IconLocation = ' + "'" + psEscape(exe.file) + ',0' + "'",
+          '$sc.Save()',
+        ].join('; ');
+        const r = spawnSync('powershell', ['-NoProfile', '-STA', '-Command', script], {
+          stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 15000
+        });
+        if (r.status !== 0 || !fs.existsSync(lnkPath)) {
+          const detail = (r.stderr || r.stdout || '').toString('utf8').trim().slice(0, 300);
+          return sendErr(res, 500, '创建快捷方式失败：' + detail, 'SHORTCUT_FAILED');
+        }
+        return sendJSON(res, 200, {
+          created: true, path: lnkPath, target: exe.file, name: install.name + '.lnk',
+          workDir: targetDir
+        });
       }
       if (method === 'GET' && p === '/api/tags') {
         // 二级标签：从标题/摘要/话题里聚类，形成可筛选的标签云
@@ -844,23 +927,55 @@ const server = http.createServer(async function (req, res) {
       }
       if (method === 'GET' && p === '/api/aihot') {
         try {
-          const { fetchHotTopics, fetchDaily, fetchSelected } = await import('./lib/aihot.js');
+          const aihot = await import('./lib/aihot.js');
           const want = url.searchParams.get('what') || 'all';
           const out = {};
+
+          if (want === 'story') {
+            out.story = await aihot.fetchStory(url.searchParams.get('id') || '');
+            out.source = 'AIHOT';
+            out.fetchedAt = new Date().toISOString();
+            return sendJSON(res, 200, out);
+          }
+
+          const tasks = [];
           if (want === 'all' || want === 'hot') {
-            const h = await fetchHotTopics({ limit: 10 });
-            out.topics = h.topics;
+            tasks.push(['topics', function () { return aihot.fetchHotTopics({ limit: 10 }).then(function (h) { return h.topics; }); }]);
           }
           if (want === 'all' || want === 'daily') {
-            const d = await fetchDaily(url.searchParams.get('date') || '');
-            out.daily = d;
+            tasks.push(['daily', function () { return aihot.fetchDaily(url.searchParams.get('date') || ''); }]);
           }
           if (want === 'all' || want === 'items') {
-            const s = await fetchSelected({ limit: 10 });
-            out.items = s.items;
+            tasks.push(['items', function () { return aihot.fetchSelected({ limit: 10 }).then(function (s) { return s.items; }); }]);
+          }
+          if (want === 'all' || want === 'weekly') {
+            tasks.push(['weekly', function () { return aihot.fetchWeeklyLatest(); }]);
+          }
+          if (want === 'all' || want === 'monthly') {
+            tasks.push(['monthly', function () { return aihot.fetchMonthlyLatest(); }]);
+          }
+          if (want === 'dailies') {
+            tasks.push(['dailies', function () { return aihot.fetchDailyList(); }]);
+          }
+
+          // 单个上游失败不拖垮整页：可用部分照常返回，失败原因放进 errors
+          const errors = [];
+          const results = await Promise.all(tasks.map(async function (t) {
+            try {
+              return [t[0], await t[1]()];
+            } catch (e) {
+              errors.push(t[0] + ': ' + ((e && e.message) || '未知错误'));
+              return null;
+            }
+          }));
+          for (const r of results) if (r) out[r[0]] = r[1];
+
+          if (errors.length && !Object.keys(out).length) {
+            return sendErr(res, 502, 'AIHOT 拉取失败：' + errors.join('；'), 'UPSTREAM');
           }
           out.source = 'AIHOT';
           out.fetchedAt = new Date().toISOString();
+          if (errors.length) out.errors = errors;
           return sendJSON(res, 200, out);
         } catch (e) {
           return sendErr(res, 502, 'AIHOT 拉取失败：' + e.message, 'UPSTREAM');
@@ -1172,7 +1287,14 @@ const server = http.createServer(async function (req, res) {
             });
             if (r.queries && r.queries.length) {
               queries = r.queries.map(function (q) {
-                return { q: q.q, keyword: q.keyword || q.q, reason: q.reason || 'AI 扩展', source: 'ai' };
+                return {
+                  q: q.q,
+                  keyword: q.keyword || q.q,
+                  reason: q.reason || 'AI 扩展',
+                  source: 'ai',
+                  windowDays: q.windowDays != null ? q.windowDays : 30,
+                  minStars: q.minStars != null ? q.minStars : minStars
+                };
               });
               generatedBy = 'ai';
             } else if (r.skipped) {
@@ -1189,7 +1311,17 @@ const server = http.createServer(async function (req, res) {
         if (!queries.length) {
           const target = dom || { id: domainId || 'tech', name: body.name || body.q || '', desc: '', classify: { strong: body.strong || [], weak: body.weak || [] } };
           const r = suggestRootKeywords(target, { since: since, minStars: minStars, perRoot: 6 });
-          queries = r.queries;
+          // 兜底词同样只给干净关键词，时间窗/星数转成隐藏采集参数
+          queries = (r.queries || []).map(function (q) {
+            return {
+              q: q.keyword || q.q,
+              keyword: q.keyword || q.q,
+              reason: q.reason || '',
+              source: 'root',
+              windowDays: 30,
+              minStars: minStars
+            };
+          });
           if (!queries.length && !note) {
             note = '词根表里没有匹配到这个领域，请手动填写英文关键词，或补充 config/domain-roots.json';
           }
@@ -1200,7 +1332,14 @@ const server = http.createServer(async function (req, res) {
         if (commit && dom && queries.length) {
           for (const q of queries) {
             try {
-              addKeyword(dom.id, { q: q.q, sort: 'stars', perPage: 25 });
+              addKeyword(dom.id, {
+                q: q.q,
+                sort: 'stars',
+                perPage: 25,
+                source: q.source || 'ai',
+                minStars: q.minStars,
+                windowDays: q.windowDays
+              });
               committed.push(q.q);
             } catch (e) { /* 重复的跳过即可 */ }
           }
@@ -1212,7 +1351,14 @@ const server = http.createServer(async function (req, res) {
           note: note,
           committed: committed,
           queries: queries.map(function (q) {
-            return { q: q.q, keyword: q.keyword || q.q, reason: q.reason || '', source: q.source || generatedBy };
+            return {
+              q: q.q,
+              keyword: q.keyword || q.q,
+              reason: q.reason || '',
+              source: q.source || generatedBy,
+              minStars: q.minStars,
+              windowDays: q.windowDays
+            };
           }),
         });
       }
@@ -1286,6 +1432,8 @@ const server = http.createServer(async function (req, res) {
                 sort: (raw && raw.sort) || 'stars',
                 perPage: (raw && raw.perPage) || 20,
                 source: (raw && raw.source) || 'trial',
+                minStars: raw && raw.minStars != null ? raw.minStars : undefined,
+                windowDays: raw && raw.windowDays != null ? raw.windowDays : undefined,
               });
               added.push(q);
             } catch (e) {
@@ -1509,6 +1657,53 @@ const server = http.createServer(async function (req, res) {
         if (!dg) return sendErr(res, 404, '没有 ' + wantDate + ' 的日报', 'NOT_FOUND');
         return sendJSON(res, 200, { digest: dg });
       }
+      /* 免本机 API Key 的 AI 日报供稿：取候选材料 / 保存模型写好的草稿 */
+      if (method === 'GET' && p === '/api/digest/ai-material') {
+        const wantDate = String(url.searchParams.get('date') || '').trim();
+        try {
+          const mat = await buildDigestMaterial(wantDate || undefined);
+          return sendJSON(res, 200, mat);
+        } catch (e) {
+          return sendErr(res, e.code === 'NO_EDITION' ? 404 : 400, e.message, e.code || 'MATERIAL_FAILED');
+        }
+      }
+      if (method === 'POST' && p === '/api/digest/save-ai') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body || typeof body !== 'object') return sendErr(res, 400, '请求体必须是 JSON 对象', 'INVALID_ARGUMENT');
+        try {
+          const dg = await saveAiDraft(body.date || undefined, body, { model: body.model, topN: body.topN });
+          return sendJSON(res, 200, { saved: true, digest: dg });
+        } catch (e) {
+          const status = e.code === 'NO_EDITION' ? 404 : 400;
+          return sendErr(res, status, e.message, e.code || 'DIGEST_DRAFT_INVALID');
+        }
+      }
+      /* 免本机 API Key 的雷达条目 AI 速览供稿：取带原文/README 片段的材料包 / 保存模型写好的速览 */
+      if (method === 'GET' && p === '/api/summary/ai-material') {
+        const wantDate = String(url.searchParams.get('date') || '').trim();
+        try {
+          const mat = await buildSummaryMaterial({
+            date: wantDate || undefined,
+            limit: Number(url.searchParams.get('limit') || 120),
+            all: url.searchParams.get('all') === '1',
+            fetchContext: url.searchParams.get('fetch') !== '0'
+          });
+          return sendJSON(res, 200, mat);
+        } catch (e) {
+          return sendErr(res, e.code === 'NO_EDITION' ? 404 : 400, e.message, e.code || 'SUMMARY_MATERIAL_FAILED');
+        }
+      }
+      if (method === 'POST' && p === '/api/summary/save-ai') {
+        const body = await readBody(req).catch(function () { return null; });
+        if (!body || typeof body !== 'object') return sendErr(res, 400, '请求体必须是 JSON 对象', 'INVALID_ARGUMENT');
+        try {
+          const r = await saveAiSummaries(body.date || undefined, body, { model: body.model });
+          return sendJSON(res, 200, Object.assign({ saved: true }, r));
+        } catch (e) {
+          const status = e.code === 'NO_EDITION' ? 404 : 400;
+          return sendErr(res, status, e.message, e.code || 'SUMMARY_DRAFT_INVALID');
+        }
+      }
       if (method === 'POST' && p === '/api/digest/generate') {
         const body = await readBody(req).catch(function () { return {}; });
         const wantDate = String((body && body.date) || url.searchParams.get('date') || '').trim()
@@ -1601,6 +1796,21 @@ const server = http.createServer(async function (req, res) {
           return sendJSON(res, 200, { queries: r.queries || [], model: cfg.model });
         } catch (e) {
           return sendErr(res, 502, 'AI 策划失败：' + e.message, 'AI_UPSTREAM');
+        }
+      }
+      if (method === 'POST' && p === '/api/ai/domain-plan') {
+        // AI 一句话智能配置领域：只返回建议，不写配置；用户确认后才由向导落盘。
+        // 没配 Key / 调用失败时返回结构化错误，前端自动退回本地词根表，流程不中断。
+        const cfg = loadAiConfig();
+        if (!isAiReady(cfg)) return sendErr(res, 400, publicAiConfig(cfg).reason, 'AI_NOT_READY');
+        try {
+          const body = await readBody(req).catch(function () { return {}; });
+          const { planDomain } = await import('./lib/ai.js');
+          const r = await planDomain({ name: body && body.name, desc: body && body.desc });
+          // 无论成功还是上游失败都返回 200 + 结构化 ok，让前端走统一降级提示
+          return sendJSON(res, 200, r);
+        } catch (e) {
+          return sendJSON(res, 200, { ok: false, reason: 'AI 配置失败：' + e.message });
         }
       }
       if (method === 'POST' && p === '/api/ai/test') {
@@ -1748,6 +1958,22 @@ const server = http.createServer(async function (req, res) {
           catch (e) { return sendErr(res, 500, e.message, 'REMOVE_FAILED'); }
         }
       }
+      if (p === '/api/briefs') {
+        if (method === 'GET') return sendJSON(res, 200, { briefs: listBriefs() });
+        if (method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          try { return sendJSON(res, 200, addBriefs(body)); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_ARGUMENT'); }
+        }
+        if (method === 'PUT') {
+          const body = await readBody(req).catch(function () { return {}; });
+          try { return sendJSON(res, 200, updateBrief(body.id, body)); }
+          catch (e) { return sendErr(res, 400, e.message, 'UPDATE_FAILED'); }
+        }
+        if (method === 'DELETE') {
+          return sendJSON(res, 200, removeBrief(url.searchParams.get('id') || ''));
+        }
+      }
       /* ---------- 功能心愿：POST /api/wishes ---------- */
       // 「我想要 RSS / 论文源」这类诉求，纯本地记录到 data/user.json。
       // 存在的意义：领域向导的数据源一栏目前只有 GitHub 真能用，
@@ -1849,6 +2075,116 @@ const server = http.createServer(async function (req, res) {
           installRoot: loadConfig().installRoot,
           collecting: collectingNow()
         });
+      }
+      /* ---------- 我的工作台（data/workbench.json） ---------- */
+      if (p === '/api/workbench') {
+        if (method === 'GET') {
+          const wb = touchWorkbench();
+          return sendJSON(res, 200, {
+            workbench: wb,
+            quotes: BUILTIN_QUOTES.concat(wb.quotes),
+            today: today()
+          });
+        }
+        if (method === 'PUT' || method === 'POST') {
+          const body = await readBody(req).catch(function () { return {}; });
+          return sendJSON(res, 200, { workbench: saveWorkbench(body) });
+        }
+      }
+      if (method === 'POST' && p === '/api/workbench/reset') {
+        return sendJSON(res, 200, { workbench: resetWorkbench() });
+      }
+      if (method === 'GET' && p === '/api/workbench/backup') {
+        return sendJSON(res, 200, exportBackup());
+      }
+      if (method === 'POST' && p === '/api/workbench/restore') {
+        const body = await readBody(req, 8 * 1024 * 1024).catch(function () { return {}; });
+        try { return sendJSON(res, 200, importBackup(body)); }
+        catch (e) { return sendErr(res, 400, e.message, 'INVALID_BACKUP'); }
+      }
+      if (method === 'GET' && p === '/api/workbench/mcp-status') {
+        const clients = inspectClients();
+        const probe = await cachedMcpProbe();
+        const configured = clients.some(function (c) { return c.status === 'already' || c.status === 'written'; });
+        const eds = listEditions();
+        const latest = eds[0] || null;
+        const briefPath = path.join(DATA_DIR, 'morning-brief.md');
+        return sendJSON(res, 200, {
+          configured: configured,
+          command: MCP_NODE,
+          args: [MCP_SCRIPT],
+          clients: clients,
+          probeOk: probe.ok,
+          toolCount: probe.tools,
+          toolNames: probe.names || [],
+          prompts: getPrompts({ toolCount: probe.tools }),
+          dualTrack: DUAL_TRACK,
+          routine: readRoutineStatus(),
+          briefExists: fs.existsSync(briefPath),
+          latestDate: latest ? latest.date : null,
+          staleDays: latest ? Math.max(0, Math.floor((Date.now() - new Date(latest.date + 'T00:00:00+08:00').getTime()) / 86400000)) : -1,
+          collecting: collectingNow()
+        });
+      }
+      if (method === 'POST' && p === '/api/workbench/setup-mcp') {
+        const report = await setupReport({ apply: true });
+        mcpProbeCache = { at: 0, data: null };
+        return sendJSON(res, 200, report);
+      }
+      if (method === 'GET' && p === '/api/workbench/routine') {
+        const briefPath = path.join(DATA_DIR, 'morning-brief.md');
+        let brief = '';
+        try { brief = fs.readFileSync(briefPath, 'utf8'); } catch (e) { /* 还没生成 */ }
+        return sendJSON(res, 200, { status: readRoutineStatus(), brief: brief });
+      }
+      if (method === 'POST' && p === '/api/workbench/routine') {
+        const body = await readBody(req).catch(function () { return {}; });
+        const force = !!(body && body.force);
+        const st = readRoutineStatus();
+        if (!force && st && st.date === today() && st.status === 'ok') {
+          return sendJSON(res, 200, { started: false, skipped: true, reason: '今天已成功巡检过', status: st });
+        }
+        const started = startRoutine(force);
+        return sendJSON(res, started ? 200 : 500, { started: started, force: force });
+      }
+      if (method === 'POST' && p === '/api/workbench/one-shot') {
+        const report = await setupReport({ apply: true });
+        mcpProbeCache = { at: 0, data: null };
+        const st = readRoutineStatus();
+        const routineStarted = (st && st.date === today() && st.status === 'ok') ? false : startRoutine(false);
+        return sendJSON(res, 200, Object.assign({}, report, { routineStarted: routineStarted }));
+      }
+      /* ---------- 我的文件（工作台资料管理） ---------- */
+      if (p === '/api/workfiles') {
+        if (method === 'GET') {
+          try { return sendJSON(res, 200, listFiles(url.searchParams.get('dir') || '')); }
+          catch (e) { return sendErr(res, 400, e.message, 'INVALID_PATH'); }
+        }
+        if (method === 'POST') {
+          const body = await readBody(req, 8 * 1024 * 1024).catch(function () { return {}; });
+          try { return sendJSON(res, 200, fileAction(body)); }
+          catch (e) { return sendErr(res, 400, e.message, 'FILE_ACTION_FAILED'); }
+        }
+      }
+      if (method === 'GET' && p === '/api/workfiles/content') {
+        try { return sendJSON(res, 200, readTextFile(url.searchParams.get('path') || '')); }
+        catch (e) { return sendErr(res, 400, e.message, 'READ_FAILED'); }
+      }
+      if (method === 'POST' && p === '/api/workfiles/open') {
+        const body = await readBody(req).catch(function () { return {}; });
+        try { return sendJSON(res, 200, openWithSystem(body.path || '')); }
+        catch (e) { return sendErr(res, 400, e.message, 'OPEN_FAILED'); }
+      }
+      if (method === 'GET' && p === '/api/workfiles/download') {
+        try {
+          const f = fileForDownload(url.searchParams.get('path') || '');
+          res.writeHead(200, {
+            'content-type': 'application/octet-stream',
+            'content-disposition': 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(f.name),
+            'content-length': fs.statSync(f.file).size
+          });
+          return fs.createReadStream(f.file).pipe(res);
+        } catch (e) { return sendErr(res, 400, e.message, 'DOWNLOAD_FAILED'); }
       }
       return sendErr(res, 404, '未知接口：' + p, 'NOT_FOUND');
     }

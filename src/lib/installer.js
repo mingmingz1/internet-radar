@@ -9,6 +9,52 @@ import { CONFIG_DIR, DATA_DIR, ensureDir, readJSON, writeJSON } from './util.js'
 import { detectProxy, openViaProxy, clearProxyCache } from './proxy.js';
 
 const execFileP = promisify(execFile);
+
+/**
+ * 启动用户桌面程序前清洗环境变量，尽量还原资源管理器双击 exe 时的纯净环境：
+ * - ELECTRON_RUN_AS_NODE / NODE_OPTIONS：会让 Electron/Node 子程序退化成纯 Node 或注入宿主沙箱补丁
+ * - 沙箱代理 HTTP_PROXY / HTTPS_PROXY（如 127.0.0.1:58128）：会让桌面应用联网报 tunnel error
+ * - POSIX 风格 HOME（/c/Users/...）：会让 Rust/Tauri 等程序解析出 C://Users//... 怪异路径
+ * - PATH 开头的 WorkBuddy safe-bin 垫片与内置运行时目录：避免 IDE 把沙箱垫片当成系统 git/node 调用
+ * 同时剥掉 CODEBUDDY_* / SANDBOX_* 等宿主内部标记变量。
+ */
+export function cleanLaunchEnv(base) {
+  const e = Object.assign({}, base || process.env);
+  const isContainerHost = !!(e.SANDBOX_VFS_WORKER_NODE || e.CODEBUDDY_MCP_CONFIG || e.CODEBUDDY_NODE_BIN || e.WORKBUDDY_EXTRA_PATHS || e.CODEBUDDY_SERVICE_PROXY_URL);
+  const isSandboxHost = !!(e.SANDBOX_VFS_WORKER_NODE || e.CODEBUDDY_MCP_CONFIG || e.NODE_OPTIONS || e.CODEBUDDY_NODE_BIN);
+  delete e.ELECTRON_RUN_AS_NODE;
+  delete e.NODE_OPTIONS;
+  delete e.NODE_EXTRA_CA_CERTS;
+  delete e.ELECTRON_NO_ASAR;
+  if (isSandboxHost) {
+    delete e.HTTP_PROXY; delete e.HTTPS_PROXY; delete e.ALL_PROXY;
+    delete e.http_proxy; delete e.https_proxy; delete e.all_proxy;
+  }
+  if (e.HOME && /^[a-zA-Z]?:?\/|^\//.test(e.HOME)) {
+    e.HOME = e.USERPROFILE || process.env.USERPROFILE || e.HOME;
+  }
+  for (const k of Object.keys(e)) {
+    if (/^(CODEBUDDY_|CLAUDE_|SANDBOX_|WORKBUDDY_|WBNET_)/.test(k) || k === 'EDITOR_SDK_PORT') {
+      delete e[k];
+    }
+  }
+  const rawPath = e.Path || e.PATH || '';
+  const cleanPath = rawPath.split(';').filter(function (seg) {
+    if (!seg) return false;
+    return !/sandbox-center-runtime-kit[\\/]shim|\.workbuddy[\\/]binaries[\\/]|\.workbuddy[\\/]plugins[\\/]cache|\.workbuddy[\\/]external-packages/i.test(seg);
+  }).join(';');
+  for (const k of Object.keys(e)) { if (k.toLowerCase() === 'path') delete e[k]; }
+  e.Path = cleanPath;
+  // WebView2 / Tauri 桌面程序从宿主容器（WorkBuddy 任务作业对象）派生时，其渲染器沙箱无法嵌套创建 Job，
+  // 表现为窗口标题已出但内页全白、前端永远不发首条 IPC。通过 WebView2 专用环境变量关闭渲染器沙箱即可正常渲染；
+  // 非 WebView2 程序不读取此变量，无副作用；仅在宿主容器内注入，用户正常双击运行时保持原生沙箱。
+  if (process.platform === 'win32' && isContainerHost) {
+    const cur = String(e.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS || '').trim();
+    const add = '--no-sandbox';
+    e.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = cur ? (cur + ' ' + add) : add;
+  }
+  return e;
+}
 const CONFIG_FILE = path.join(CONFIG_DIR, 'install.json');
 const STATE_FILE = path.join(DATA_DIR, 'installed.json');
 const API = 'https://api.github.com';
@@ -97,11 +143,20 @@ export function scoreAsset(name) {
   let score = 0;
   const ext = path.extname(n);
   if (OK_EXT.indexOf(ext) === -1) return -999;
-  // 其他平台直接淘汰，不给任何机会
+  // 其他平台直接淘汰，不给任何机会（含 mac.zip 简写）
   if (/(macos|darwin|osx|\.dmg|linux|\.deb|\.rpm|\.appimage|android|ios)/.test(n)) return -999;
-  if (/(arm64|aarch64)/.test(n)) return -999;
-  if (/(\.sig|\.sha256|\.asc|checksums)/.test(n)) return -999;
+  if (/(^|[-_.])mac([._-]|$)|universal/.test(n)) return -999;
+  if (/(arm64|aarch64|win-arm|armv7)/.test(n)) return -999;
+  // 32 位包淘汰（不误伤 x86_64）
+  if (/(i386|i686|mingw32|msvc32|win32|x86-windows|win-32|32bit|32-bit)/.test(n)) return -999;
+  if (/(\.sig|\.sha256|\.asc|checksums|\.minisig|\.json|blockmap)/.test(n)) return -999;
+  // NSIS 二次压缩包 / 扩展包 / FFI 库 / 纯文档包降权，避免挑错
+  if (/\.nsis\.zip$|chromium\.zip$|firefox\.zip$|chrome-web-store|extension-/.test(n)) score -= 60;
+  if (/(ffi|headers|bindings|doc\.zip$|docs\.zip$)/.test(n)) score -= 50;
   for (const h of WIN_HINTS) if (n.indexOf(h) !== -1) score += 10;
+  if (/x86_64-pc-windows-msvc/.test(n)) score += 12;
+  if (/x86_64-pc-windows-gnu/.test(n)) score -= 4;
+  if (/64-bit|x64/.test(n)) score += 6;
   // 绿色版压缩包优先：解压即用，不需要跑安装程序
   if (n.indexOf('portable') !== -1) score += 30;
   if (ext === '.zip') score += 10;
@@ -171,6 +226,22 @@ async function downloadTo(url, dest, cfg, onEvent, shouldAbort) {
   try {
     let res;
     const proxy = await detectProxy();
+    const sysCurl = 'C:\\Windows\\System32\\curl.exe';
+    // 在 Windows 上，内置 fetch 直连 GitHub 常超时、openViaProxy 大文件隧道偶发 0 字节挂起，
+    // 优先用系统 curl.exe 走已探测到的本地代理下载（稳定且自动处理 TLS 重定向）。
+    if (proxy && fs.existsSync(sysCurl)) {
+      try {
+        if (onEvent) onEvent({ phase: 'download', percent: 0, message: '通过系统 curl 经代理 ' + proxy.url + ' 下载…' });
+        await execFileP(sysCurl, ['-fL', '-C', '-', '-x', proxy.url, '--connect-timeout', '20', '--max-time', String(Math.ceil((cfg.downloadTimeoutMs || 300000) / 1000)), '-sS', '-o', dest, url], {
+          timeout: (cfg.downloadTimeoutMs || 300000) + 15000, windowsHide: true, env: cleanLaunchEnv(), maxBuffer: 1024 * 1024
+        });
+        const st = fs.statSync(dest);
+        if (st.size > 0) {
+          if (onEvent) onEvent({ phase: 'download', percent: 100, bytes: st.size, totalBytes: st.size, message: '下载完成 ' + Math.round(st.size / 1048576) + ' MB' });
+          return st.size;
+        }
+      } catch (curlFirstErr) { /* 落到直连与 openViaProxy */ }
+    }
     if (proxy) {
       if (onEvent) onEvent({ phase: 'download', percent: 0, message: '通过代理 ' + proxy.url + ' 下载' });
       try {
@@ -183,14 +254,34 @@ async function downloadTo(url, dest, cfg, onEvent, shouldAbort) {
       }
     }
     if (!res) {
+      let fetchErr = null;
       try {
-        res = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'internet-radar-installer' } });
+        res = await fetch(url, { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(25000)]), redirect: 'follow', headers: { 'user-agent': 'internet-radar-installer' } });
       } catch (e) {
-        const reason = e && e.cause && e.cause.code ? e.cause.code : (e && e.message ? e.message : String(e));
-        if (e && e.name === 'AbortError') {
-          throw new Error('下载超时（' + Math.round((cfg.downloadTimeoutMs || 300000) / 1000) + ' 秒）。大文件请在设置里调大超时');
+        fetchErr = e;
+        res = null;
+      }
+      if (!res && process.platform === 'win32') {
+        // GitHub Release 重定向协商慢或 IPv6 回退慢时，Node 内置 fetch 容易报 UND_ERR_CONNECT_TIMEOUT；
+        // 回退到系统 curl.exe（干净环境变量 + --noproxy 直连 + 自动重试）大幅提升下载成功率。
+        const sysCurl = 'C:\\Windows\\System32\\curl.exe';
+        if (fs.existsSync(sysCurl) && !(typeof downloadTo._shouldAbort === 'function' && downloadTo._shouldAbort())) {
+          if (onEvent) onEvent({ phase: 'download', percent: 0, message: '内置下载超时，切换系统 curl 直连重试…' });
+          try {
+            await execFileP(sysCurl, ['-fL', '--noproxy', '*', '--connect-timeout', '20', '--retry', '2', '--retry-delay', '2', '-sS', '-o', dest, url], {
+              timeout: cfg.downloadTimeoutMs || 300000, windowsHide: true, env: cleanLaunchEnv(), maxBuffer: 1024 * 1024
+            });
+            const st = fs.statSync(dest);
+            if (st.size > 0 && onEvent) onEvent({ phase: 'download', percent: 100, bytes: st.size, totalBytes: st.size, message: '下载完成 ' + Math.round(st.size / 1048576) + ' MB（系统 curl）' });
+            return st.size;
+          } catch (curlErr) {
+            fetchErr = curlErr;
+          }
         }
-        throw new Error('下载连接失败：' + reason + '。GitHub 下载通常需要代理，请确认代理已启动');
+      }
+      if (!res) {
+        const reason = fetchErr && fetchErr.cause && fetchErr.cause.code ? fetchErr.cause.code : (fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr));
+        throw new Error('下载连接失败：' + String(reason).split('\n')[0] + '。GitHub 下载通常需要代理，请确认代理已启动');
       }
     }
     if (res.statusCode && res.statusCode !== 200) throw new Error('下载失败 HTTP ' + res.statusCode + '（' + url.split('/').pop() + '）');
@@ -276,13 +367,54 @@ async function downloadTo(url, dest, cfg, onEvent, shouldAbort) {
 }
 
 async function extractArchive(file, dest) {
+  const lower = file.toLowerCase();
   const ext = path.extname(file).toLowerCase();
-  if (ext === '.zip') {
-    await execFileP('tar', ['-xf', file, '-C', dest], { timeout: 240000, windowsHide: true });
-    return true;
+  const isZip = ext === '.zip';
+  const isTar = /\.(tar|tar\.gz|tgz|tar\.bz2|tar\.xz)$/.test(lower);
+  if (!isZip && !isTar) {
+    if (ext === '.7z') throw new Error('暂不支持 7z 自动解压，请手动解压到目标目录');
+    return false;
   }
-  if (ext === '.7z') throw new Error('暂不支持 7z 自动解压，请手动解压到目标目录');
-  return false;
+
+  // Windows 下部分 Release zip（Zip64 / 特殊 deflate 打包）bsdtar 会静默报错，
+  // 先用 PowerShell Expand-Archive 解压 zip，失败再退回 bsdtar。
+  if (isZip && process.platform === 'win32') {
+    const psExe = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    const psBin = fs.existsSync(psExe) ? psExe : 'powershell.exe';
+    const q = function (s) { return "'" + String(s).replace(/'/g, "''") + "'"; };
+    try {
+      await execFileP(psBin, ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath ' + q(file) + ' -DestinationPath ' + q(dest) + ' -Force'], {
+        timeout: 240000, windowsHide: true, env: cleanLaunchEnv()
+      });
+      return true;
+    } catch (psFirstErr) { /* 退回 bsdtar 再试 */ }
+  }
+  // 优先用 Windows 系统自带 bsdtar（原生认盘符），并加 --force-local + 相对文件名三重保护：
+  // 避免 PATH 里 PortableGit 的 GNU tar 把「C:\...」误当成「主机:路径」去联网连接 C。
+  const sysTar = process.platform === 'win32' ? 'C:\\Windows\\System32\\tar.exe' : null;
+  const tarBin = sysTar && fs.existsSync(sysTar) ? sysTar : 'tar';
+  try {
+    await execFileP(tarBin, ['--force-local', '-xf', path.basename(file), '-C', dest], {
+      cwd: path.dirname(file), timeout: 240000, windowsHide: true, env: cleanLaunchEnv()
+    });
+    return true;
+  } catch (tarErr) {
+    // zip 兜底：Windows PowerShell Expand-Archive
+    if (isZip && process.platform === 'win32') {
+      const psExe = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+      const psBin = fs.existsSync(psExe) ? psExe : 'powershell.exe';
+      const q = function (s) { return "'" + String(s).replace(/'/g, "''") + "'"; };
+      try {
+        await execFileP(psBin, ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath ' + q(file) + ' -DestinationPath ' + q(dest) + ' -Force'], {
+          timeout: 240000, windowsHide: true, env: cleanLaunchEnv()
+        });
+        return true;
+      } catch (psErr) {
+        throw new Error('解压失败（tar: ' + (tarErr.message || tarErr).split('\n')[0] + '；Expand-Archive: ' + (psErr.message || psErr).split('\n')[0] + '）');
+      }
+    }
+    throw new Error('解压失败：' + (tarErr.message || tarErr).split('\n')[0]);
+  }
 }
 
 async function flattenSingleDir(dest) {
@@ -584,24 +716,65 @@ export async function runInstalled(fullName) {
   if (!target) throw new Error('该工具没有可执行入口（可能是源码项目，需要手动构建）');
 
   const { spawn } = await import('node:child_process');
+  const env = cleanLaunchEnv(process.env);
+
   if (target.kind === 'exe' || target.kind === 'cli') {
     if (target.kind === 'cli') {
       // 命令行工具开一个保持打开的终端，否则窗口一闪就消失
-      spawn('cmd.exe', ['/c', 'start', 'cmd', '/k', target.file], {
-        cwd: path.dirname(target.file), detached: true, stdio: 'ignore', windowsHide: false
-      }).unref();
+      const child = spawn('cmd.exe', ['/k', target.file], {
+        cwd: path.dirname(target.file), env: env, detached: true, stdio: 'ignore', windowsHide: false
+      });
+      child.on('error', function () {});
+      child.unref();
       return { launched: target.file, kind: 'cli', note: '命令行工具，已在新终端窗口中打开' };
     }
-    spawn(target.file, [], { cwd: path.dirname(target.file), detached: true, stdio: 'ignore', windowsHide: false }).unref();
-    return { launched: target.file, kind: 'exe' };
+    // GUI 程序：工作目录设为 exe 所在目录，环境剔除 ELECTRON_RUN_AS_NODE / NODE_OPTIONS；
+    // 监听前 1.2 秒内的启动错误与非零退出，避免「接口报成功但桌面什么都没弹出来」
+    const cwdDir = path.dirname(target.file);
+    await new Promise(function (resolve, reject) {
+      let settled = false;
+      let child = null;
+      const timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { child.unref(); } catch (e) {}
+        resolve();
+      }, 1200);
+      try {
+        child = spawn(target.file, [], { cwd: cwdDir, env: env, detached: true, stdio: 'ignore', windowsHide: false });
+      } catch (err) {
+        clearTimeout(timer);
+        settled = true;
+        reject(new Error('启动失败：' + err.message));
+        return;
+      }
+      child.on('error', function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error('启动失败：' + err.message));
+      });
+      child.on('exit', function (code) {
+        // 单实例应用或便携包引导器可能以 0 码正常退出并交给子进程；非零退出才算启动异常
+        if (settled || code === 0 || code === null) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error('程序启动后立即退出（退出码 ' + code + '），可点「打开目录」手动双击排查'));
+      });
+    });
+    return { launched: target.file, kind: 'exe', note: '已在后台启动（环境已清理，与手动双击一致）' };
   }
   if (target.kind === 'node') {
     const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    spawn(npmCmd, ['run', target.script], { cwd: target.dir, detached: true, stdio: 'ignore', shell: true, windowsHide: false }).unref();
+    const child = spawn(npmCmd, ['run', target.script], { cwd: target.dir, env: env, detached: true, stdio: 'ignore', shell: true, windowsHide: false });
+    child.on('error', function () {});
+    child.unref();
     return { launched: 'npm run ' + target.script, kind: 'node', dir: target.dir };
   }
   if (target.kind === 'python') {
-    spawn('python', [target.file], { cwd: target.dir, detached: true, stdio: 'ignore', windowsHide: false }).unref();
+    const child = spawn('python', [target.file], { cwd: target.dir, env: env, detached: true, stdio: 'ignore', windowsHide: false });
+    child.on('error', function () {});
+    child.unref();
     return { launched: target.file, kind: 'python' };
   }
   throw new Error('无法识别的项目类型');

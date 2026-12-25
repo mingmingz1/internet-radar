@@ -21,6 +21,7 @@ async function req(path, options) {
 
 export const api = {
   health: function () { return req('/health'); },
+  mcpCatalog: function () { return req('/mcp/catalog'); },
   getConfig: function () { return req('/config'); },
   saveConfig: function (body) { return req('/config', { method: 'POST', body: body }); },
   // 选文件夹：后端弹 Windows 原生对话框，返回绝对路径
@@ -77,6 +78,10 @@ export const api = {
   getFavorites: function () { return req('/favorites'); },
   addFavorite: function (item) { return req('/favorites', { method: 'POST', body: item }); },
   removeFavorite: function (key) { return req('/favorites?key=' + encodeURIComponent(key), { method: 'DELETE' }); },
+  getBriefs: function () { return req('/briefs'); },
+  addBriefs: function (items) { return req('/briefs', { method: 'POST', body: Array.isArray(items) ? { items: items } : items }); },
+  updateBrief: function (id, patch) { return req('/briefs', { method: 'PUT', body: Object.assign({ id: id }, patch || {}) }); },
+  removeBrief: function (id) { return req('/briefs' + (id ? '?id=' + encodeURIComponent(id) : ''), { method: 'DELETE' }); },
   // 已读记录：本地存 data/user.json，用于「上次之后来了什么新的」
   getReads: function () { return req('/reads'); },
   markRead: function (items) { return req('/reads', { method: 'POST', body: { items: items } }); },
@@ -97,16 +102,28 @@ export const api = {
   saveAi: function (body) { return req('/ai', { method: 'POST', body: body }); },
   testAi: function () { return req('/ai/test', { method: 'POST', body: {} }); },
   suggestKeywords: function () { return req('/ai/keywords', { method: 'POST', body: {} }); },
+  planDomain: function (name, desc) { return req('/ai/domain-plan', { method: 'POST', body: { name: name, desc: desc } }); },
   cancelJob: function (id) { return req('/jobs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: {} }); },
   plan: function (fullName) { return req('/install/plan', { method: 'POST', body: { fullName: fullName } }); },
   install: function (fullName) { return req('/install', { method: 'POST', body: { fullName: fullName } }); },
   uninstall: function (fullName) { return req('/uninstall', { method: 'POST', body: { fullName: fullName } }); },
   reveal: function (dir) { return req('/reveal', { method: 'POST', body: { dir: dir } }); },
+  createShortcut: function (fullName, targetDir) {
+    return req('/shortcut', { method: 'POST', body: { fullName: fullName, targetDir: targetDir } });
+  },
   run: function (fullName) { return req('/run', { method: 'POST', body: { fullName: fullName } }); },
   stats: function () { return req('/stats'); },
   trends: function () { return req('/trends'); },
   sources: function () { return req('/sources'); },
-  aihot: function (what) { return req('/aihot' + (what ? '?what=' + encodeURIComponent(what) : '')); },
+  aihot: function (what, opts) {
+    const params = new URLSearchParams();
+    if (what) params.set('what', what);
+    const o = opts || {};
+    if (o.date) params.set('date', o.date);
+    if (o.id) params.set('id', o.id);
+    const q = params.toString();
+    return req('/aihot' + (q ? '?' + q : ''));
+  },
   getKeywords: function () { return req('/keywords'); },
   saveKeywords: function (body) { return req('/keywords', { method: 'POST', body: body }); },
 
@@ -174,6 +191,8 @@ export const api = {
   /** 带 date：取某天日报（没有时后端按需生成） */
   digest: function (date) { return req('/digest' + (date ? '?date=' + encodeURIComponent(date) : '')); },
   generateDigest: function (body) { return req('/digest/generate', { method: 'POST', body: body || {} }); },
+  digestAiMaterial: function (date) { return req('/digest/ai-material' + (date ? '?date=' + encodeURIComponent(date) : '')); },
+  saveAiDigest: function (body) { return req('/digest/save-ai', { method: 'POST', body: body || {} }); },
 
   /* ---------- 领域推荐源（config/domain-feeds.json） ---------- */
   /**
@@ -211,15 +230,59 @@ export const api = {
   },
 
   /* ---------- HN 搜索词派生 ---------- */
-  hnQueries: function (limit) { return req('/hn/queries' + (limit ? '?limit=' + limit : '')); }
+  hnQueries: function (limit) { return req('/hn/queries' + (limit ? '?limit=' + limit : '')); },
+
+  /* ---------- 我的工作台 ---------- */
+  workbench: function () { return req('/workbench'); },
+  saveWorkbench: function (body) { return req('/workbench', { method: 'PUT', body: body }); },
+  resetWorkbench: function () { return req('/workbench/reset', { method: 'POST', body: {} }); },
+  exportBackup: function () { return req('/workbench/backup'); },
+  restoreBackup: function (body) { return req('/workbench/restore', { method: 'POST', body: body }); },
+  mcpStatus: function () { return req('/workbench/mcp-status'); },
+  setupMcp: function () { return req('/workbench/setup-mcp', { method: 'POST', body: {} }); },
+  routineStatus: function () { return req('/workbench/routine'); },
+  runRoutine: function (force) { return req('/workbench/routine', { method: 'POST', body: force ? { force: true } : {} }); },
+  oneShotSetup: function () { return req('/workbench/one-shot', { method: 'POST', body: {} }); },
+
+  /* ---------- 我的文件 ---------- */
+  workfiles: function (dir) { return req('/workfiles' + (dir ? '?dir=' + encodeURIComponent(dir) : '')); },
+  workfileAction: function (body) { return req('/workfiles', { method: 'POST', body: body }); },
+  workfileContent: function (p) { return req('/workfiles/content?path=' + encodeURIComponent(p)); },
+  workfileOpen: function (p) { return req('/workfiles/open', { method: 'POST', body: { path: p } }); },
+  workfileDownloadUrl: function (p) { return '/api/workfiles/download?path=' + encodeURIComponent(p); }
 };
 
 export function watchJob(jobId, onEvent, onEnd) {
   const es = new EventSource(BASE + '/jobs/' + encodeURIComponent(jobId) + '/events');
+  let ended = false;
+  let closedManually = false;
+  let result = null;
   es.onmessage = function (e) {
-    if (e.data === '[DONE]') { es.close(); if (onEnd) onEnd(); return; }
-    try { onEvent(JSON.parse(e.data)); } catch (err) { /* 忽略坏帧 */ }
+    if (e.data === '[DONE]') {
+      es.close();
+      if (!ended) {
+        ended = true;
+        if (onEnd) onEnd(result || { ok: false, error: '任务异常结束，未收到完成标记' });
+      }
+      return;
+    }
+    try {
+      const data = JSON.parse(e.data);
+      // 服务端最后一帧是 { phase:'end', ok, error }，随后才是 [DONE]：
+      // 解析它作为回调结果，但不要当成普通日志塞进 onEvent（它没有 message）
+      if (data && data.phase === 'end' && typeof data.ok === 'boolean') {
+        result = { ok: data.ok, error: data.error || null };
+        return;
+      }
+      onEvent(data);
+    } catch (err) { /* 忽略坏帧 */ }
   };
-  es.onerror = function () { es.close(); if (onEnd) onEnd(); };
-  return function () { es.close(); };
+  es.onerror = function () {
+    es.close();
+    if (!ended && !closedManually) {
+      ended = true;
+      if (onEnd) onEnd(result || { ok: false, error: '任务连接中断，请稍候在「任务」页查看结果' });
+    }
+  };
+  return function () { closedManually = true; es.close(); };
 }

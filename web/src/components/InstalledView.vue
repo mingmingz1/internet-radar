@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, inject } from 'vue';
 import { api } from '../api.js';
+import AppIcon from './AppIcon.vue';
 
 const props = defineProps({ refreshKey: { type: Number, default: 0 } });
 const toast = inject('toast');
@@ -9,6 +10,42 @@ const rows = ref([]);
 const loading = ref(false);
 const pending = ref(null);
 const keyword = ref('');
+const shortcutFor = ref(null);
+const shortcutDir = ref('');
+const shortcutBusy = ref(false);
+
+function openShortcutDialog(r) {
+  shortcutFor.value = r;
+  shortcutDir.value = localStorage.getItem('radar.shortcutDir') || '';
+  shortcutBusy.value = false;
+}
+
+async function browseShortcutDir() {
+  try {
+    const res = await api.pickDir(shortcutDir.value || (shortcutFor.value && shortcutFor.value.dir) || '');
+    const picked = res && (res.path || res.dir);
+    if (res && res.ok && picked) shortcutDir.value = picked;
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function pickDesktopShortcut() {
+  try {
+    const r = await api.pickDir('desktop');
+    if (r && r.ok && r.path) shortcutDir.value = r.path;
+  } catch (e) { await browseShortcutDir(); }
+}
+
+async function doCreateShortcut() {
+  if (!shortcutFor.value || !shortcutDir.value.trim() || shortcutBusy.value) return;
+  shortcutBusy.value = true;
+  try {
+    const res = await api.createShortcut(shortcutFor.value.fullName, shortcutDir.value.trim());
+    localStorage.setItem('radar.shortcutDir', shortcutDir.value.trim());
+    toast('已创建：' + res.name, 'ok');
+    shortcutFor.value = null;
+  } catch (e) { toast(e.message, 'err'); }
+  finally { shortcutBusy.value = false; }
+}
 
 const filtered = computed(function () {
   const kw = keyword.value.trim().toLowerCase();
@@ -73,23 +110,27 @@ onMounted(load);
 
 <template>
   <section>
-    <div class="toolbar">
-      <h2 style="margin:0;font-size:16px">已安装工具</h2>
-      <span class="badge ok">{{ rows.length }} 个</span>
-      <div class="grow"><input v-model="keyword" aria-label="搜索已安装的工具" placeholder="搜索已安装的工具…" /></div>
-      <button @click="load">刷新</button>
+    <div class="page-head">
+      <div class="page-head-main">
+        <h2>已安装工具</h2>
+        <p class="page-head-sub">一键安装到本地的开源项目，共 {{ rows.length }} 个，可运行、创建快捷方式或卸载。</p>
+      </div>
+      <div class="page-head-actions">
+        <div class="grow"><input v-model="keyword" aria-label="搜索已安装的工具" placeholder="搜索已安装的工具…" /></div>
+        <button @click="load">刷新</button>
+      </div>
     </div>
 
-    <div v-if="loading" class="empty"><div class="empty-sub">加载中…</div></div>
+    <div v-if="loading" class="loading-note">正在读取已安装工具…</div>
 
     <div v-else-if="!rows.length" class="empty">
-      <div class="empty-icon">◇</div>
+      <div class="empty-icon"><AppIcon name="installed" :size="24" /></div>
       <div class="empty-title">还没有安装任何工具</div>
       <div class="empty-sub">到「今日雷达」里挑一个开源项目，点「一键安装」</div>
     </div>
 
     <div v-else-if="!filtered.length" class="empty">
-      <div class="empty-icon">∅</div>
+      <div class="empty-icon"><AppIcon name="empty" :size="24" /></div>
       <div class="empty-title">没有匹配的工具</div>
     </div>
 
@@ -125,8 +166,44 @@ onMounted(load);
             @click="runTool(r)"
           >▶ 运行</button>
           <button class="sm" @click="openDir(r.dir)">打开目录</button>
+          <button v-if="r.project && r.project.type === 'binary'" class="sm accent" @click="openShortcutDialog(r)">快捷方式</button>
           <button class="sm ghost" @click="copy(r.dir)">复制</button>
           <button class="sm danger" @click="pending = r">卸载</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="shortcutFor" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="shortcut-title" @click.self="shortcutFor = null" @keydown.esc="shortcutFor = null">
+      <div class="modal shortcut-modal">
+        <h3 id="shortcut-title">创建快捷方式</h3>
+        <p class="hint shortcut-desc">
+          为 <strong>{{ shortcutFor.name }}</strong> 生成 <code>{{ shortcutFor.name }}.lnk</code>，指向程序主文件
+          <code>{{ shortcutFor.entry }}</code>。
+        </p>
+        <div class="field shortcut-field">
+          <label for="shortcut-dir">保存到文件夹</label>
+          <div class="shortcut-row">
+            <input
+              id="shortcut-dir"
+              v-model="shortcutDir"
+              class="shortcut-input"
+              placeholder="已选目录会显示在这里，也可直接粘贴路径"
+              @keyup.enter="doCreateShortcut"
+            />
+            <button type="button" class="shortcut-pick-btn" :disabled="shortcutBusy" @click="browseShortcutDir">选择…</button>
+          </div>
+          <div class="shortcut-quick">
+            <span>快捷选择：</span>
+            <button type="button" class="shortcut-chip" :disabled="shortcutBusy" @click="shortcutDir = 'C:\\Users\\Public\\Desktop'">公共桌面</button>
+            <button type="button" class="shortcut-chip" :disabled="shortcutBusy" @click="pickDesktopShortcut">当前用户桌面…</button>
+            <button type="button" class="shortcut-chip" :disabled="shortcutBusy" @click="shortcutDir = shortcutFor.dir">程序所在目录</button>
+          </div>
+        </div>
+        <div class="actions shortcut-actions">
+          <button type="button" class="shortcut-cancel-btn" @click="shortcutFor = null">取消</button>
+          <button type="button" class="primary shortcut-submit-btn" :disabled="shortcutBusy || !shortcutDir.trim()" @click="doCreateShortcut">
+            {{ shortcutBusy ? '创建中…' : '创建快捷方式' }}
+          </button>
         </div>
       </div>
     </div>
@@ -147,3 +224,21 @@ onMounted(load);
     </div>
   </section>
 </template>
+
+<style scoped>
+.shortcut-modal h3 { margin: 0 0 10px; line-height: 1.4; }
+.shortcut-desc { margin: 0 0 16px !important; font-size: 13px; line-height: 1.65; word-break: break-all; }
+.shortcut-field { margin-bottom: 0; }
+.shortcut-field label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); line-height: 1.4; margin-bottom: 8px; }
+.shortcut-row { display: flex; align-items: stretch; gap: 8px; }
+.shortcut-input { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px; font-size: 13px; line-height: 38px; }
+.shortcut-pick-btn { flex: 0 0 auto; height: 38px; padding: 0 14px; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.shortcut-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+.shortcut-chip { height: 26px; padding: 0 10px; font-size: 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; white-space: nowrap; }
+.shortcut-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 22px; }
+.shortcut-cancel-btn, .shortcut-submit-btn { height: 36px; padding: 0 16px; font-size: 13.5px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 500; }
+.shortcut-submit-btn { font-weight: 600; }
+</style>
+
+
+

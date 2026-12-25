@@ -2,16 +2,20 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject, nextTick } from 'vue';
 import { api, watchJob } from '../api.js';
 import { useFavorites } from '../composables/useFavorites.js';
+import { copyText } from '../utils/briefFormat.js';
 import { moduleColor, moduleGrad } from '../theme.js';
 import { explainReason } from '../domain-ui.js';
 import StatsBar from './StatsBar.vue';
-import AiHotTimeline from './AiHotTimeline.vue';
-import TrendAnalysis from './TrendAnalysis.vue';
+import AppIcon from './AppIcon.vue';
+import CountUp from './CountUp.vue';
 
-const props = defineProps({ refreshKey: { type: Number, default: 0 } });
+const props = defineProps({ refreshKey: { type: Number, default: 0 }, active: { type: Boolean, default: true } });
 const toast = inject('toast');
 const bump = inject('bump');
+const displayMode = inject('displayMode', null);
+const setDisplayMode = inject('setDisplayMode', function () {});
 const fav = useFavorites();
+const onlyWatch = ref(false);
 
 const editions = ref([]);
 const date = ref('');
@@ -195,6 +199,31 @@ function initialLayout() {
   return saved === 'compact' ? 'compact' : 'cards';
 }
 const layout = ref(initialLayout());
+/**
+ * 结果视图四档：
+ *  - editorial：精选 + 分组，有层次，适合「打开就看懂今天」
+ *  - cards：卡片网格
+ *  - compact：密集单行列表
+ *  - atlas：认知地图（按领域星团排布，连线到中心，节点大小=热度）
+ */
+const resultView = ref(function () {
+  try {
+    const v = localStorage.getItem('radar.resultView');
+    if (v === 'editorial' || v === 'cards' || v === 'compact' || v === 'atlas') return v;
+  } catch (e) {}
+  return 'editorial';
+}());
+// 全站展示模式为图谱时，本页自动切到 Atlas；为列表时，回到上次的线性视图
+const lastLinearView = ref(resultView.value === 'atlas' ? 'editorial' : resultView.value);
+watch(resultView, function (v) { if (v !== 'atlas') lastLinearView.value = v; });
+watch(displayMode, function (m) {
+  if (!m) return;
+  if (m === 'graph') resultView.value = 'atlas';
+  else if (resultView.value === 'atlas') resultView.value = lastLinearView.value;
+}, { immediate: true });
+watch(resultView, function (v) {
+  try { localStorage.setItem('radar.resultView', v); } catch (e) {}
+});
 watch(layout, function (v) {
   try { localStorage.setItem('radar.layout', v); } catch (e) { /* 隐私模式 */ }
   // 同步进 URL，刷新/分享都能保持
@@ -243,15 +272,17 @@ function hasStats(it) {
 function stripBoiler(it) {
   const raw = String(summaryOf(it) || '').trim();
   if (!raw) return '';
-  let s = raw;
-  // 源名 + 日期 + 「消息」/「报道」+ 标点
-  s = s.replace(/^[\u4e00-\u9fa5A-Za-z0-9]{1,12}\s*\d{1,2}\s*月\s*\d{1,2}\s*日\s*(消息|报道|电)[，,：:]\s*/, '');
+  let s = raw.replace(/\s+/g, ' ').trim();
+  // 源名 + 日期 + 「消息/报道/电/讯」+ 标点（含【】括号包裹的栏目名）
+  s = s.replace(/^[（(【\[]?[\u4e00-\u9fa5A-Za-z0-9]{0,14}\s*\d{1,2}\s*月\s*\d{1,2}\s*日\s*(消息|报道|电|讯)?[）)】\]]?[，,：:]\s*/, '');
+  s = s.replace(/^\d{4}年\d{1,2}月\d{1,2}日[^，,]{0,10}[，,]\s*/, '');
   // 「据 XX 报道，」
-  s = s.replace(/^据[^，,]{1,12}(报道|消息)[，,]\s*/, '');
+  s = s.replace(/^据[^，,]{1,14}(报道|消息)[，,]\s*/, '');
   // 「原标题：」「（原标题：）」
-  s = s.replace(/^[（(]?原标题[：:]\s*/, '');
-  // 剥完如果太短（说明原文本来就这么短），退回原文
-  return s.length >= 12 ? s : raw;
+  s = s.replace(/^[（(【\[]?原标题[：:]\s*/, '');
+  // 尾部导购跳转尾巴
+  s = s.replace(/\s*(点此领券|直达链接|点击查看原文)\s*$/, '').trim();
+  return s.length >= 10 ? s : raw;
 }
 
 /**
@@ -324,11 +355,75 @@ const autoOpen = (function () {
 })();
 
 const showExport = ref(false);
-const viewMode = ref('list');
 const collectingNow = ref(false);
 let collectTimer = null;
 
+/* ---------- 认知地图（Atlas）几何计算 ---------- */
+const atlasSize = 920;
+const atlasCenter = atlasSize / 2;
+const atlasHover = ref('');
+const atlasOffset = ref({ x: 0, y: 0 });
+const atlasTransformStyle = computed(function () {
+  return { transform: 'translate(' + atlasOffset.value.x + 'px,' + atlasOffset.value.y + 'px)' };
+});
+function atlasPan(e) {
+  if (resultView.value !== 'atlas') return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width - 0.5;
+  const ny = (e.clientY - r.top) / r.height - 0.5;
+  atlasOffset.value = { x: Math.round(-nx * 26), y: Math.round(-ny * 26) };
+}
+/** 8 个领域沿双环分布：热度高的放内环，中心留出核心 */
+const atlasClusters = computed(function () {
+  const mods = modules.value.filter(function (m) { return m.count > 0; });
+  const n = mods.length || 1;
+  const radius = n <= 4 ? 240 : 285;
+  return mods.map(function (m, i) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return {
+      key: m.key, name: m.name, color: m.color, count: m.count,
+      x: Math.round(atlasCenter + Math.cos(a) * radius),
+      y: Math.round(atlasCenter + Math.sin(a) * radius),
+      r: Math.round(24 + Math.min(20, m.count * 0.45)),
+      angle: a
+    };
+  });
+});
+/** 每个条目在其领域星团周围按黄金角螺旋散开，避免重叠 */
+const atlasPoints = computed(function () {
+  const byMod = {};
+  for (const it of allItems.value.slice(0, 90)) {
+    const k = it.module || 'tech';
+    (byMod[k] = byMod[k] || []).push(it);
+  }
+  const out = [];
+  const golden = 2.3999632297;
+  for (const g of atlasClusters.value) {
+    const list = byMod[g.key] || [];
+    list.forEach(function (it, i) {
+      const dist = 44 + Math.sqrt(i + 1) * 19;
+      const a = g.angle + i * golden;
+      const heat = Math.max(Number(it.stars || 0), Number(it.points || 0));
+      const r = Math.max(3.5, Math.min(11, 3.5 + Math.log10(heat + 1) * 2.1));
+      out.push({
+        key: itemKey(it),
+        item: it,
+        gx: g.x, gy: g.y,
+        x: Math.round(g.x + Math.cos(a) * dist),
+        y: Math.round(g.y + Math.sin(a) * dist),
+        r: Math.round(r * 10) / 10,
+        hot: heat >= 200
+      });
+    });
+  }
+  return out;
+});
+const atlasHoverPoint = computed(function () {
+  return atlasHover.value ? (atlasPoints.value.find(function (p) { return p.key === atlasHover.value; }) || null) : null;
+});
+
 async function checkCollecting() {
+  if (document.hidden) return;
   try {
     const r = await api.collectStatus();
     collectingNow.value = !!r.running;
@@ -422,11 +517,147 @@ function itemKey(it) { return it.id || it.url || (it.fullName + '@' + it.title);
 const PAGE_SIZE = 36;
 const renderLimit = ref(PAGE_SIZE);
 
+/**
+ * 本期洞察：把「这一期到底有什么」做成可视化的一眼概览。
+ * 领域分布条可点击直接筛选，指标均为真实统计，不臆造。
+ */
+const insight = computed(function () {
+  const list = (data.value && data.value.items) || [];
+  const total = list.length;
+  const repos = list.filter(function (it) { return it.kind === 'repo'; }).length;
+  const fresh = list.filter(function (it) { return it.isNewToday; }).length;
+  const high = list.filter(function (it) { return it.importance === 'high'; }).length;
+  const sources = {};
+  const buckets = {};
+  for (const it of list) {
+    if (it.source) sources[it.source] = (sources[it.source] || 0) + 1;
+    const k = it.module || 'unknown';
+    buckets[k] = (buckets[k] || 0) + 1;
+  }
+  const segs = modules.value.map(function (m) {
+    return {
+      key: m.key, name: m.name, icon: m.icon, grad: m.grad,
+      color: m.color, count: buckets[m.key] || 0,
+      pct: total ? ((buckets[m.key] || 0) / total * 100) : 0
+    };
+  }).filter(function (s) { return s.count > 0; });
+  return {
+    total: total,
+    repos: repos,
+    articles: total - repos,
+    fresh: fresh,
+    high: high,
+    sourceCount: Object.keys(sources).length,
+    segments: segs
+  };
+});
+
+/**
+ * 本期精选：从当前筛选结果里挑最值得先看的一批。
+ * 综合热度（归一化）、重要度信号、是否新条目、是否已读，避免只按星数排。
+ */
+const featured = computed(function () {
+  const list = allItems.value;
+  if (!list.length) return [];
+  let maxHeat = 1;
+  for (const it of list) {
+    const h = Number(it.score) || 0;
+    if (h > maxHeat) maxHeat = h;
+  }
+  const rank = function (it) {
+    const heat = (Number(it.score) || 0) / maxHeat;
+    const imp = it.importance === 'high' ? 0.26 : (it.importance === 'medium' ? 0.1 : 0);
+    const sig = (it.importanceSignals || []).length * 0.04;
+    const freshBonus = it.isNewToday ? 0.06 : 0;
+    const unreadBonus = isRead(it) ? -0.25 : 0;
+    return heat * 0.64 + imp + sig + freshBonus + unreadBonus;
+  };
+  return list.slice().sort(function (a, b) { return rank(b) - rank(a); }).slice(0, 6);
+});
+
+/** 详情抽屉里的「上一条 / 下一条」与「同领域相关」 */
+const currentIdx = computed(function () {
+  if (!detail.value) return -1;
+  const k = itemKey(detail.value);
+  return allItems.value.findIndex(function (it) { return itemKey(it) === k; });
+});
+function stepDetail(delta) {
+  const i = currentIdx.value;
+  if (i < 0) return;
+  const next = allItems.value[i + delta];
+  if (next) openDetail(next);
+}
+const relatedItems = computed(function () {
+  if (!detail.value) return [];
+  const k = itemKey(detail.value);
+  return allItems.value.filter(function (it) {
+    return it.module === detail.value.module && itemKey(it) !== k;
+  }).slice(0, 3);
+});
+
+/**
+ * 有信息量的重要度信号。
+ *
+ * 「热度较高」这类标签和标题旁的分数说的是同一件事，两边都挂等于
+ * 同一信息说两遍——而且它是最无聊的一条，会把真正值得看的信号
+ * （增长快、极新、多家报道）挤下去。
+ */
+function usefulSignals(it) {
+  const skip = /^(热度较高|高热度|一般|较低)$/;
+  return ((it && it.importanceSignals) || [])
+    .map(function (s) { return String(s || '').trim(); })
+    .filter(function (s) { return s && !skip.test(s); })
+    .slice(0, 2);
+}
+
+const featuredIds = computed(function () {
+  const s = new Set();
+  for (const it of featured.value) s.add(itemKey(it));
+  return s;
+});
+
+/** 把条目按领域分组（editorial 的「全部分类」区用） */
+const groupedItems = computed(function () {
+  const map = {};
+  const order = [];
+  for (const it of allItems.value) {
+    const k = it.module || 'unknown';
+    if (!map[k]) { map[k] = []; order.push(k); }
+    map[k].push(it);
+  }
+  return order.map(function (k) {
+    return {
+      key: k,
+      name: moduleName(k),
+      icon: moduleIcon(k),
+      color: moduleColor(k),
+      grad: moduleGrad(k),
+      count: map[k].length,
+      items: map[k]
+    };
+  });
+});
+
+function matchesWatch(it) {
+  if (!watches.value.length) return false;
+  const hay = [it.title, it.titleZh, it.description, it.summary, it.summaryZh, it.fullName, it.source, (it.tags || []).join(' ')]
+    .filter(Boolean).join(' ').toLowerCase();
+  return watches.value.some(function (w) {
+    const t = String(w || '').trim().toLowerCase();
+    return t && hay.indexOf(t) !== -1;
+  });
+}
+const watchMatchCount = computed(function () {
+  if (!data.value || !watches.value.length) return 0;
+  return (data.value.items || []).filter(matchesWatch).length;
+});
+
 const allItems = computed(function () {
   if (!data.value) return [];
   const kw = keyword.value.trim().toLowerCase();
   let rows = (data.value.items || []).filter(function (it) {
     if (onlyFav.value && !fav.has(itemKey(it))) return false;
+    if (onlyWatch.value && !matchesWatch(it)) return false;
     // 仅未读：这一条是「上次之后来了什么新的」的直接答案
     if (onlyUnread.value && isRead(it)) return false;
     if (kindFilter.value !== 'all' && it.kind !== kindFilter.value) return false;
@@ -517,13 +748,17 @@ function escHtml(s) {
 function highlight(text) {
   const raw = escHtml(text);
   const kw = keyword.value.trim();
-  if (!kw) return raw;
-  const terms = kw.split(/\s+/).filter(Boolean).map(function (t) {
-    return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  });
-  if (!terms.length) return raw;
+  const kwTerms = kw ? kw.split(/\s+/).filter(Boolean) : [];
+  const wTerms = watches.value.map(function (w) { return String(w || '').trim(); }).filter(Boolean);
+  const all = kwTerms.concat(wTerms);
+  if (!all.length) return raw;
+  const escRe = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+  const terms = all.sort(function (a, b) { return b.length - a.length; }).map(escRe);
   try {
-    return raw.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), '<mark class="hl">$1</mark>');
+    return raw.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), function (m) {
+      const isKw = kwTerms.some(function (t) { return t.toLowerCase() === m.toLowerCase(); });
+      return '<mark class="' + (isKw ? 'hl' : 'watch-hl') + '">' + m + '</mark>';
+    });
   } catch (e) { return raw; }
 }
 /**
@@ -533,16 +768,77 @@ function highlight(text) {
  * 这种句子被当成正文排在卡片里，评审说这是「系统日志被当成正文排版」——
  * 花 2 行空间说「没有摘要」，不如什么都不显示（热度信号已在 meta 行）。
  */
+const GENERIC_TOPIC_ONLY = new Set([
+  '讨论模型能力与评测表现', '关于一项新产品或功能开放', '涉及安全与隐私议题',
+  '涉及政策与行业监管', '一篇观点性讨论', '偏工程实现的技术内容'
+]);
+
 function cleanSummary(it) {
-  const s = stripBoiler(it);
+  let s = stripBoiler(it);
   if (!s) return '';
-  // 纯模板句：剥掉「XX 分/讨论/未提供摘要」这些话术后就没内容了
-  const stripped = s.replace(/[（(]?[^，,。]*分[^，,。]*[)）]?/g, '')
-    .replace(/[（(]?\d+\s*条讨论[)）]?/g, '')
-    .replace(/原文未提供摘要|未提供摘要/g, '')
-    .replace(/Hacker News 高热帖|高热帖/g, '')
-    .replace(/[，,。\s]/g, '');
-  return stripped.length < 4 ? '' : s;
+  // 「未提供摘要」类：去掉热度统计和泛泛话题猜测后，本身就没有条目实质内容
+  if (/未提供摘要|未提供正文/.test(s)) {
+    const rawAlt = String((it && (it.summary || it.description)) || '').replace(/\s+/g, ' ').trim();
+    if (rawAlt.length >= 30 && !/未提供摘要/.test(rawAlt)) return stripBoiler(Object.assign({}, it, { summaryZh: rawAlt }));
+    return ''; // 热度已在左侧 meta 显示，不再用「xx 分热议」冒充摘要
+  }
+  // 剥掉 ruleSummary 附加在真摘要后面的「（Hacker News 热议…，xx 条讨论）」热度尾巴
+  s = s.replace(/[（(]\s*Hacker News[\s\S]*$/, '')
+    .replace(/[（(]\s*\d+\s*条讨论[\s\S]*$/, '')
+    .trim();
+  const core = s.replace(/[。.\s]+$/, '');
+  if (GENERIC_TOPIC_ONLY.has(core) || core.length < 8) {
+    const rawAlt = String((it && (it.summary || it.description)) || '').replace(/\s+/g, ' ').trim();
+    if (rawAlt.length >= 30) return stripBoiler(Object.assign({}, it, { summaryZh: rawAlt }));
+    return '';
+  }
+  return s;
+}
+
+/* ===== 条目 AI 精写速览（免本机 Key，由 AI 助手供稿） ===== */
+const aiSummaryOpen = ref(false);
+const aiSummarizedCount = computed(function () {
+  const list = (data.value && data.value.items) || [];
+  return list.filter(function (x) { return x.summaryQuality === 'ai' && x.summaryZh && x.summaryZh.length >= 20; }).length;
+});
+const aiTotalCount = computed(function () {
+  return ((data.value && data.value.items) || []).length;
+});
+const aiSummaryPrompt = computed(function () {
+  const d = date.value || '';
+  const origin = (typeof window !== 'undefined' && window.location && window.location.origin) || 'http://127.0.0.1:8790';
+  return [
+    '请帮我精写「互联网雷达」的条目中文速览（日期：' + d + '），不要用我本机配置的 API Key（已欠费 402），请用你自己的模型亲自撰写。',
+    '',
+    '【方法一：优先，走 MCP 工具】（若你已连接 internet-radar 的 MCP）',
+    '1. 调用 radar_summarize，参数 { date: "' + d + '", limit: 120 }，返回 mode=caller-write 材料包（已自动抓取网页正文片段或 GitHub README 片段，字段在 items 数组里）。',
+    '2. 你逐条写 45-85 字中文 summaryZh：说清「这是什么/核心讲了什么 + 能干什么 + 亮点或适合谁」，不复述标题、不写热度分或星数、不用「本文/该工具」套话、不编造细节（材料 instruction 字段有完整要求）。若 titleZh 是明显翻错的机翻，可一并给修正后的 titleZh。',
+    '3. 分批（每批 40-60 条）调用 radar_summary_save，参数 { date: "' + d + '", model: "你的模型名", items: [{ id, summaryZh, titleZh? }] }（id 必须原样使用材料里的 id）。若返回 remainingAfterBatch > 0 或仍有未覆盖条目，继续处理直到覆盖全部非 AI 条目。',
+    '',
+    '【方法二：无需 MCP，直接走本机 HTTP 接口】',
+    '1. 执行：curl -s "' + origin + '/api/summary/ai-material?date=' + d + '&limit=120" 把输出存为 mat.json 并阅读 items。',
+    '2. 把写好的速览 JSON 存成临时文件 sum.json，再执行：',
+    '   curl -s -X POST "' + origin + '/api/summary/save-ai" -H "Content-Type: application/json" --data-binary @sum.json',
+    '   sum.json 格式：{"date":"' + d + '","model":"你的模型名","items":[{"id":"材料里的id","summaryZh":"..."}]}',
+    '   核对返回 JSON 的 applied 数量，未覆盖的条目可再取材料再保存；完成后删除临时文件。',
+    '',
+    '保存成功后回复我「条目速览已更新（共 N 条 AI 速览）」即可。'
+  ].join('\n');
+});
+
+async function copyAiSummaryPrompt() {
+  const ok = await copyText(aiSummaryPrompt.value);
+  if (ok) {
+    aiSummaryOpen.value = false;
+    toast('生成指令已复制：粘贴发给 AI 助手，写完后回雷达页点「AI 速览」→「刷新看最新速览」', 'ok');
+  } else {
+    toast('自动复制失败，请手动选中指令复制', 'err');
+  }
+}
+
+async function refreshAfterAiSummary() {
+  await loadEdition(true);
+  toast(aiSummarizedCount.value + '/' + aiTotalCount.value + ' 条已由 AI 精写速览' + (aiSummarizedCount.value < aiTotalCount.value ? '（还有条目未覆盖，可让助手继续补齐）' : ''), aiSummarizedCount.value ? 'ok' : 'info');
 }
 
 function summaryOf(it) { return it.summaryZh || it.summary || it.description || ''; }
@@ -594,7 +890,18 @@ function resetFilters() {
   kindFilter.value = 'all';
   activeModules.value = [];
   onlyFav.value = false;
+  onlyWatch.value = false;
   sortMode.value = 'smart';
+}
+
+async function copyShare(it) {
+  if (!it) return;
+  const parts = ['【' + titleOf(it) + '】'];
+  const sum = cleanSummary(it);
+  if (sum) parts.push(sum.slice(0, 140));
+  if (it.url) parts.push(it.url);
+  const ok = await copyText(parts.join('\n'));
+  toast(ok ? '已复制标题 + 摘要 + 链接，可直接发给同事或群' : '复制失败', ok ? 'ok' : 'err');
 }
 
 async function cancelInstall() {
@@ -614,17 +921,26 @@ async function loadEditions() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-async function loadEdition() {
-  loading.value = true;
+async function loadEdition(quietMode) {
+  const quiet = quietMode === true;
+  if (!quiet) loading.value = true;
   loadError.value = '';
   try {
-    data.value = await api.edition(date.value || '');
+    const r = await api.edition(date.value || '');
+    data.value = r;
+    // 详情抽屉开着时同步更新里面的条目对象，速览立刻可见
+    if (detail.value) {
+      const hit = (r.items || []).find(function (x) { return itemKey(x) === itemKey(detail.value); });
+      if (hit) detail.value = hit;
+    }
   } catch (e) {
     loadError.value = (e && e.message) || '请求失败';
-    toast(loadError.value, 'err');
-    data.value = null;
+    if (!quiet) {
+      toast(loadError.value, 'err');
+      data.value = null;
+    }
   } finally {
-    loading.value = false;
+    if (!quiet) loading.value = false;
   }
 }
 
@@ -739,12 +1055,19 @@ async function confirmInstall() {
 }
 
 function onKeydown(e) {
+  // 只在雷达页可见时响应快捷键，避免在工作台/设置页打字误触隐藏页面的筛选
+  if (!props.active) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
   if (e.key === '/' && !typing) {
     e.preventDefault();
     if (searchInput.value) searchInput.value.focus();
+    return;
+  }
+  if (aiSummaryOpen.value) {
+    if (e.key === 'Escape') aiSummaryOpen.value = false;
     return;
   }
   if (e.key === 'Escape') {
@@ -786,6 +1109,16 @@ function onKeydown(e) {
     e.preventDefault();
     toggleFav(detail.value);
   }
+  // 阅读舱里用 ← / → 顺序浏览，不用关掉抽屉再点下一条
+  if (detail.value && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    stepDetail(e.key === 'ArrowRight' ? 1 : -1);
+  }
+  // 1 / 2 / 3 切换结果视图
+  if (e.key === '1') { resultView.value = 'editorial'; setDisplayMode('list'); }
+  if (e.key === '2') { resultView.value = 'cards'; setDisplayMode('list'); }
+  if (e.key === '3') { resultView.value = 'compact'; setDisplayMode('list'); }
+  if (e.key === '4') { resultView.value = 'atlas'; setDisplayMode('graph'); }
 }
 
 // 筛选条件变化时重置分页
@@ -800,11 +1133,11 @@ watch(keyword, function (v) {
   }, 1200);
 });
 
-watch([keyword, kindFilter, activeModules, sortMode, onlyFav, date], function () {
+watch([keyword, kindFilter, activeModules, sortMode, onlyFav, onlyWatch, date], function () {
   renderLimit.value = PAGE_SIZE;
 });
 
-watch(date, loadEdition);
+watch(date, function () { loadEdition(false); });
 watch(density, function (v) { try { localStorage.setItem('radar.density', v); } catch (e) {} });
 
 watch(function () { return props.refreshKey; }, function () { loadEditions(); loadInstalled(); loadEdition(); });
@@ -836,21 +1169,20 @@ onUnmounted(function () {
 </script>
 
 <template>
-  <section :class="{ dense: density === 'dense' }">
+  <section class="radar-shell" :class="{ dense: density === 'dense' }">
     <h1 class="sr-only">互联网雷达 · 今日收录</h1>
-    <StatsBar />
-
-    <div class="view-switch">
-      <button class="chip" :class="{ on: viewMode === 'list' }" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">本地收录</button>
-      <button class="chip" :class="{ on: viewMode === 'aihot' }" @click="viewMode = 'aihot'">AI 热点时间线</button>
-      <button class="chip" :class="{ on: viewMode === 'trend' }" @click="viewMode = 'trend'">趋势分析</button>
+    <div class="page-head">
+      <div class="page-head-main">
+        <h2>今日雷达</h2>
+        <p class="page-head-sub">每天自动采集的结果，按价值排序，可直接搜索、筛选、一键安装。</p>
+      </div>
+      <a class="chip link-chip" href="#news">外部热点时间线 →</a>
     </div>
 
-    <AiHotTimeline v-if="viewMode === 'aihot'" />
-    <TrendAnalysis v-if="viewMode === 'trend'" />
+    <StatsBar />
 
     <div v-if="watchHits.length" class="watch-bar">
-      <span class="wb-icon">🔔</span>
+      <span class="wb-icon"><AppIcon name="bell" :size="14" /></span>
       <span class="wb-text">关注命中 {{ watchHits.length }} 条</span>
       <div class="wb-list">
         <a
@@ -863,6 +1195,7 @@ onUnmounted(function () {
           :title="h.title"
         >{{ h.title }}</a>
       </div>
+      <button v-if="watchMatchCount" class="sm ghost" @click="onlyWatch = !onlyWatch">{{ onlyWatch ? '取消筛选' : ('在列表中看全部 ' + watchMatchCount + ' 条') }}</button>
       <button class="sm ghost" @click="openWatches">管理关注</button>
     </div>
 
@@ -872,25 +1205,19 @@ onUnmounted(function () {
       <button class="sm ghost" @click="cancelCollect">终止采集</button>
     </div>
 
-    <div class="toolbar" v-show="viewMode === 'list'">
-      <select v-model="date" class="date-select">
-        <option v-for="e in editions" :key="e.date" :value="e.date">
-          {{ e.date }} · {{ e.total }} 条
-        </option>
-      </select>
-
-      <div class="chips">
-        <button class="chip" :class="{ on: kindFilter === 'all' }" @click="kindFilter = 'all'">全部</button>
-        <button class="chip" :class="{ on: kindFilter === 'repo' }" @click="kindFilter = 'repo'">开源项目</button>
-        <button class="chip" :class="{ on: kindFilter === 'article' }" @click="kindFilter = 'article'">文章</button>
-      </div>
-
+    <!-- 工具栏分两层：
+         第一层是「找到东西」的主路径（搜索 + 类型 + 排序 + 期数），
+         第二层是「收敛结果」的条件（未读 / 收藏 / 关注 / 视图 / 导出）。
+         原来全部平铺在一行，10 个控件挤在一起，搜索框被压得只剩 300px，
+         1600 宽的屏上还会折成三行，键盘提示被挤到第二行最右边。
+         分层之后第一层永远只有 4 个控件，搜索框拿回宽度。 -->
+    <div class="toolbar">
       <div class="grow search-wrap">
         <input
           ref="searchInput"
           v-model="keyword"
           aria-label="搜索标题、摘要、标签、仓库名"
-          placeholder="搜索标题、摘要、标签、仓库名"
+          placeholder="搜索标题、摘要、标签、仓库名…"
           @focus="showHistory = true"
           @blur="onSearchBlur"
         />
@@ -910,17 +1237,27 @@ onUnmounted(function () {
         </div>
       </div>
 
-      <select v-model="sortMode" class="sort-select">
+      <div class="chips">
+        <button class="chip" :class="{ on: kindFilter === 'all' }" @click="kindFilter = 'all'">全部</button>
+        <button class="chip" :class="{ on: kindFilter === 'repo' }" @click="kindFilter = 'repo'">开源项目</button>
+        <button class="chip" :class="{ on: kindFilter === 'article' }" @click="kindFilter = 'article'">文章</button>
+      </div>
+
+      <select v-model="sortMode" class="sort-select" aria-label="排序方式">
         <option value="smart">默认排序</option>
         <option value="stars">按星数</option>
         <option value="new">按时间</option>
         <option value="score">按热度</option>
       </select>
 
-      <button class="chip" :class="{ on: onlyFav }" @click="onlyFav = !onlyFav">
-        ★ 收藏 {{ fav.count() }}
-      </button>
+      <select v-model="date" class="date-select" aria-label="选择期数">
+        <option v-for="e in editions" :key="e.date" :value="e.date">
+          {{ e.date }} · {{ e.total }} 条
+        </option>
+      </select>
+    </div>
 
+    <div class="toolbar toolbar-sub">
       <!-- 仅未读：这个工具每天开两次，核心问题就是「上次之后来了什么新的」。
            按钮上直接显示未读条数，不用点开才知道有几条。 -->
       <button
@@ -932,6 +1269,17 @@ onUnmounted(function () {
         未读 <b>{{ unreadCount }}</b>
       </button>
 
+      <button class="chip" :class="{ on: onlyFav }" @click="onlyFav = !onlyFav">
+        <AppIcon name="star" :size="13" /> 收藏 {{ fav.count() }}
+      </button>
+
+      <button v-if="watches.length" class="chip" :class="{ on: onlyWatch }" title="只看标题或摘要命中关注词的条目（关注词已在列表中高亮）" @click="onlyWatch = !onlyWatch">
+        只看关注 {{ watchMatchCount }}
+      </button>
+      <button class="chip" :class="{ on: watches.length && !onlyWatch }" @click="openWatches" :title="watches.length ? '关注词：' + watches.join('、') : '设置关注词（如公司名、竞品、行业政策）'">
+        关注 {{ watches.length || '' }}
+      </button>
+
       <button
         v-if="unreadCount"
         class="chip ghost-chip"
@@ -939,47 +1287,63 @@ onUnmounted(function () {
         @click="markAllRead"
       >全部已读</button>
 
-      <button class="chip" :class="{ on: watches.length }" @click="openWatches" :title="watches.length ? '关注词：' + watches.join('、') : '设置关注词'">
-        关注 {{ watches.length || '' }}
-      </button>
-
-      <!-- 布局切换：卡片 ⇄ 列表。
-           原来的 ▥/▤ 只切换卡片内边距（宽松/紧凑），一屏仍然只有 6 张卡，
-           对「扫读 103 条」帮助很小。现在改成真正的布局切换：
-           列表模式一屏能放 25-30 条，功能完全等价。 -->
-      <div class="layout-switch" role="group" aria-label="切换布局">
-        <button
-          class="layout-btn"
-          :class="{ on: layout === 'cards' }"
-          :aria-pressed="layout === 'cards'"
-          title="卡片视图：看摘要"
-          @click="layout = 'cards'"
-        >▦</button>
-        <button
-          class="layout-btn"
-          :class="{ on: layout === 'compact' }"
-          :aria-pressed="layout === 'compact'"
-          title="列表视图：一屏看更多"
-          @click="layout = 'compact'"
-        >☰</button>
-      </div>
+      <button
+        class="chip ai-summary-chip"
+        :class="{ on: aiSummarizedCount >= aiTotalCount && aiSummarizedCount > 0 }"
+        :title="'AI 精写条目速览（当前 ' + aiSummarizedCount + '/' + aiTotalCount + ' 条已 AI 精写）。点击可让 AI 助手免费补写/重写，不花本机 API Key'"
+        @click="aiSummaryOpen = true"
+      >AI 速览 {{ aiSummarizedCount }}/{{ aiTotalCount }}</button>
 
       <span class="badge">{{ allItems.length }} / {{ data ? data.items.length : 0 }}</span>
-      <span class="kbd-hint" title="键盘快捷键">
-        <kbd>/</kbd>搜索 <kbd>j</kbd><kbd>k</kbd>移动 <kbd>d</kbd>详情
-      </span>
+
+      <div class="spacer-sm"></div>
+
+      <!-- 本页布局：规格列表（精选 / 卡片 / 密集）/ 图谱（与顶栏全站模式同步） -->
+      <div v-if="displayMode !== 'graph'" class="layout-switch" role="group" aria-label="切换结果视图">
+        <button
+          class="layout-btn"
+          :class="{ on: resultView === 'editorial' }"
+          :aria-pressed="resultView === 'editorial'"
+          title="精选视图（1）：本期洞察 + 精选 + 按领域分组"
+          @click="resultView = 'editorial'; setDisplayMode('list')"
+        ><AppIcon name="editorial" :size="15" /></button>
+        <button
+          class="layout-btn"
+          :class="{ on: resultView === 'cards' }"
+          :aria-pressed="resultView === 'cards'"
+          title="卡片视图（2）：看摘要"
+          @click="resultView = 'cards'; setDisplayMode('list')"
+        ><AppIcon name="cards" :size="15" /></button>
+        <button
+          class="layout-btn"
+          :class="{ on: resultView === 'compact' }"
+          :aria-pressed="resultView === 'compact'"
+          title="列表视图（3）：一屏看更多"
+          @click="resultView = 'compact'; setDisplayMode('list')"
+        ><AppIcon name="list" :size="15" /></button>
+        <button
+          class="layout-btn"
+          :class="{ on: resultView === 'atlas' }"
+          :aria-pressed="resultView === 'atlas'"
+          title="图谱视图（4）：按领域星团看热点分布，节点大小=热度"
+          @click="resultView = 'atlas'; setDisplayMode('graph')"
+        ><AppIcon name="atlas" :size="15" /></button>
+      </div>
 
       <div class="export-menu">
-        <button class="chip icon-btn" title="导出本期数据" @click="showExport = !showExport">⇩ 导出</button>
+        <button class="chip icon-btn" title="导出本期数据" @click="showExport = !showExport"><AppIcon name="export" :size="13" /> 导出</button>
         <div v-if="showExport" class="export-pop" @mouseleave="showExport = false">
-          <a :href="'/api/export?format=md&date=' + date" download>Markdown</a>
-          <a :href="'/api/export?format=csv&date=' + date" download>CSV 表格</a>
-          <a :href="'/api/export?format=json&date=' + date" download>JSON 原始</a>
+          <a :href="'/api/export?format=csv&date=' + date" download>Excel 表格 (CSV)</a>
+          <a :href="'/api/export?format=md&date=' + date" download>Markdown 文档</a>
         </div>
       </div>
+
+      <span class="kbd-hint" title="键盘快捷键">
+        <kbd>/</kbd>搜索 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>视图 <kbd>←</kbd><kbd>→</kbd>切换
+      </span>
     </div>
 
-    <div class="chips module-chips" v-show="viewMode === 'list'">
+    <div class="chips module-chips">
       <button
         v-for="m in modules"
         :key="m.key"
@@ -988,10 +1352,58 @@ onUnmounted(function () {
         :style="{ '--mod-color': m.color }"
         @click="toggleModule(m.key)"
       >
-        <span class="mod-dot" :style="{ background: m.grad }"></span>
-        {{ m.icon }} {{ m.name }}
+        {{ m.name }}
         <span class="mod-count">{{ moduleCounts[m.key] || 0 }}</span>
       </button>
+    </div>
+
+    <!-- ===== 本期洞察：一眼看懂这一期有多少、分布在哪 ===== -->
+    <div v-if="!loading && !loadError && data && insight.total" class="insight" aria-label="本期概览">
+      <div class="insight-head">
+        <div class="insight-title">
+          <h2>本期概览</h2>
+          <span class="insight-date">{{ date }}</span>
+        </div>
+        <div class="insight-metrics">
+          <div class="metric">
+            <b><CountUp :value="insight.total" /></b><i>收录条目</i>
+          </div>
+          <div class="metric">
+            <b><CountUp :value="insight.repos" /></b><i>开源项目</i>
+          </div>
+          <div class="metric">
+            <b><CountUp :value="insight.fresh" /></b><i>今日新增</i>
+          </div>
+          <div class="metric">
+            <b><CountUp :value="insight.high" /></b><i>高价值</i>
+          </div>
+          <div class="metric">
+            <b><CountUp :value="insight.sourceCount" /></b><i>信息来源</i>
+          </div>
+        </div>
+      </div>
+      <div class="insight-bar" role="img" :aria-label="'领域分布：' + insight.segments.map(function(s){return s.name + ' ' + s.count + ' 条';}).join('，')">
+        <button
+          v-for="(s, segIdx) in insight.segments"
+          :key="s.key"
+          class="insight-seg"
+          :style="{ width: s.pct + '%', background: 'rgba(28, 28, 26,' + Math.max(0.16, 0.88 - segIdx * 0.095).toFixed(2) + ')' }"
+          :title="s.name + '：' + s.count + ' 条（点击筛选）'"
+          @click="activeModules = activeModules.includes(s.key) ? activeModules.filter(function(k){return k !== s.key;}) : [s.key]"
+        ></button>
+      </div>
+      <div class="insight-legend">
+        <button
+          v-for="s in insight.segments"
+          :key="s.key"
+          class="legend-item"
+          :class="{ on: activeModules.includes(s.key) }"
+          @click="toggleModule(s.key)"
+        >
+          <span>{{ s.name }}</span>
+          <b>{{ s.count }}</b>
+        </button>
+      </div>
     </div>
 
     <!-- 骨架屏 -->
@@ -1007,7 +1419,7 @@ onUnmounted(function () {
     </div>
 
     <div v-else-if="loadError" class="empty">
-      <div class="empty-icon">!</div>
+      <div class="empty-icon"><AppIcon name="alert" :size="24" /></div>
       <div class="empty-title">这一期没取到数据</div>
       <div class="empty-sub">
         {{ loadError }}
@@ -1016,16 +1428,68 @@ onUnmounted(function () {
     </div>
 
     <div v-else-if="!editions.length" class="empty">
-      <div class="empty-icon">◉</div>
+      <div class="empty-icon"><AppIcon name="radar" :size="26" /></div>
       <div class="empty-title">还没有任何数据</div>
-      <div class="empty-sub">点击右上角「立即采集」，大约需要 5 分钟</div>
+      <div class="empty-sub">点击右上角「本地化采集」或「AI 智能采集」，大约需要 1-2 分钟</div>
     </div>
 
     <div v-else-if="!items.length" class="empty">
-      <div class="empty-icon">∅</div>
+      <div class="empty-icon"><AppIcon name="empty" :size="24" /></div>
       <div class="empty-title">{{ onlyFav ? '还没有收藏任何条目' : '没有匹配的条目' }}</div>
       <div class="empty-sub">
         <button class="sm ghost" @click="resetFilters">清空筛选条件</button>
+      </div>
+    </div>
+
+    <!-- ===== 认知地图（Atlas）=====
+         把「按领域翻列表」换成「一张可漫游的星图」：
+         中心是本期雷达，8 个领域沿圆周形成星团，条目按领域聚在星团周围，
+         节点大小 = 热度（星数 / HN 分数），悬停浮出标题，点击进详情抽屉。
+         不使用花哨配色，全部沿用主色 + 玻璃材质。 -->
+    <div v-else-if="resultView === 'atlas'" class="atlas-view">
+      <div class="atlas-stage" ref="atlasStage" :style="{ '--atlas-h': atlasSize + 'px' }" @mousemove="atlasPan">
+        <div class="atlas-canvas" :style="atlasTransformStyle">
+          <svg class="atlas-svg" :viewBox="'0 0 ' + atlasSize + ' ' + atlasSize">
+            <g v-for="(g, gi) in atlasClusters" :key="g.key" :style="{ '--i': gi }">
+              <line :x1="atlasCenter" :y1="atlasCenter" :x2="g.x" :y2="g.y" class="atlas-link" />
+              <circle :cx="g.x" :cy="g.y" :r="g.r" class="atlas-halo" />
+              <circle :cx="g.x" :cy="g.y" :r="g.r * 0.62" class="atlas-hub" />
+            </g>
+            <g v-for="(p, i) in atlasPoints" :key="p.key" :style="{ '--i': i }">
+              <line :x1="p.gx" :y1="p.gy" :x2="p.x" :y2="p.y" class="atlas-thread" />
+              <circle
+                :cx="p.x" :cy="p.y" :r="p.r"
+                class="atlas-node"
+                :class="{ on: atlasHover === p.key, hot: p.hot }"
+                @mouseenter="atlasHover = p.key"
+                @mouseleave="atlasHover = ''"
+                @click="openDetail(p.item)"
+              />
+            </g>
+            <circle :cx="atlasCenter" :cy="atlasCenter" :r="34" class="atlas-core" />
+          </svg>
+          <div class="atlas-core-label" :style="{ left: atlasCenter + 'px', top: atlasCenter + 'px' }">
+            <AppIcon name="radar" :size="16" />
+            <span>{{ date || '今日' }}</span>
+          </div>
+          <div
+            v-for="g in atlasClusters" :key="'lab-' + g.key"
+            class="atlas-cluster-label"
+            :style="{ left: g.x + 'px', top: (g.y - g.r - 12) + 'px' }"
+          >{{ g.name }} <b>{{ g.count }}</b></div>
+          <div
+            v-if="atlasHoverPoint"
+            class="atlas-tip"
+            :style="{ left: Math.min(atlasHoverPoint.x + 16, atlasSize - 260) + 'px', top: Math.max(12, atlasHoverPoint.y - 58) + 'px' }"
+          >
+            <div class="atlas-tip-title">{{ atlasHoverPoint.item.titleZh || atlasHoverPoint.item.title }}</div>
+            <div class="atlas-tip-meta">{{ atlasHoverPoint.item.source }}<template v-if="atlasHoverPoint.item.stars"> · ★ {{ fmtStars(atlasHoverPoint.item.stars) }}</template> · 点击查看详情</div>
+          </div>
+        </div>
+      </div>
+      <div class="atlas-foot">
+        <span class="hint">节点大小代表热度 · 悬停看标题 · 点开看详情 · 移动鼠标可轻微漫游星图</span>
+        <button class="sm ghost" @click="atlasOffset = { x: 0, y: 0 }">回正</button>
       </div>
     </div>
 
@@ -1038,7 +1502,100 @@ onUnmounted(function () {
 
          为什么热度信号放在标题**左边**：扫读时眼睛沿左侧垂直扫描，
          分数在最左形成一条可比较的数字列，比放在标题后面更容易横向比对。 -->
-    <div v-else-if="layout === 'compact'" class="rows" :class="{ 'rows-pinned': previewPinned, 'no-heat': !hasAnyHeat }" role="list">
+    <div v-else-if="resultView === 'editorial'" class="editorial">
+      <!-- 本期精选：只放 6 条，按综合价值排序，给「今天先读什么」一个明确答案 -->
+      <section v-if="featured.length" class="featured-section">
+        <div class="section-head">
+          <div>
+            <h2>今日精选 <span class="head-count">{{ featured.length }}</span></h2>
+          </div>
+          <span class="section-note">按热度、重要度与新增信号综合排序</span>
+        </div>
+        <div class="featured-grid">
+          <article
+            v-for="(it, idx) in featured"
+            :key="itemKey(it)"
+            class="feature-card"
+            :class="{ 'is-read': isRead(it) }"
+            :style="{ '--mod-color': moduleColor(it.module), '--mod-grad': moduleGrad(it.module) }"
+            tabindex="0"
+            role="button"
+            @click="openDetail(it)"
+            @keydown.enter.prevent="openDetail(it)"
+          >
+            <div class="feature-top">
+              <span class="feature-rank">{{ String(idx + 1).padStart(2, '0') }}</span>
+              <span class="feature-mod">{{ moduleName(it.module) }}</span>
+              <span class="feature-heat" v-if="rowHeat(it)">{{ rowHeat(it) }}<small>{{ it.kind === 'repo' ? '★' : '分' }}</small></span>
+              <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'" @click.stop="toggleFav(it)"><AppIcon name="star" :size="14" /></button>
+            </div>
+            <h3 v-html="highlight(titleOf(it))"></h3>
+            <p v-if="cleanSummary(it)" v-html="highlight(cleanSummary(it))"></p>
+            <div class="feature-foot">
+              <span v-if="usefulSignals(it).length" class="signal-tag">{{ usefulSignals(it).join(' · ') }}</span>
+              <span v-if="it.isNewToday" class="signal-new">今日新增</span>
+              <span class="spacer-sm"></span>
+              <span class="feature-src">{{ it.source }}</span>
+              <button v-if="it.kind === 'repo'" class="sm" @click.stop="askInstall(it)">{{ isInstalled(it) ? '已装' : '一键安装' }}</button>
+              <button v-else class="sm ghost icon-only" @click.stop="openLink(it.url)"><AppIcon name="external" :size="14" /></button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 按领域分组：把「全部结果」组织成可读的章节，不再是无限平铺的长列表 -->
+      <section class="grouped-section">
+        <div class="section-head">
+          <div>
+            <h2>全部收录</h2>
+          </div>
+          <span class="section-note">共 {{ allItems.length }} 条 · {{ groupedItems.length }} 个领域</span>
+        </div>
+        <div v-for="g in groupedItems" :key="g.key" class="domain-group" :style="{ '--mod-color': g.color, '--mod-grad': g.grad }">
+          <div class="domain-group-head">
+            <h3>{{ g.name }}</h3>
+            <span class="dg-count">{{ g.count }} 条</span>
+          </div>
+          <div class="rows" role="list">
+            <div
+              v-for="it in g.items"
+              :key="itemKey(it)"
+              class="row-item row-rich"
+              :class="{ 'is-read': isRead(it) }"
+              role="listitem"
+              tabindex="0"
+              :aria-label="titleOf(it)"
+              @click="openDetail(it)"
+              @keydown.enter.prevent="openDetail(it)"
+            >
+              <span class="row-heat" :class="{ empty: !rowHeat(it) }">{{ rowHeat(it) }}</span>
+              <span class="row-stripe" aria-hidden="true"></span>
+              <div class="row-rich-body">
+                <div class="row-rich-head">
+                  <span class="row-title" v-html="highlight(titleOf(it))"></span>
+                  <span class="row-sub">
+                    <span v-if="it.source" class="row-src">{{ it.source }}</span>
+                    <span v-if="it.kind === 'repo' && it.language">{{ it.language }}</span>
+                    <span v-if="it.isNewToday && !allNewToday" class="row-new">新</span>
+                    <span v-if="isInstalled(it)" class="row-installed">已装</span>
+                    <span v-if="it.summaryQuality === 'ai'" class="row-ai-tag" title="此条速览由 AI 撰写">AI 速览</span>
+                    <span v-if="whyOf(it)" class="row-why" :title="whyOf(it)">ⓘ</span>
+                  </span>
+                </div>
+                <p v-if="cleanSummary(it)" class="row-rich-summary" v-html="highlight(cleanSummary(it))"></p>
+              </div>
+              <span class="row-actions" @click.stop>
+                <button v-if="it.kind === 'repo'" class="sm" :disabled="isInstalled(it)" @click="askInstall(it)">{{ isInstalled(it) ? '已装' : '安装' }}</button>
+                <button class="sm ghost" title="打开原文" @click="openLink(it.url)"><AppIcon name="external" :size="14" /></button>
+                <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" title="收藏" @click="toggleFav(it)"><AppIcon name="star" :size="14" /></button>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div v-else-if="resultView === 'compact'" class="rows" :class="{ 'rows-pinned': previewPinned, 'no-heat': !hasAnyHeat }" role="list">
       <div
         v-for="(it, idx) in items"
         :key="itemKey(it)"
@@ -1082,7 +1639,7 @@ onUnmounted(function () {
           <!-- 宽屏时把摘要铺在右侧，填掉 52% 的空白。
                这里用剥过样板前缀的摘要——源站开头的「IT之家 12 月 15 日消息，」
                前 12 个字零信息量，连续三行都一样的开头等于没有摘要。 -->
-          <span v-if="stripBoiler(it)" class="row-side-summary">{{ stripBoiler(it) }}</span>
+          <span v-if="cleanSummary(it)" class="row-side-summary">{{ cleanSummary(it) }}</span>
         </span>
 
         <!-- 摘要预览：普通模式下 hover 以浮层出现（不影响行高）；
@@ -1098,19 +1655,19 @@ onUnmounted(function () {
             :disabled="isInstalled(it)"
             @click="askInstall(it)"
           >{{ isInstalled(it) ? '已装' : '安装' }}</button>
-          <button class="sm ghost" title="打开原文" @click="openLink(it.url)">↗</button>
-          <button class="sm ghost" title="复制链接" @click="copy(it.url)">⧉</button>
+          <button class="sm ghost" title="打开原文" @click="openLink(it.url)"><AppIcon name="external" :size="14" /></button>
+          <button class="sm ghost icon-only" title="复制链接" @click="copy(it.url)"><AppIcon name="copy" :size="14" /></button>
           <button
             class="fav-btn"
             :class="{ on: fav.has(itemKey(it)) }"
             :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'"
             @click="toggleFav(it)"
-          >★</button>
+          ><AppIcon name="star" :size="14" /></button>
         </span>
       </div>
     </div>
 
-    <div v-else class="grid">
+    <div v-else-if="resultView === 'cards'" class="grid">
       <article
         v-for="(it, idx) in items"
         :key="itemKey(it)"
@@ -1125,14 +1682,14 @@ onUnmounted(function () {
         @keydown.space.prevent="openDetail(it)"
       >
         <div class="card-top">
-          <span class="mod-badge" :style="{ borderLeftColor: moduleColor(it.module) }">
-            {{ moduleIcon(it.module) }} {{ moduleName(it.module) }}
+          <span class="mod-badge">
+            {{ moduleName(it.module) }}
           </span>
           <span class="badge" :class="it.kind === 'repo' ? 'ok' : ''">{{ it.kind === 'repo' ? '开源' : '文章' }}</span>
           <span v-if="it.isNewToday && !allNewToday" class="badge warn">新</span>
-          <span v-if="isInstalled(it)" class="badge installed-badge" title="已安装到本地">✓ 已装</span>
+          <span v-if="isInstalled(it)" class="badge installed-badge" title="已安装到本地"><AppIcon name="check" :size="12" /> 已装</span>
           <span class="spacer-sm"></span>
-          <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'" @click.stop="toggleFav(it)">★</button>
+          <button class="fav-btn" :class="{ on: fav.has(itemKey(it)) }" :title="fav.has(itemKey(it)) ? '取消收藏' : '加入收藏'" @click.stop="toggleFav(it)"><AppIcon name="star" :size="14" /></button>
         </div>
 
         <h3 v-html="highlight(titleOf(it))"></h3>
@@ -1176,8 +1733,7 @@ onUnmounted(function () {
                降级后标题成为卡片里最重的元素，符合「先读再点」的扫读顺序。
                「一键安装」保留 primary —— 那是仓库卡片的真实主操作，没有替代路径。 -->
           <button v-else class="sm" @click="openLink(it.url)">阅读原文</button>
-          <button class="sm ghost" @click="openDetail(it)">详情</button>
-          <button class="sm ghost" @click="copy(it.url)">复制</button>
+          <button class="sm ghost" @click="copy(it.url)">复制链接</button>
         </div>
       </article>
     </div>
@@ -1212,19 +1768,25 @@ onUnmounted(function () {
       </div>
     </div>
 
+    <!-- Teleport 到 body：避免被长页面容器限制定位，始终在视口内居中 -->
+    <Teleport to="body">
     <div v-if="detail" class="drawer-mask" @click.self="detail = null">
       <!-- 抽屉左侧加领域色带：和卡片、列表行同源。
            打开详情时能立刻知道「这条属于哪个领域」，不用回看上面的徽章。 -->
       <aside class="drawer" :style="{ '--mod-color': moduleColor(detail.module) }">
         <header class="drawer-head">
           <span class="mod-badge">
-            {{ moduleIcon(detail.module) }} {{ moduleName(detail.module) }}
+            {{ moduleName(detail.module) }}
           </span>
           <span class="badge" :class="detail.kind === 'repo' ? 'ok' : ''">{{ detail.kind === 'repo' ? '开源项目' : '文章' }}</span>
           <span v-if="detail.isNewToday" class="badge warn">今日新增</span>
           <span class="spacer-sm"></span>
-          <button class="fav-btn" :class="{ on: fav.has(itemKey(detail)) }" @click="toggleFav(detail)">★</button>
-          <button class="sm ghost" @click="detail = null">✕</button>
+          <button class="fav-btn" :class="{ on: fav.has(itemKey(detail)) }" @click="toggleFav(detail)"><AppIcon name="star" :size="14" /></button>
+          <span class="spacer-sm"></span>
+          <span class="drawer-pos" v-if="currentIdx >= 0">{{ currentIdx + 1 }} / {{ allItems.length }}</span>
+          <button class="sm ghost icon-only" :disabled="currentIdx <= 0" title="上一条（←）" @click="stepDetail(-1)"><AppIcon name="up" :size="14" /></button>
+          <button class="sm ghost icon-only" :disabled="currentIdx < 0 || currentIdx >= allItems.length - 1" title="下一条（→）" @click="stepDetail(1)"><AppIcon name="down" :size="14" /></button>
+          <button class="drawer-close" @click="detail = null" title="关闭（Esc）"><AppIcon name="close" :size="13" /></button>
         </header>
 
         <!-- 标题可直接点击打开原文：详情里最常做的动作就是「去看原文」，
@@ -1233,6 +1795,19 @@ onUnmounted(function () {
           <a :href="detail.url" target="_blank" rel="noopener noreferrer" v-html="highlight(titleOf(detail))"></a>
         </h2>
         <p v-if="detail.titleZh && detail.title !== detail.titleZh" class="drawer-subtitle">{{ detail.title }}</p>
+
+        <!-- 价值信号：把系统算出的热度、重要度、增长信号显式展示出来，
+             让「为什么值得点开」有据可依，而不只是给一个分数 -->
+        <div class="drawer-signals">
+          <span v-if="detail.score" class="score-pill">
+            <b>{{ Math.round((detail.score || 0) * 100) }}</b><i>价值指数</i>
+          </span>
+          <span v-if="detail.importance" class="imp-pill" :class="'imp-' + detail.importance">
+            {{ detail.importance === 'high' ? '高价值' : (detail.importance === 'medium' ? '值得关注' : '常规') }}
+          </span>
+          <span v-for="s in (detail.importanceSignals || []).slice(0, 4)" :key="s" class="sig-pill">{{ s }}</span>
+          <span v-if="whyOf(detail)" class="sig-pill" :title="whyOf(detail)">ⓘ {{ whyOf(detail) }}</span>
+        </div>
 
         <!-- 热度条：只在有数据时渲染。这条内容若没有星数/分数/讨论数，
              整条不出现——否则会留一条空白横线，比没有还难看。 -->
@@ -1257,6 +1832,14 @@ onUnmounted(function () {
             <dt>仓库</dt><dd>{{ detail.fullName }}</dd>
             <dt>语言</dt><dd>{{ detail.language || '—' }}</dd>
             <dt v-if="detail.license">许可</dt><dd v-if="detail.license">{{ detail.license }}</dd>
+            <template v-if="detail.releaseAsset">
+              <dt>成品包</dt>
+              <dd>
+                {{ detail.releaseAsset.name }}（{{ detail.releaseAsset.sizeMB || '' }}）<br />
+                <a :href="detail.releaseAsset.downloadUrl" target="_blank" rel="noopener" style="display:inline-block;margin-top:4px">直接下载 Release 包 ↓</a>
+                <a :href="detail.releaseAsset.releasePage" target="_blank" rel="noopener" style="margin-left:12px;font-size:12px">全部版本</a>
+              </dd>
+            </template>
             <dt v-if="detail.homepage">主页</dt>
             <dd v-if="detail.homepage"><a :href="detail.homepage" target="_blank" rel="noopener">{{ detail.homepage }}</a></dd>
           </template>
@@ -1280,22 +1863,34 @@ onUnmounted(function () {
           </div>
         </div>
 
+        <div v-if="relatedItems.length" class="drawer-body">
+          <h4>同领域相关</h4>
+          <div class="related-list">
+            <button v-for="r in relatedItems" :key="itemKey(r)" class="related-item" @click="openDetail(r)">
+              <span class="related-heat">{{ rowHeat(r) }}</span>
+              <span class="related-title">{{ titleOf(r) }}</span>
+              <span class="related-arrow">→</span>
+            </button>
+          </div>
+        </div>
+
         <div class="drawer-actions">
           <button v-if="detail.kind === 'repo'" class="primary" @click="askInstall(detail); detail = null">一键安装</button>
           <button v-else class="primary" @click="openLink(detail.url)">阅读原文</button>
-          <button @click="copy(detail.url)">复制链接</button>
-          <button class="ghost" @click="openLink(detail.url)">浏览器打开</button>
+          <button @click="copyShare(detail)">复制分享文案</button>
+          <button class="ghost" @click="copy(detail.url)">仅复制链接</button>
         </div>
-        <div class="drawer-hint">按 Esc 关闭 · 按 f 收藏</div>
+        <div class="drawer-hint">按 ← → 切换条目 · Esc 关闭 · f 收藏</div>
       </aside>
     </div>
+    </Teleport>
 
     <!-- 安装弹窗 -->
     <div v-if="modal" class="modal-mask" @click.self="!installing && (modal = null)">
       <div class="modal">
         <h3>安装 {{ modal.title }}</h3>
         <div v-if="modal.alreadyInstalled" class="already-box">
-          <div class="already-title">✓ 这个工具已经安装过了</div>
+          <div class="already-title"><AppIcon name="check" :size="16" /> 这个工具已经安装过了</div>
           <div class="already-path">{{ modal.installedInfo ? modal.installedInfo.dir : '' }}</div>
           <div class="already-hint">
             继续安装会覆盖同名目录。
@@ -1367,5 +1962,50 @@ onUnmounted(function () {
         </div>
       </div>
     </div>
+
+    <!-- AI 精写条目速览：免本机 Key，由当前 AI 助手读取原文/README 片段后逐条撰写 -->
+    <div v-if="aiSummaryOpen" class="modal-mask" role="dialog" aria-modal="true" aria-label="AI 精写条目速览" @click.self="aiSummaryOpen = false">
+      <div class="modal rv-ai-modal">
+        <h3>用 AI 精写本期条目速览</h3>
+        <p class="rv-ai-desc">
+          现在摘要简单，主要是因为本机 Key 欠费后条目只落了机翻或热度统计。
+          这里让正在和你对话的 AI 助手<b>亲自去读原文片段 / 仓库 README</b>，逐条写出 45-85 字的「这是什么、能干什么、值不值得看」，直接写回本期列表——<b>不花本机 API Key</b>，写完后列表上不用再逐条点开。
+        </p>
+        <div class="rv-ai-status">当前 {{ date }} 期：{{ aiSummarizedCount }} / {{ aiTotalCount }} 条已是 AI 精写速览</div>
+        <div class="dg-ai-steps">
+          <div><b>1.</b> 点下方「复制生成指令」，粘贴发送给你的 AI 助手对话窗口（在本对话里直接粘贴也行）。</div>
+          <div><b>2.</b> 等助手回复「条目速览已更新」，回来点「刷新看最新速览」（原地刷新，不跳滚动位置）。</div>
+        </div>
+        <textarea class="rv-ai-prompt" :value="aiSummaryPrompt" rows="9" readonly aria-label="条目速览生成指令" @focus="$event.target.select()"></textarea>
+        <div class="actions rv-ai-actions">
+          <button class="ghost" @click="aiSummaryOpen = false">关闭</button>
+          <button @click="refreshAfterAiSummary">刷新看最新速览</button>
+          <button class="primary" @click="copyAiSummaryPrompt">复制生成指令</button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
+
+
+
+
+<style scoped>
+.rv-ai-modal { max-width: 640px; }
+.rv-ai-modal h3 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+.rv-ai-desc { margin: 0 0 10px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.rv-ai-desc b { color: var(--ink); }
+.rv-ai-status {
+  margin: 0 0 12px; padding: 7px 11px; border: 1px solid var(--line);
+  border-radius: 7px; background: var(--panel-2); font-size: 12.5px; color: var(--ink-2);
+}
+.dg-ai-steps { display: grid; gap: 5px; margin-bottom: 10px; font-size: 12.5px; color: var(--ink-3); }
+.dg-ai-steps b { color: var(--accent-ink); margin-right: 3px; }
+.rv-ai-prompt {
+  width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.6;
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel-2); color: var(--ink-2);
+  resize: vertical;
+}
+.rv-ai-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.ai-summary-chip.on { border-color: var(--accent); color: var(--accent-ink); }
+</style>
